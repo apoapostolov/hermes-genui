@@ -14,10 +14,10 @@ import { Chart } from "../chart/Chart";
 import { KpiCard } from "../kpis/Kpis";
 import { Source } from "../source/Source";
 import { Table } from "../table/Table";
-import { evaluate, evaluateComputed, type Expr, type ExprScope } from "./expr";
+import { evaluate, evaluateComputed, type Expr, type ExprResolver, type ExprScope } from "./expr";
 import {
-  applyBindings, initialState, itemKey, readEmbed, repeatItems,
-  type EmbedBlock, type EmbedKind, type FillAction, type NumberDecl, type StateDecl, type StateValues,
+  applyBindings, initialState, itemKey, readEmbed, repeatItems, snapNumber,
+  type EmbedBlock, type EmbedKind, type FillAction, type StateDecl, type StateValues,
   type WidgetAction, type WidgetBlock, type WidgetNode, type WidgetTone,
 } from "./read";
 
@@ -30,21 +30,30 @@ type Context = {
   computed: Record<string, unknown>;
   /** A prefix that keeps this widget's control ids apart from every other block on the page. */
   uid: string;
+  resolve: ExprResolver;
   set: (name: string, value: number | string | boolean) => void;
   reset: () => void;
   fill: (text: string) => void;
 };
 
 export function Widget({ block }: { block: WidgetBlock }) {
+  return <WidgetState key={block.id} block={block} />;
+}
+
+function WidgetState({ block }: { block: WidgetBlock }) {
   const { fill } = useContext(BlockActions);
   const uid = `hb-widget-${useId().replace(/[^A-Za-z0-9_-]/g, "")}`;
   const [values, setValues] = useState<StateValues>(() => initialState(block.state));
   const computed = useMemo(() => evaluateComputed(block.computed, { data: block.data, state: values }), [block, values]);
+  const resolve: ExprResolver = (name) => Object.hasOwn(block.computed, name)
+    ? { value: computed.values[name], error: computed.errors[name] ?? null }
+    : undefined;
   const context: Context = {
     block,
     values,
     computed: computed.values,
     uid,
+    resolve,
     set: (name, value) => setValues((all) => ({ ...all, [name]: value })),
     reset: () => setValues(initialState(block.state)),
     fill,
@@ -64,6 +73,7 @@ function drawNodes(nodes: WidgetNode[], context: Context, item: Item, path: stri
 
 function drawNode(node: WidgetNode, context: Context, item: Item, path: string[]): ReactNode {
   const scope: ExprScope = { data: context.block.data, state: context.values, computed: context.computed, item };
+  const evalHere = (expr: Expr | undefined) => evaluate(expr ?? null, scope, context.resolve);
   const here = [...path, node.id];
   switch (node.kind) {
     case "stack":
@@ -81,7 +91,7 @@ function drawNode(node: WidgetNode, context: Context, item: Item, path: string[]
         </div>
       );
     case "text": {
-      const result = node.text !== undefined ? { value: node.text, error: null } : evaluate(node.expr, scope);
+      const result = node.text !== undefined ? { value: node.text, error: null } : evalHere(node.expr);
       return (
         <div className={`hb-widget-text hb-widget-tone-${node.tone ?? "plain"}`}>
           <InlineText text={shownText(result.value)} />
@@ -90,7 +100,7 @@ function drawNode(node: WidgetNode, context: Context, item: Item, path: string[]
       );
     }
     case "number": {
-      const result = evaluate(node.expr, scope);
+      const result = evalHere(node.expr);
       return (
         <div className={`hb-widget-figure hb-widget-tone-${node.tone ?? "plain"}`}>
           {node.label && <div className="hb-widget-figure-label">{node.label}</div>}
@@ -102,7 +112,7 @@ function drawNode(node: WidgetNode, context: Context, item: Item, path: string[]
       );
     }
     case "badge": {
-      const result = node.text !== undefined ? { value: node.text, error: null } : evaluate(node.expr, scope);
+      const result = node.text !== undefined ? { value: node.text, error: null } : evalHere(node.expr);
       return (
         <div className="hb-widget-badge">
           <span className={`hb-chip ${chipClass(node.tone)}`}>{shownText(result.value)}</span>
@@ -131,7 +141,7 @@ function drawNode(node: WidgetNode, context: Context, item: Item, path: string[]
         </div>
       );
     case "when": {
-      const result = evaluate(node.test, scope);
+      const result = evalHere(node.test);
       const branch = result.value === true ? node.then : result.value === false ? node.else : [];
       return (
         <>
@@ -154,7 +164,7 @@ function drawNode(node: WidgetNode, context: Context, item: Item, path: string[]
       );
     }
     case "block":
-      return <Embedded spec={node.spec} bindings={node.bindings} scope={scope} />;
+      return <Embedded spec={node.spec} bindings={node.bindings} scope={scope} resolve={context.resolve} />;
   }
 }
 
@@ -172,7 +182,7 @@ function drawInput(name: string, control: string, label: string, context: Contex
     );
   }
   if (decl.type === "number" && (control === "number" || control === "slider")) {
-    const current = typeof value === "number" ? value : decl.initial;
+    const current = snapNumber(decl, typeof value === "number" ? value : decl.initial);
     return (
       <label className="hb-widget-field" htmlFor={id}>
         <span className="hb-widget-field-head">
@@ -189,7 +199,7 @@ function drawInput(name: string, control: string, label: string, context: Contex
           value={current}
           onChange={(e) => {
             const next = Number(e.target.value);
-            if (e.target.value !== "" && isFinite(next)) context.set(name, within(decl, next));
+            if (e.target.value !== "" && isFinite(next)) context.set(name, snapNumber(decl, next));
           }}
         />
       </label>
@@ -223,14 +233,9 @@ function drawInput(name: string, control: string, label: string, context: Contex
   return null;
 }
 
-/** A number kept inside its declaration's bounds. */
-function within(decl: NumberDecl, value: number): number {
-  return Math.min(decl.max, Math.max(decl.min, value));
-}
-
 /** The value a `set` would write, or null when it does not fit the declaration and nothing should change. */
 function typedValue(decl: StateDecl, value: unknown): number | string | boolean | null {
-  if (decl.type === "number") return typeof value === "number" && isFinite(value) ? within(decl, value) : null;
+  if (decl.type === "number") return typeof value === "number" && isFinite(value) ? snapNumber(decl, value) : null;
   if (decl.type === "boolean") return typeof value === "boolean" ? value : null;
   if (typeof value !== "string") return null;
   const text = value.slice(0, decl.maxLength);
@@ -249,7 +254,7 @@ function runAction(action: WidgetAction, context: Context, item: Item, scope: Ex
   }
   const decl = context.block.state[action.state];
   if (!decl) return;
-  const result = evaluate(action.value, { ...scope, item });
+  const result = evaluate(action.value, { ...scope, item }, context.resolve);
   if (result.error || result.value === null) return;
   const value = typedValue(decl, result.value);
   if (value !== null) context.set(action.state, value);
@@ -282,8 +287,8 @@ function chipClass(tone: WidgetTone | undefined): string {
 
 /** One embedded block, with its bound values written in from the current state. An embedded block that cannot be
  *  read (or a binding that could not be evaluated) is a short note, never a broken card. */
-function Embedded({ spec, bindings, scope }: { spec: Record<string, unknown>; bindings: Record<string, Expr>; scope: ExprScope }) {
-  const { spec: bound, errors } = applyBindings(spec, bindings, scope);
+function Embedded({ spec, bindings, scope, resolve }: { spec: Record<string, unknown>; bindings: Record<string, Expr>; scope: ExprScope; resolve: ExprResolver }) {
+  const { spec: bound, errors } = applyBindings(spec, bindings, scope, resolve);
   const block = readEmbed(spec.type as EmbedKind, bound);
   return (
     <>

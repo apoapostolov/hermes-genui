@@ -120,15 +120,21 @@ function keyAt(values: Record<string, unknown>, column: TableColumn): string | u
   return Object.keys(values).find((key) => values[key] != null && asColumnId(key) === column.id);
 }
 
-function readAggregates(raw: unknown, columns: TableColumn[]): Aggregate[] {
+function readAggregates(raw: unknown, columns: TableColumn[], here: Trail): Aggregate[] {
   if (!Array.isArray(raw)) return [];
-  return raw.slice(0, 4).map((item: any, i: number) => {
+  const aggregates: Aggregate[] = [];
+  raw.slice(0, 4).forEach((item: any, i: number) => {
     const id = plain(isObject(item) ? item.column ?? item.id : undefined, 40);
     const column = columns.find((c) => c.id === id) ?? columns[i];
+    if (!column) {
+      here.drop("aggregate points to an unknown column");
+      return;
+    }
     const op = OPS.find((o) => o === (isObject(item) ? item.op : undefined)) ?? "sum";
-    const label = firstText([isObject(item) ? item.label : undefined, column?.label], 20) ?? op;
-    return { column: column.id, op, label };
-  }).filter((a) => columns.some((c) => c.id === a.column));
+    const label = firstText([isObject(item) ? item.label : undefined, column.label], 20) ?? op;
+    aggregates.push({ column: column.id, op, label });
+  });
+  return aggregates;
 }
 
 function readStructuredTable(raw: any, here: Trail, caption: string | undefined): TableBlock | null {
@@ -176,7 +182,7 @@ function readStructuredTable(raw: any, here: Trail, caption: string | undefined)
     filterable: raw.filterable === true,
     interactive: raw.interactive === true,
     page: page !== null && page >= 1 && page <= 10 ? Math.floor(page) : 1,
-    aggregates: readAggregates(raw.aggregates, columns) });
+    aggregates: readAggregates(raw.aggregates, columns, here.at("aggregates")) });
 }
 
 /**

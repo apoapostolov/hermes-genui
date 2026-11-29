@@ -39,6 +39,8 @@ MAX_DEPTH = 8
 MAX_ITEMS = 100
 MAX_OPTIONS = 16
 MAX_FILL_FIELDS = 16
+MAX_EXPR_STRING = 200
+MAX_EXPR_DEPTH = 6
 
 NAME = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}")
 PROTOTYPE = frozenset({"__proto__", "prototype", "constructor"})
@@ -76,9 +78,11 @@ _UNRESOLVED = object()
 # --- expressions -------------------------------------------------------------------------------------------------
 
 
-def evaluate(expr: object, scope: dict | None = None) -> tuple[object, str | None]:
+def evaluate(expr: object, scope: dict | None = None, resolve=None) -> tuple[object, str | None]:
     """One expression against a scope of {"data": ..., "state": ..., "computed": ..., "item": ...}, as the value and
     the diagnostic; null means unknown, and a diagnostic always comes with a null value.
+
+    `resolve(name)` may answer a computed name with its own (value, error) pair.
 
     evaluate({"get": "state.nights"}, {"state": {"nights": 4}}) → (4, None)
     evaluate({"op": "div", "args": [1, 0]}) → (None, "divided by zero")
@@ -88,12 +92,21 @@ def evaluate(expr: object, scope: dict | None = None) -> tuple[object, str | Non
     scope = scope if isinstance(scope, dict) else {}
     computed = scope.get("computed")
 
-    def resolve(name: str) -> tuple[object, str | None]:
+    def from_scope(name: str) -> tuple[object, str | None]:
         if isinstance(computed, dict) and name in computed:
-            return computed[name], None
+            value = computed[name]
+            return _as_double(value) if is_number(value) else (value, None)
         return None, "unknown reference"
 
-    return _eval(expr, scope, resolve)
+    return _eval(expr, scope, resolve if callable(resolve) else from_scope)
+
+
+def _as_double(value: object) -> tuple[object, str | None]:
+    """The shared numeric domain: a JSON number is an IEEE 754 double on both sides."""
+    try:
+        return _result(float(value))
+    except (OverflowError, TypeError, ValueError):
+        return None, "non-finite result"
 
 
 def _eval(expr: object, scope: dict, resolve) -> tuple[object, str | None]:
@@ -101,7 +114,7 @@ def _eval(expr: object, scope: dict, resolve) -> tuple[object, str | None]:
     if expr is None or isinstance(expr, bool):
         return expr, None
     if is_number(expr):
-        return (expr, None) if _finite(expr) else (None, "non-finite result")
+        return _as_double(expr)
     if isinstance(expr, str):
         return expr, None
     if not isinstance(expr, dict):
@@ -116,6 +129,8 @@ def _eval(expr: object, scope: dict, resolve) -> tuple[object, str | None]:
         return None, "wrong operand type"
     if op == "if":
         return _eval_if(args, scope, resolve)
+    if op in ("and", "or"):
+        return _eval_logical(op, args, scope, resolve)
     values = []
     for arg in args:
         value, error = _eval(arg, scope, resolve)
@@ -141,7 +156,8 @@ def _lookup(ref: object, scope: dict, resolve) -> tuple[object, str | None]:
     bucket = scope.get(namespace)
     if not isinstance(bucket, dict) or name not in bucket:
         return None, "unknown reference"
-    return bucket[name], None
+    value = bucket[name]
+    return _as_double(value) if is_number(value) else (value, None)
 
 
 def _eval_if(args: list, scope: dict, resolve) -> tuple[object, str | None]:
@@ -157,6 +173,29 @@ def _eval_if(args: list, scope: dict, resolve) -> tuple[object, str | None]:
     if not isinstance(test, bool):
         return None, "wrong operand type"
     return _eval(args[1] if test else args[2], scope, resolve)
+
+
+def _eval_logical(op: str, args: list, scope: dict, resolve) -> tuple[object, str | None]:
+    """and/or, reading the right operand only when the left has not decided the answer."""
+    left, error = _eval(args[0], scope, resolve)
+    if error:
+        return None, error
+    if left is None:
+        return None, None
+    if not isinstance(left, bool):
+        return None, "wrong operand type"
+    if op == "and" and not left:
+        return False, None
+    if op == "or" and left:
+        return True, None
+    right, error = _eval(args[1], scope, resolve)
+    if error:
+        return None, error
+    if right is None:
+        return None, None
+    if not isinstance(right, bool):
+        return None, "wrong operand type"
+    return (left and right) if op == "and" else (left or right), None
 
 
 def _arithmetic(values: list) -> tuple[list | None, str | None]:
@@ -252,7 +291,12 @@ def _negate(a: object) -> tuple[object, str | None]:
 
 
 def _finite(value: object) -> bool:
-    return is_number(value) and math.isfinite(value)
+    if not is_number(value):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:  # an integer past the double domain is not finite on the web side either
+        return False
 
 
 # --- what an expression may read ---------------------------------------------------------------------------------
@@ -271,16 +315,21 @@ class _Ctx:
         self.computed_names = set(computed)
         self.item_ok = item_ok
         self.item_keys = item_keys
+        self.constant_memo: dict[str, bool] = {}
 
     def with_item(self, keys: set[str] | None) -> "_Ctx":
         return _Ctx(self.data, self.state, self.computed, item_ok=True, item_keys=keys)
 
 
-def _check_expr(expr: object, path: str, ctx: _Ctx) -> list[tuple[str, str]]:
+def _check_expr(expr: object, path: str, ctx: _Ctx, depth: int = 0) -> list[tuple[str, str]]:
     """Every problem with one expression: its shape, then each reference against what the widget declares."""
+    if depth > MAX_EXPR_DEPTH:
+        return [(path, "expression nested too deep")]
     if expr is None or isinstance(expr, bool) or is_number(expr) or isinstance(expr, str):
         if is_number(expr) and not _finite(expr):
             return [(path, "expression numbers must be finite")]
+        if isinstance(expr, str) and _expr_string_length(expr) > MAX_EXPR_STRING:
+            return [(path, "string too long")]
         return []
     if not isinstance(expr, dict):
         return [(path, _EXPR_SHAPE)]
@@ -298,8 +347,13 @@ def _check_expr(expr: object, path: str, ctx: _Ctx) -> list[tuple[str, str]]:
         return [(path, f"{op} takes {ARITY[op]} value{'' if ARITY[op] == 1 else 's'}")]
     problems: list[tuple[str, str]] = []
     for i, arg in enumerate(args):
-        problems += _check_expr(arg, f"{path}.args.{i}", ctx)
+        problems += _check_expr(arg, f"{path}.args.{i}", ctx, depth + 1)
     return problems
+
+
+def _expr_string_length(text: str) -> int:
+    """JavaScript counts UTF-16 code units, so a character outside the BMP takes two."""
+    return sum(2 if ord(character) > 0xFFFF else 1 for character in text)
 
 
 def _check_ref(ref: object, path: str, ctx: _Ctx) -> list[tuple[str, str]]:
@@ -323,8 +377,14 @@ def _check_ref(ref: object, path: str, ctx: _Ctx) -> list[tuple[str, str]]:
     return []
 
 
-def _is_constant(expr: object, defs: dict, seen: frozenset = frozenset()) -> bool:
-    """Whether an expression reads nothing that changes: literals, and computed values built only from them."""
+def _is_constant(expr: object, defs: dict, memo: dict[str, bool] | None = None,
+                 busy: set[str] | None = None) -> bool:
+    """Whether an expression reads nothing that changes: literals, and computed values built only from them.
+
+    Each definition is classified once; `busy` marks the current path so a back edge cannot be cached as a value.
+    """
+    memo = memo if memo is not None else {}
+    busy = busy if busy is not None else set()
     if not isinstance(expr, dict):
         return True
     if "get" in expr:
@@ -332,18 +392,26 @@ def _is_constant(expr: object, defs: dict, seen: frozenset = frozenset()) -> boo
         if not isinstance(ref, str) or not ref.startswith("computed."):
             return False
         name = ref.partition(".")[2]
-        if name in seen or name not in defs:
+        if name in memo:
+            return memo[name]
+        if name in busy or name not in defs:
             return False
-        return _is_constant(defs[name], defs, seen | {name})
+        busy.add(name)
+        try:
+            constant = _is_constant(defs[name], defs, memo, busy)
+        finally:
+            busy.discard(name)
+        memo[name] = constant
+        return constant
     args = expr.get("args")
-    return isinstance(args, list) and all(_is_constant(arg, defs, seen) for arg in args)
+    return isinstance(args, list) and all(_is_constant(arg, defs, memo, busy) for arg in args)
 
 
 def _eval_problem(expr: object, path: str, ctx: _Ctx) -> list[tuple[str, str]]:
     """The diagnostic a constant expression already shows, so the model sees it before the card does."""
-    if not _is_constant(expr, ctx.computed):
+    if not _is_constant(expr, ctx.computed, ctx.constant_memo):
         return []
-    _value, error = evaluate(expr, {})
+    _value, error = evaluate(expr, {}, _computed_resolver(ctx))
     return [(path, error)] if error else []
 
 
@@ -539,6 +607,22 @@ def _check_computed(computed: object, path: str, data: dict, state: dict,
     return good
 
 
+def _computed_refs(expr: object) -> set[str]:
+    """Every computed name an expression reads, including ones inside operator arguments."""
+    if not isinstance(expr, dict):
+        return set()
+    ref = expr.get("get")
+    if isinstance(ref, str) and ref.startswith("computed."):
+        name = ref.partition(".")[2]
+        return {name} if NAME.fullmatch(name) else set()
+    refs: set[str] = set()
+    args = expr.get("args")
+    if isinstance(args, list):
+        for arg in args:
+            refs |= _computed_refs(arg)
+    return refs
+
+
 def _cycles(defs: dict, path: str) -> list[tuple[str, str]]:
     """Each name that sits on a cycle, named once.
 
@@ -550,12 +634,9 @@ def _cycles(defs: dict, path: str) -> list[tuple[str, str]]:
         if name in trail:
             problems.append((f"{path}.{name}", "circular dependency"))
             return
-        expr = defs.get(name)
-        if not isinstance(expr, dict) or "get" not in expr:
-            return
-        ref = expr.get("get")
-        if isinstance(ref, str) and ref.startswith("computed."):
-            walk(ref.partition(".")[2], (*trail, name))
+        if name in defs:
+            for ref in _computed_refs(defs[name]):
+                walk(ref, (*trail, name))
 
     for name in defs:
         walk(name, ())
@@ -758,6 +839,8 @@ def _element_input(element: dict, path: str, depth: int, ctx: _Ctx, seen: set[st
             and not declaration.get("options"):
         problems.append((path, "select needs options on the state declaration"))
     options = element.get("options")
+    if isinstance(declaration, dict) and control == "text" and declaration.get("options"):
+        problems.append((path, "a text input can't change a state with options"))
     if options is None:
         return
     if control != "select":
@@ -972,7 +1055,9 @@ def _has_path(spec: object, tokens: list[str]) -> bool:
     """
     node = spec
     for token in tokens:
-        if isinstance(node, dict) and token in node:
+        if isinstance(node, dict) and isinstance(node.get("cells"), dict) and token in node["cells"]:
+            node = node["cells"]
+        elif isinstance(node, dict) and token in node:
             node = node[token]
         elif isinstance(node, list) and token.isdigit() and int(token) < len(node):
             node = node[int(token)]
@@ -1009,8 +1094,8 @@ def _binding_value(expr: object, ctx: _Ctx) -> tuple[object, str | None]:
                            "computed": _resolved(ctx)})
 
 
-def _resolved(ctx: _Ctx) -> dict:
-    """The computed graph at the initial state, so a binding can read a computed value before the card exists."""
+def _computed_resolver(ctx: _Ctx):
+    """Resolve a computed name at the initial state, caching both its value and its error."""
     memo: dict[str, tuple[object, str | None]] = {}
     busy: set[str] = set()
 
@@ -1019,13 +1104,21 @@ def _resolved(ctx: _Ctx) -> dict:
             return memo[name]
         expr = ctx.computed.get(name)
         if expr is None or name in busy:
-            return None, None
+            return None, "unknown reference"
         busy.add(name)
-        value, error = _eval(expr, {"data": ctx.data, "state": _initials(ctx.state)}, resolve)
-        busy.discard(name)
+        try:
+            value, error = _eval(expr, {"data": ctx.data, "state": _initials(ctx.state)}, resolve)
+        finally:
+            busy.discard(name)
         memo[name] = (value, error)
         return value, error
 
+    return resolve
+
+
+def _resolved(ctx: _Ctx) -> dict:
+    """The computed graph at the initial state, so a binding can read a computed value before the card exists."""
+    resolve = _computed_resolver(ctx)
     return {name: resolve(name)[0] for name in ctx.computed}
 
 
@@ -1076,6 +1169,11 @@ def _set_path(target: object, tokens: list[str], value: object) -> None:
         else:
             return
     last = tokens[-1]
+    if isinstance(node, dict) and isinstance(node.get("cells"), dict):
+        node = node["cells"]
+        if isinstance(node.get(last), dict):
+            node[last]["value"] = value  # the Python reader keeps a structured cell as {value: ...}
+            return
     if isinstance(node, dict):
         node[last] = value
     elif isinstance(node, list) and last.isdigit() and int(last) < len(node):
@@ -1124,9 +1222,11 @@ class _Reader:
         self.memo[name] = (value, error)
         return value, error
 
+    def eval(self, expr: object, item: dict | None = None) -> tuple[object, str | None]:
+        return _eval(expr, self.scope(item), self.computed)
+
     def value(self, expr: object, item: dict | None = None) -> object:
-        value, _error = _eval(expr, self.scope(item), self.computed)
-        return value
+        return self.eval(expr, item)[0]
 
 
 def text_widget(block: dict) -> str:
@@ -1216,8 +1316,9 @@ def _read_element(element: object, reader: _Reader, item: dict | None, depth: in
             reader.next_labels.append(label)
         return []
     if kind == "when":
-        branch = "then" if reader.value(element.get("test"), item) is True else "else"
-        return _read_list(element.get(branch), reader, item, depth + 1)
+        test = reader.value(element.get("test"), item)
+        branch = "then" if test is True else "else" if test is False else None
+        return _read_list(element.get(branch), reader, item, depth + 1) if branch else []
     if kind == "repeat":
         return _repeat_lines(element, reader, item, depth)
     if kind == "block":
@@ -1312,8 +1413,8 @@ def _block_line(element: dict, reader: _Reader, item: dict | None) -> list[str]:
             tokens = _pointer(pointer)
             if tokens is None or not _allowed_pointer(kind, tokens):
                 continue
-            value = reader.value(expr, item)
-            if value is not None:
+            value, error = reader.eval(expr, item)
+            if not error:
                 _set_path(resolved, tokens, value)
     text = EMBEDDED[kind][1](resolved)
     return [text] if text else []

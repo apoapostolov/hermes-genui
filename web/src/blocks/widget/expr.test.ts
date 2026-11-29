@@ -6,8 +6,10 @@ import fixtures from "./fixtures.json";
 import { checkExpr, computedReferences, evaluate, evaluateComputed, isReference, type ExprScope } from "./expr";
 
 type ExpressionFixture = { name: string; expr: unknown; scope: ExprScope; value: unknown; error: string | null };
+type LimitFixture = { name: string; expr: unknown; why: string };
 
 const cases = fixtures.expressions as unknown as ExpressionFixture[];
+const limits = fixtures.limits as unknown as LimitFixture[];
 
 describe("the shared expression fixtures", () => {
   it("has the cases both sides are pinned to", () => {
@@ -21,6 +23,14 @@ describe("the shared expression fixtures", () => {
   for (const one of cases) {
     it(`${one.name} gives ${JSON.stringify(one.value)} and ${JSON.stringify(one.error)}`, () => {
       expect(evaluate(one.expr, one.scope)).toEqual({ value: one.value, error: one.error });
+    });
+  }
+});
+
+describe("the shared expression limits", () => {
+  for (const one of limits) {
+    it(`${one.name} is refused on both sides`, () => {
+      expect(checkExpr(one.expr)).toBe(one.why);
     });
   }
 });

@@ -23,6 +23,7 @@ FIXTURES = json.loads(
     (ROOT / "web" / "src" / "blocks" / "widget" / "fixtures.json").read_text(encoding="utf-8"))
 WIDGETS = {entry["id"]: entry for entry in FIXTURES["widgets"]}
 EXPRESSIONS = FIXTURES["expressions"]
+LIMITS = FIXTURES["limits"]
 
 
 def checked(block: dict) -> list[str]:
@@ -53,6 +54,12 @@ def test_every_shared_expression_fixture_gives_its_value_and_exact_error(case):
     assert widget.evaluate(case["expr"], case["scope"]) == (case["value"], case["error"])
 
 
+@pytest.mark.parametrize("case", LIMITS, ids=[case["name"] for case in LIMITS])
+def test_every_shared_expression_limit_is_enforced(case):
+    problems = widget._check_expr(case["expr"], "expr", widget._Ctx({}, {}, {}))
+    assert [why for _, why in problems] == [case["why"]]
+
+
 def test_if_reads_only_the_branch_it_selects():
     # The unselected branch divides by zero: finding that out would mean the branch was read.
     expr = {"op": "if", "args": [False, {"op": "div", "args": [1, 0]}, "safe"]}
@@ -72,6 +79,9 @@ def test_a_division_by_zero_is_a_diagnostic_and_never_a_zero():
 
 def test_a_non_finite_result_is_named():
     assert widget.evaluate({"op": "mul", "args": [1e308, 10]}) == (None, "non-finite result")
+    assert widget.evaluate(10 ** 400) == (None, "non-finite result")
+    assert widget._check_expr(10 ** 400, "expr", widget._Ctx({}, {}, {})) == \
+        [("expr", "expression numbers must be finite")]
 
 
 def test_wrong_operands_are_named():
@@ -148,6 +158,23 @@ def test_the_repeat_takes_its_conditional_branch_per_item():
     text = as_text(triage)
     assert "Keep the focus ring on the range input." in text
     assert "Add a short empty view." not in text
+
+
+def test_an_unknown_when_test_selects_neither_branch():
+    block = minimal(data={"maybe": None}, view=[{"kind": "when", "id": "w", "test": {"get": "data.maybe"},
+                                                  "then": [{"kind": "text", "id": "yes", "text": "yes"}],
+                                                  "else": [{"kind": "text", "id": "no", "text": "no"}]}])
+    assert checked(block) == []
+    assert as_text(block) == ""
+
+
+def test_a_successful_null_binding_overwrites_the_written_value():
+    trip = copy("trip-budget")
+    trip["data"]["none"] = None
+    trip["view"][4]["bindings"]["/value"] = {"get": "data.none"}
+    assert checked(trip) == []
+    assert "Planned spend: 800 / 1,200" not in as_text(trip)
+    assert "Planned spend: no data / 1,200" in as_text(trip)
 
 
 def test_an_unknown_value_reads_as_unknown():
@@ -288,6 +315,28 @@ def test_computed_values_are_bounded_and_acyclic():
     ]
 
 
+def test_a_computed_reference_resolves_during_constant_validation():
+    block = minimal(computed={"base": 2, "total": {"op": "add", "args": [{"get": "computed.base"}, 1]}})
+    assert checked(block) == []
+
+
+def test_a_broken_computed_reference_keeps_its_diagnostic():
+    block = minimal(computed={"bad": {"op": "div", "args": [1, 0]}, "use": {"get": "computed.bad"}})
+    assert "0.computed.use: divided by zero" in checked(block)
+
+
+def test_repeated_computed_references_are_classified_once():
+    computed = {"c0": 1}
+    for i in range(1, 32):
+        computed[f"c{i}"] = {"op": "add", "args": [{"get": f"computed.c{i - 1}"}, {"get": f"computed.c{i - 1}"}]}
+    assert checked(minimal(computed=computed)) == []
+
+
+def test_a_cycle_inside_an_operator_argument_is_refused():
+    block = minimal(computed={"a": {"op": "add", "args": [{"get": "computed.a"}, 1]}})
+    assert checked(block) == ["0.computed.a: circular dependency"]
+
+
 def test_a_computed_name_cannot_repeat_a_state_or_data_name():
     trip = copy("trip-budget")
     trip["computed"]["nights"] = {"op": "add", "args": [1, 1]}
@@ -375,6 +424,13 @@ def test_a_when_may_leave_else_out_and_refuses_an_else_that_is_not_a_list():
     assert checked(trip) == ["0.view.5: else is a list of elements (or leave it out for nothing)"]
 
 
+def test_a_text_input_cannot_write_into_option_constrained_state():
+    triage = copy("issue-triage")
+    triage["view"][2]["template"][0]["children"].append({"kind": "input", "id": "free", "control": "text",
+                                                          "state": "selected", "label": "Free"})
+    assert checked(triage) == ["0.view.2.template.0.children.3: a text input can't change a state with options"]
+
+
 def test_controls_must_match_the_state_they_change():
     trip = copy("trip-budget")
     trip["view"][2]["children"][0]["state"] = "missing"
@@ -451,6 +507,15 @@ def test_a_binding_path_must_point_into_the_written_spec():
     capacity = copy("capacity-planner")
     capacity["view"][4]["bindings"] = {"/series/0/data/9": {"get": "computed.capacity"}}
     assert checked(capacity) == ['0.view.4.bindings."/series/0/data/9": no such place in the spec']
+
+
+def test_a_binding_writes_into_the_cell_map_a_structured_table_reads():
+    block = minimal(view=[{"kind": "block", "id": "table",
+                           "spec": {"type": "table", "columns": [{"id": "qty", "label": "Qty", "kind": "number"}],
+                                     "rows": [{"cells": {"qty": {"value": 1}}}]},
+                           "bindings": {"/rows/0/qty": 2}}])
+    assert checked(block) == []
+    assert "| 2 |" in as_text(block)
 
 
 def test_the_embedded_block_is_checked_after_its_bindings_are_resolved():

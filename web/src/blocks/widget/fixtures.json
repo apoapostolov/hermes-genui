@@ -696,6 +696,155 @@
       "scope": {},
       "value": null,
       "error": "non-finite result"
+    },
+    {
+      "name": "and-short-circuit",
+      "expr": {
+        "op": "and",
+        "args": [
+          false,
+          {
+            "op": "div",
+            "args": [
+              1,
+              0
+            ]
+          }
+        ]
+      },
+      "scope": {},
+      "value": false,
+      "error": null
+    },
+    {
+      "name": "and-reads-right-when-true",
+      "expr": {
+        "op": "and",
+        "args": [
+          true,
+          {
+            "op": "div",
+            "args": [
+              1,
+              0
+            ]
+          }
+        ]
+      },
+      "scope": {},
+      "value": null,
+      "error": "divided by zero"
+    },
+    {
+      "name": "or-short-circuit",
+      "expr": {
+        "op": "or",
+        "args": [
+          true,
+          {
+            "op": "div",
+            "args": [
+              1,
+              0
+            ]
+          }
+        ]
+      },
+      "scope": {},
+      "value": true,
+      "error": null
+    },
+    {
+      "name": "or-reads-right-when-false",
+      "expr": {
+        "op": "or",
+        "args": [
+          false,
+          {
+            "op": "div",
+            "args": [
+              1,
+              0
+            ]
+          }
+        ]
+      },
+      "scope": {},
+      "value": null,
+      "error": "divided by zero"
+    },
+    {
+      "name": "large-integer-literal",
+      "expr": 9007199254740992,
+      "scope": {},
+      "value": 9007199254740992,
+      "error": null
+    },
+    {
+      "name": "double-rounding-intermediate",
+      "expr": {
+        "op": "sub",
+        "args": [
+          {
+            "op": "add",
+            "args": [
+              9007199254740992,
+              1
+            ]
+          },
+          9007199254740992
+        ]
+      },
+      "scope": {},
+      "value": 0,
+      "error": null
+    }
+  ],
+  "limits": [
+    {
+      "name": "string-too-long",
+      "expr": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "why": "string too long"
+    },
+    {
+      "name": "nested-too-deep",
+      "expr": {
+        "op": "not",
+        "args": [
+          {
+            "op": "not",
+            "args": [
+              {
+                "op": "not",
+                "args": [
+                  {
+                    "op": "not",
+                    "args": [
+                      {
+                        "op": "not",
+                        "args": [
+                          {
+                            "op": "not",
+                            "args": [
+                              {
+                                "op": "not",
+                                "args": [
+                                  true
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "why": "expression nested too deep"
     }
   ]
 }

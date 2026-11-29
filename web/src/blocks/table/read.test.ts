@@ -63,6 +63,13 @@ describe("structured table reader", () => {
     expect(block.filterable).toBe(true);
     expect(block.aggregates).toEqual([{ column: "spend", op: "sum", label: "Spend" }]);
   });
+  it("skips an aggregate for an unknown column without losing the valid one", () => {
+    const r = readBlocksNoted([{ type: "table", columns: [{ id: "spend", label: "Spend" }], rows: [{ spend: 3 }],
+      aggregates: [{ column: "spend", op: "sum" }, { column: "ghost", op: "avg" }] }]);
+    expect(r.blocks).toHaveLength(1);
+    expect((r.blocks[0] as any).aggregates).toEqual([{ column: "spend", op: "sum", label: "Spend" }]);
+    expect(r.dropped.some((d) => d.why.includes("aggregate points to an unknown column"))).toBe(true);
+  });
   it("reads cells nested under a row's cells key", () => {
     const r = readBlocksNoted([{ type: "table", caption: "Spend", columns: [
       { id: "shop", label: "Shop" },

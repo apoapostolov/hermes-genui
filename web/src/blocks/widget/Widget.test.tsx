@@ -1,12 +1,13 @@
 // What a widget reads and what it does: the three shared fixtures are read and drawn here exactly as the Python side
 // checks them, so a fixture the renderer cannot read is a failing test rather than a blank card.
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Trail } from "../../core/fields";
 import { drawWithActions } from "../../core/testing";
 import { readBlocksNoted } from "../../core/readBlocks";
 import type { Expr } from "./expr";
-import { applyBindings, readWidget } from "./read";
+import { applyBindings, readWidget, type WidgetBlock } from "./read";
+import { Widget } from "./Widget";
 
 afterEach(cleanup);
 
@@ -35,6 +36,11 @@ function figure(label: string): string {
   const figures = Array.from(document.querySelectorAll<HTMLElement>(".hb-widget-figure"));
   const one = figures.find((f) => f.querySelector(".hb-widget-figure-label")?.textContent === label);
   return one?.querySelector(".hb-widget-figure-value")?.textContent ?? "";
+}
+
+/** Two widgets at fixed positions, the way a plain board list reconciles them. */
+function Positioned({ blocks }: { blocks: WidgetBlock[] }) {
+  return <>{blocks.map((block, i) => <div key={i}><Widget block={block} /></div>)}</>;
 }
 
 describe("the shared widgets", () => {
@@ -90,6 +96,56 @@ describe("reading a widget", () => {
       const { blocks } = readBlocksNoted([raw]);
       expect(blocks).toEqual([]);
     }
+  });
+
+  it("refuses a string state that does not start on one of its retained options", () => {
+    const raw = byId("capacity-planner");
+    raw.state.room.initial = "medium";
+    const { blocks, dropped } = readBlocksNoted([raw]);
+    expect(blocks).toEqual([]);
+    expect(dropped[0].why).toBe("a string's initial must be one of the options");
+  });
+
+  it("drops a text input that would write outside its state's options", () => {
+    const raw = byId("capacity-planner");
+    raw.view[2].children.push({ kind: "input", id: "free", control: "text", state: "room", label: "Free" });
+    const { blocks, dropped } = readBlocksNoted([raw]);
+    expect(blocks).toHaveLength(1);
+    expect(dropped[0].why).toBe("a text input can't change a state with options");
+  });
+
+  it("checks repeat keys before the discarded template uses the node budget", () => {
+    const raw = handMade([
+      { kind: "repeat", id: "rep", items: { get: "data.issues" }, key: "id", empty: [],
+        template: Array.from({ length: 199 }, (_, i) => ({ kind: "text", id: `t${i}`, text: "x" })) },
+      { kind: "text", id: "after", text: "after repeat" },
+    ], { data: { issues: [{ id: "same" }, { id: "same" }] } });
+    const { blocks, dropped } = readBlocksNoted([raw]);
+    expect((blocks[0] as any).view.map((node: any) => node.id)).toEqual(["after"]);
+    expect(dropped.some((d) => d.why.includes("unique"))).toBe(true);
+  });
+
+  it("reads a placeholder value that a binding will supply at render time", () => {
+    const raw = handMade([{ kind: "block", id: "spend", spec: { type: "bar", label: "Spent", value: "written later", max: 100 },
+      bindings: { "/value": { get: "data.total" } } }]);
+    const { blocks, dropped } = readBlocksNoted([raw]);
+    expect(dropped).toEqual([]);
+    expect(blocks).toHaveLength(1);
+    drawWithActions([raw]);
+    expect(document.querySelector(".hb-bar-amount")!.textContent).toBe("12%");
+  });
+
+  it("keeps a literal null expression and a null binding apart from malformed expressions", () => {
+    const raw = handMade([
+      { kind: "text", id: "blank", expr: null },
+      { kind: "block", id: "spend", spec: { type: "bar", label: "Spent", value: 80, max: 120 }, bindings: { "/value": null } },
+    ]);
+    const { blocks, dropped } = readBlocksNoted([raw]);
+    expect(dropped).toEqual([]);
+    expect(blocks).toHaveLength(1);
+    drawWithActions([raw]);
+    expect(screen.getByText("unknown")).toBeTruthy();
+    expect(document.querySelector(".hb-bar-amount")!.textContent).toBe("no data");
   });
 
   it("drops a binding the contract does not allow, and keeps the widget", () => {
@@ -290,6 +346,52 @@ describe("a hand-made widget", () => {
     expect(screen.queryByText("then branch")).toBeNull();
     expect(screen.queryByText("else branch")).toBeNull();
   });
+
+  it("keeps a computed error when a figure reads the computed value", () => {
+    const raw = handMade([{ kind: "number", id: "rate", label: "Rate", expr: { get: "computed.rate" } }], {
+      state: { hours: { type: "number", label: "Hours", initial: 0, min: 0, max: 10, step: 1 } },
+      computed: { rate: { op: "div", args: [10, { get: "state.hours" }] } },
+    });
+    drawWithActions([raw]);
+    expect(figure("Rate")).toBe("unavailable");
+    expect(screen.getByText("divided by zero")).toBeTruthy();
+  });
+
+  it("keeps slider-backed state on its step grid", () => {
+    const raw = handMade([
+      { kind: "number", id: "shown", label: "Shown", expr: { get: "state.n" } },
+      { kind: "input", id: "slider", control: "slider", state: "n", label: "N" },
+      { kind: "button", id: "three", label: "Three", action: { op: "set", state: "state.n", value: 3 } },
+    ], { state: { n: { type: "number", label: "N", initial: 3, min: 0, max: 10, step: 2 } } });
+    drawWithActions([raw]);
+    expect(figure("Shown")).toBe("4");
+    expect((screen.getByRole("slider") as HTMLInputElement).value).toBe("4");
+    fireEvent.click(screen.getByRole("button", { name: "Three" }));
+    expect(figure("Shown")).toBe("4");
+  });
+
+  it("draws no data when a bound value fails instead of showing the authored number", () => {
+    drawWithActions([handMade([{ kind: "block", id: "spend", spec: { type: "bar", label: "Spent", value: 80, max: 120 },
+      bindings: { "/value": { op: "div", args: [1, 0] } } }])]);
+    expect(document.querySelector(".hb-bar-amount")!.textContent).toBe("no data");
+    expect(screen.getByText("/value: divided by zero")).toBeTruthy();
+  });
+
+  it("resets local state when another widget takes the same position", () => {
+    const make = (id: string, initial: number): Raw => ({
+      ...handMade([]), id, title: id,
+      state: { count: { type: "number", label: "Count", initial, min: 0, max: 20, step: 1 } },
+      view: [{ kind: "number", id: "count", label: "Count", expr: { get: "state.count" } }],
+    });
+    const read = (raw: Raw) => readWidget(raw, new Trail())!;
+    const first = read(make("first", 1));
+    const second = read(make("second", 9));
+    const shown = () => Array.from(document.querySelectorAll<HTMLElement>(".hb-widget-figure-value")).map((n) => n.textContent);
+    const { rerender } = render(<Positioned blocks={[first, second]} />);
+    expect(shown()).toEqual(["1", "9"]);
+    rerender(<Positioned blocks={[second, first]} />);
+    expect(shown()).toEqual(["9", "1"]);
+  });
 });
 
 describe("applyBindings", () => {
@@ -306,10 +408,17 @@ describe("applyBindings", () => {
     expect(boundTable.errors).toEqual([]);
   });
 
-  it("reports a binding that could not be evaluated and keeps the written value", () => {
+  it("writes a structured table binding into the cell map the reader uses", () => {
+    const table = { type: "table", columns: [{ id: "qty", label: "Qty" }], rows: [{ cells: { qty: 1 } }] };
+    const bound = applyBindings(table, { "/rows/0/qty": 5 as Expr }, {});
+    expect((bound.spec.rows as any)[0].cells.qty).toBe(5);
+    expect(bound.errors).toEqual([]);
+  });
+
+  it("clears a bound value when its expression fails, so the authored value is not shown", () => {
     const bar = { type: "bar", label: "Spent", value: 3, max: 100 };
     const bound = applyBindings(bar, { "/value": { op: "div", args: [1, 0] } as Expr }, {});
-    expect(bound.spec.value).toBe(3);
+    expect(bound.spec.value).toBe(null);
     expect(bound.errors).toEqual(["/value: divided by zero"]);
   });
 

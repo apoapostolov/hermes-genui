@@ -7,7 +7,7 @@
 // broken version, id, state or computed graph is dropped whole: those decide whether anything can be drawn safely.
 // A broken element is dropped on its own, so the rest of the widget still draws.
 import { actsBeforeTheModel, firstText, https, num, str, Trail } from "../../core/fields";
-import { checkExpr, computedReferences, evaluate, isReference, type Expr, type ExprScope } from "./expr";
+import { checkExpr, computedReferences, evaluate, isReference, type Expr, type ExprResolver, type ExprScope } from "./expr";
 import { readBar, type BarBlock } from "../atoms/read";
 import { readChart, type ChartBlock } from "../chart/read";
 import { readStat, type StatBlock } from "../kpis/read";
@@ -28,6 +28,8 @@ const NAME = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
 const PROTO = new Set(["__proto__", "prototype", "constructor"]);
 /** Keys that would turn agent-written JSON into an instruction. */
 const FORBIDDEN_KEYS = new Set(["fetch", "tool", "tools", "include"]);
+/** A written expression that failed the shape check, distinct from a literal `null` or an absent field. */
+export const INVALID_EXPR = Symbol("invalid expression");
 
 export type WidgetGap = "xs" | "sm" | "md" | "lg";
 export type WidgetTone = "muted" | "good" | "warn" | "bad" | "info";
@@ -204,7 +206,10 @@ function readDecl(raw: unknown, here: Trail): StateDecl | null {
     if (raw.initial.length > maxLength) return here.drop("a string's initial is longer than maxLength");
     const decl: StringDecl = { type: "string", label, initial: raw.initial, maxLength };
     const options = readOptions(raw.options, maxLength, here);
-    if (options) decl.options = options;
+    if (options) {
+      if (!options.includes(raw.initial)) return here.drop("a string's initial must be one of the options");
+      decl.options = options;
+    }
     return decl;
   }
   if (raw.type === "boolean") {
@@ -340,14 +345,14 @@ function readBox(raw: Record<string, unknown>, here: Trail, context: ReadContext
 function readText(raw: Record<string, unknown>, here: Trail, id: string): WidgetNode | null {
   const text = str(raw.text, 600);
   const expr = readExpr(raw.expr);
-  if (expr === null) return here.drop("text expression is malformed");
+  if (expr === INVALID_EXPR) return here.drop("text expression is malformed");
   if (text === undefined && expr === undefined) return here.drop("text needs text or an expression");
   return cleanNode({ kind: "text" as const, id, text, expr, tone: tone(raw.tone) });
 }
 
 function readNumber(raw: Record<string, unknown>, here: Trail, id: string): WidgetNode | null {
   const expr = readExpr(raw.expr);
-  if (expr === null) return here.drop("number expression is malformed");
+  if (expr === INVALID_EXPR) return here.drop("number expression is malformed");
   if (expr === undefined) return here.drop("number needs an expression");
   return cleanNode({ kind: "number" as const, id, expr, label: str(raw.label, 40), unit: str(raw.unit, 12), tone: tone(raw.tone) });
 }
@@ -355,7 +360,7 @@ function readNumber(raw: Record<string, unknown>, here: Trail, id: string): Widg
 function readBadge(raw: Record<string, unknown>, here: Trail, id: string): WidgetNode | null {
   const text = str(raw.text, 40);
   const expr = readExpr(raw.expr);
-  if (expr === null) return here.drop("badge expression is malformed");
+  if (expr === INVALID_EXPR) return here.drop("badge expression is malformed");
   if (text === undefined && expr === undefined) return here.drop("badge needs text or an expression");
   return cleanNode({ kind: "badge" as const, id, text, expr, tone: tone(raw.tone) });
 }
@@ -385,6 +390,7 @@ function readInput(raw: Record<string, unknown>, here: Trail, context: ReadConte
   const expected = control === "number" || control === "slider" ? "number" : control === "checkbox" ? "boolean" : "string";
   if (decl.type !== expected) return here.drop(`a ${control} input needs a ${expected} state entry`);
   if (control === "select" && (!("options" in decl) || !decl.options?.length)) return here.drop("a select input needs options on its state entry");
+  if (control === "text" && "options" in decl && decl.options?.length) return here.drop("a text input can't change a state with options");
   const label = str(raw.label, 40);
   if (!label) return here.drop("input needs a visible label");
   return { kind: "input", id, control, state: name, label };
@@ -405,7 +411,7 @@ function readAction(raw: unknown, here: Trail, context: ReadContext): WidgetActi
     const name = stateName(raw.state);
     if (!name || !Object.hasOwn(context.state, name)) return here.drop("set needs a declared state name");
     const value = readExpr(raw.value);
-    if (value === null) return here.drop("set value expression is malformed");
+    if (value === INVALID_EXPR) return here.drop("set value expression is malformed");
     if (value === undefined) return here.drop("set needs a value expression");
     return { op: "set", state: name, value };
   }
@@ -435,7 +441,7 @@ function readFillFields(raw: unknown, context: ReadContext, here: Trail): string
 
 function readWhen(raw: Record<string, unknown>, here: Trail, context: ReadContext, id: string): WhenNode | null {
   const test = readExpr(raw.test);
-  if (test === null) return here.drop("when test expression is malformed");
+  if (test === INVALID_EXPR) return here.drop("when test expression is malformed");
   if (test === undefined) return here.drop("when needs a test expression");
   if (!Array.isArray(raw.then)) return here.drop("when needs a then list");
   if (raw.else !== undefined && !Array.isArray(raw.else)) return here.drop("else must be a list");
@@ -452,7 +458,7 @@ function readWhen(raw: Record<string, unknown>, here: Trail, context: ReadContex
 function readRepeat(raw: Record<string, unknown>, here: Trail, context: ReadContext, id: string): RepeatNode | null {
   if (context.inRepeat) return here.drop("a repeat cannot nest inside another repeat");
   const items = readExpr(raw.items);
-  if (items === null) return here.drop("repeat items expression is malformed");
+  if (items === INVALID_EXPR) return here.drop("repeat items expression is malformed");
   const path = items === undefined ? "" : (items as { get?: string }).get;
   if (!isReference(path) || !path.startsWith("data.")) return here.drop("repeat items must reference a data list");
   const list = context.data[path.slice("data.".length)];
@@ -461,8 +467,11 @@ function readRepeat(raw: Record<string, unknown>, here: Trail, context: ReadCont
   if (!key) return here.drop("repeat needs a key field name");
   if (!Array.isArray(raw.template) || !raw.template.length) return here.drop("repeat needs a template list");
   if (raw.empty !== undefined && !Array.isArray(raw.empty)) return here.drop("repeat empty must be a list");
+  if (list.length > MAX_REPEAT_ITEMS) here.drop(`repeat keeps the first ${MAX_REPEAT_ITEMS} items`);
+  const shown = list.slice(0, MAX_REPEAT_ITEMS);
+  if (shown.length && !itemsKeyed({ key }, shown)) return here.drop(`repeat needs a unique "${key}" on every item`);
   const branch = { ...context, depth: context.depth + 1, inRepeat: true };
-  const node: RepeatNode = {
+  return {
     kind: "repeat",
     id,
     items: items as Expr,
@@ -470,10 +479,6 @@ function readRepeat(raw: Record<string, unknown>, here: Trail, context: ReadCont
     template: readNodes(raw.template, here.at("template"), branch),
     empty: Array.isArray(raw.empty) ? readNodes(raw.empty, here.at("empty"), branch) : [],
   };
-  if (list.length > MAX_REPEAT_ITEMS) here.drop(`repeat keeps the first ${MAX_REPEAT_ITEMS} items`);
-  const shown = list.slice(0, MAX_REPEAT_ITEMS);
-  if (shown.length && !itemsKeyed(node, shown)) return here.drop(`repeat needs a unique "${key}" on every item`);
-  return node;
 }
 
 /** The data list a repeat walks, at read time, so the key can be checked before anything draws. */
@@ -493,7 +498,12 @@ function readEmbedded(raw: Record<string, unknown>, here: Trail, id: string): Em
   const embed = kind as EmbedKind;
   const bindings = readBindings(raw.bindings, embed, raw.spec, here.at("bindings"));
   if (bindings === null) return null;
-  if (!readEmbed(embed, raw.spec)) return here.drop(`embedded ${embed} doesn't read`);
+  // A bound slot may hold a placeholder until the card runs. Validate the structure with a valid stand-in there.
+  const structural = cloneJson(raw.spec) as Record<string, unknown>;
+  for (const pointer of Object.keys(bindings)) {
+    writeBinding(structural, pointer.split("/").slice(1), bindingPlaceholder(embed));
+  }
+  if (!readEmbed(embed, structural)) return here.drop(`embedded ${embed} doesn't read`);
   return { kind: "block", id, spec: raw.spec, bindings };
 }
 
@@ -513,7 +523,7 @@ function readBindings(
       continue;
     }
     const value = readExpr(expr);
-    if (value === null) {
+    if (value === INVALID_EXPR) {
       here.drop(`binding "${pointer}" is not a valid expression`);
       continue;
     }
@@ -528,6 +538,11 @@ function readBindings(
     bindings[pointer] = value;
   }
   return bindings;
+}
+
+/** A structurally valid stand-in for a slot whose value arrives from a binding at render time. */
+function bindingPlaceholder(kind: EmbedKind): unknown {
+  return kind === "bar" || kind === "stat" || kind === "chart" ? 0 : " ";
 }
 
 /** Where a binding may write: the pointers the contract allows, and whether the written spec has that slot. */
@@ -569,10 +584,10 @@ function bindingTarget(pointer: string, kind: EmbedKind): { exists: (spec: Recor
   return null;  // source is drawn unbound
 }
 
-/** An expression, `undefined` when the field is absent, or `null` when it is there but cannot be read. */
-function readExpr(raw: unknown): Expr | null | undefined {
+/** An expression, `undefined` when absent, `INVALID_EXPR` when malformed, and `null` when explicitly written. */
+function readExpr(raw: unknown): Expr | typeof INVALID_EXPR | undefined {
   if (raw === undefined) return undefined;
-  return checkExpr(raw) === null ? (raw as Expr) : null;
+  return checkExpr(raw) === null ? (raw as Expr) : INVALID_EXPR;
 }
 
 function stateName(raw: unknown): string | undefined {
@@ -595,16 +610,18 @@ export function applyBindings(
   spec: Record<string, unknown>,
   bindings: Record<string, Expr>,
   scope: ExprScope,
+  resolve?: ExprResolver,
 ): { spec: Record<string, unknown>; errors: string[] } {
   const out = cloneJson(spec) as Record<string, unknown>;
   const errors: string[] = [];
   for (const [pointer, expr] of Object.entries(bindings)) {
-    const result = evaluate(expr, scope);
+    const result = evaluate(expr, scope, resolve);
+    const segments = pointer.split("/").slice(1);
     if (result.error) {
       errors.push(`${pointer}: ${result.error}`);
+      if (segments[0] !== "max") writeBinding(out, segments, null);
       continue;
     }
-    const segments = pointer.split("/").slice(1);
     const why = writeBinding(out, segments, result.value);
     if (why) errors.push(`${pointer}: ${why}`);
   }
@@ -645,7 +662,8 @@ function writeBinding(spec: Record<string, unknown>, segments: string[], value: 
       return null;
     }
     if (isObject(row)) {
-      row[segments[2]] = value;
+      const cells = isObject(row.cells) ? row.cells : row;
+      cells[segments[2]] = value;
       return null;
     }
     return "the table row is outside the table";
@@ -675,7 +693,7 @@ export function readEmbed(kind: EmbedKind, spec: unknown): EmbedBlock | null {
 }
 
 /** One repeat item as the key the widget renders it by, or null when the item cannot be keyed. */
-export function itemKey(node: RepeatNode, item: unknown): string | null {
+export function itemKey(node: { key: string }, item: unknown): string | null {
   if (!isObject(item)) return null;
   const value = item[node.key];
   if (typeof value === "string" && value) return value;
@@ -684,7 +702,7 @@ export function itemKey(node: RepeatNode, item: unknown): string | null {
 }
 
 /** Whether every item of a repeat list carries its own key (read time only: data does not change). */
-export function itemsKeyed(node: RepeatNode, items: unknown[]): boolean {
+export function itemsKeyed(node: { key: string }, items: unknown[]): boolean {
   const keys = new Set<string>();
   for (const item of items) {
     const key = itemKey(node, item);
@@ -695,6 +713,14 @@ export function itemsKeyed(node: RepeatNode, items: unknown[]): boolean {
 }
 
 /** The state values a widget starts with, and returns to on reset. */
+/** A number kept inside its declaration's bounds and on its step grid. */
+export function snapNumber(decl: NumberDecl, value: number): number {
+  const stepped = decl.min + Math.round((value - decl.min) / decl.step) * decl.step;
+  return Math.min(decl.max, Math.max(decl.min, stepped));
+}
+
+/** The state values a widget starts with, and returns to on reset. */
 export function initialState(state: Record<string, StateDecl>): StateValues {
-  return Object.fromEntries(Object.entries(state).map(([name, decl]) => [name, decl.initial]));
+  return Object.fromEntries(Object.entries(state).map(([name, decl]) =>
+    [name, decl.type === "number" ? snapNumber(decl, decl.initial) : decl.initial]));
 }

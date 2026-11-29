@@ -46,7 +46,7 @@ const PROTO = new Set(["__proto__", "prototype", "constructor"]);
 export const MAX_EXPR_STRING = 200;
 export const MAX_EXPR_DEPTH = 6;
 
-type Resolver = (name: string) => ExprResult | undefined;
+export type ExprResolver = (name: string) => ExprResult | undefined;
 
 const ok = (value: unknown): ExprResult => ({ value, error: null });
 const fail = (error: string): ExprResult => ({ value: null, error });
@@ -115,7 +115,7 @@ export function checkExpr(expr: unknown, depth = 0): string | null {
  *   ({"get": "state.missing"}, {state: {}}) → {value: null, error: "unknown reference"}
  * `resolveComputed` lets a computed definition read another one without this file knowing the graph.
  */
-export function evaluate(expr: unknown, scope: ExprScope, resolveComputed?: Resolver): ExprResult {
+export function evaluate(expr: unknown, scope: ExprScope, resolveComputed?: ExprResolver): ExprResult {
   if (expr === null) return ok(null);
   if (typeof expr === "boolean" || typeof expr === "string") return ok(expr);
   if (typeof expr === "number") return isFinite(expr) ? ok(expr) : fail(NON_FINITE);
@@ -158,7 +158,7 @@ export function evaluate(expr: unknown, scope: ExprScope, resolveComputed?: Reso
   }
 }
 
-function reference(path: unknown, scope: ExprScope, resolve: Resolver | undefined): ExprResult {
+function reference(path: unknown, scope: ExprScope, resolve: ExprResolver | undefined): ExprResult {
   if (!isReference(path)) return fail(UNKNOWN_REFERENCE);
   const [root, key] = path.split(".");
   if (root === "computed" && resolve) {
@@ -237,7 +237,7 @@ export function evaluateComputed(
   const values: Record<string, unknown> = {};
   const errors: Record<string, string | null> = {};
   const visiting = new Set<string>();
-  const find = (name: string): ExprResult | undefined => {
+  const find: ExprResolver = (name) => {
     if (!Object.hasOwn(definitions, name)) return undefined;
     if (Object.hasOwn(values, name)) return { value: values[name], error: errors[name] };
     if (visiting.has(name)) return fail(UNKNOWN_REFERENCE);
