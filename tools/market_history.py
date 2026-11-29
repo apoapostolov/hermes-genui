@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from ..blocks.common import acts_before_the_model, one_line
-from ..core import store, surface
+from ..core import drawn, store, surface
 from ..core.manifest import USER_AGENT
 from .show_blocks import paste_instruction
 
@@ -295,7 +295,9 @@ def history(symbol: str, period: str = "1mo", client: httpx.Client | None = None
     if not surface.can_draw(session_id=session_id):  # a text-only surface: the numbers, without a board to paste
         return summary
     board = _one_board(found[0], period) if len(found) == 1 else _compare_board(found, period)
-    return f"{summary}\n{paste_instruction(store.save(board), includable=True)}"
+    block_id = store.save(board)
+    drawn.note(session_id, block_id, ready=True)  # a reply that forgets this ready board gets its tag back
+    return f"{summary}\n{paste_instruction(block_id, includable=True)}"
 
 
 def market_history(params: dict, **kwargs) -> str:

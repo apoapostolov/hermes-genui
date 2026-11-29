@@ -2,81 +2,112 @@
 
 All notable changes to this plugin. Versions follow [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.4.0 — boards you keep working on
 
-### A board can say where its blocks sit
+The biggest release so far, and most of it was built by contributors. Thank you, all of you (see the end).
 
-- **`align`: left | center | right — per block, and as a board default.** `show_blocks` takes `align` and
-  `text_align` beside `blocks`; any block can also ask for its own place. A block that didn't ask takes the
-  board's word; a board that said nothing draws exactly as it did before, byte for byte. A placed block is
-  drawn inside a `.hb-place` box whose auto margin shares out only the space the block left over, so a capped
-  card keeps its cap centered, a hugging table keeps hugging, and a full-width line does not move.
-- **One block's ask belongs to that block.** "Center the verdict" centers the verdict: the menu and the two
-  board words say in plain terms that the call's `align`/`text_align` move the whole board, and a single ask is
-  that block's own word. A block's `align` never becomes a board word — pinned through store, tool and drawing.
-- **`text_align` moves the words, not the box:** inside heading, text, stat and callout only — a drawing that
-  owns a layout (a chart, a table, photos, any container) is never re-typed by the board. The word reads words,
-  never sits cards.
-- **Charts center like everything else.** `.hb-chart` resets its root margin (the host's prose styles give a
-  figure one), and at equal class specificity that reset vetoed the placement ask purely on load order — a
-  chart asked to center sat flush left while a calculator centered fine. The placement rule compounds its two
-  classes, so the ask outranks every block root reset; real Chrome measures the centered chart at symmetric
-  margins (190/190 on the 1100px column).
-- **A placed kpis row moves its cards.** The row is one grid whose auto-fill tracks eat the whole column, so an
-  auto margin on it had no visible effect; under a placement class the empty tracks collapse and the used ones
-  gather center or end at the right, while the box keeps filling its column and the unplaced row parks its cards
-  flush left exactly as shipped.
-- **Nested blocks are placed inside their cells** by the same cascade — row, grid, columns, section, tabs — and
-  a placed block in a cell fills exactly like its unplaced twin (pinned by Chrome twins in
-  `tests/test_layout_alignment.py`). Includes and kept pages take a board's blocks; its words stay with it.
-- The placement words ride the same stored envelope as the living words (a version, links); the text-only half
-  ignores both: on Telegram and the CLI the same boards read the same.
+### A board you can keep working on
 
-### The block guide stops growing (#42)
+- **Ask for a change and the board updates in place** (#55): "add Medicines to that checklist", "put the chart on
+  top". The same board keeps drawing, now in its latest version, and earlier versions stay one click away. Boards
+  can link to each other, too.
+- **Your own answers stay.** Ticks, sent forms, sliders, tabs and drafts belong to the board, so they survive
+  changes to the rest of the board and every reopen. Editing a checklist's own items still starts its ticks afresh.
+  A board reopened after a save picks up the ticks saved since (#91).
+- **Place a block left, center or right** (#54), one block at a time or the whole board at once. A board that asks
+  for nothing draws exactly as before.
+- **Kept sidebar pages that refresh themselves show a Live badge** (#71).
 
-- **The model reads a short menu instead of every block's fields.** The `show_blocks` description is now one line per
-  block on what it's for (about 2,500 characters, from about 14,000). A new tool, `block_guide`, returns the fields
-  and example of the blocks the model is about to draw. A new block adds one menu line; a new field costs only its
-  own block, when that block is drawn.
-- **Measured on the eval prompts** (boards that reached the reply, of 34): Gemma 4 31B 17 → 28, Qwen3.6 35B 32 →
-  30–31 (within run-to-run noise), DeepSeek V4.1 Flash 34 → 34, with about half the prompt tokens on every model.
-- **Helps smaller models finish:** a drawn board's answer says not to draw it again, `block_guide` ends with the next
-  step and lists the allowed icons, and a reply that lost its board's tag gets it back.
-- `HERMES_GENUI_GUIDE=full` brings back the full guide in the description, as a fallback.
+### Read it bigger, take it with you
 
-### Tick rows, then send them: an interactive table
+- **Full screen** (#72): an expand control on every board opens it across the whole window. Escape or the close
+  button brings you back. Every block keeps its own height there, so a long table or a tall chart scrolls instead of
+  being squeezed (#92).
+- **Export** (#75): save a chart as a PNG, a table as a CSV, or the whole board as Markdown or JSON. You always get
+  the version on screen. The export buttons step aside in full screen.
 
-- **`interactive: true` on a structured table turns it into a work surface.** The table keeps the search row it
-  already has (one filter system, not a second one), gains a tick on each row, and gains one button whose label is
-  the state: "Select" while nothing is ticked, "Send" once something is. A tap sends the
-  ticked rows into the chat as one message, in table order, with the column labels named once so the chat knows
-  what each value means.
-- **A tick belongs to the row's data, not to a seat.** It rides filtering and paging, survives a refresh that
-  keeps the data, and is discarded when the data goes, so a tick can never re-arm a send for a row the reader no
-  longer holds. Identical rows tick together: the same data is one selection.
-- **The word after a tap is the host's own, and waits for it.** "Sent to chat.", "In the composer. Press Send.",
-  "In the composer. Blocked from sending.", "Send failed. Nothing was kept.", "No chat here." A pick that starts
-  like a command or carries an `@`-reference is never auto-submitted; it lands in the composer for review. Ticks
-  stay put after a failure, so the tap can be retried, and only the last tap may write the word.
-- **Opting in costs the tick column, not the width of a control.** Measured in real Chrome
-  (`tests/test_table_pick_width.py`): the grid and its rows measure the same as in a card with no controls, the
-  interactive card is its table plus the tick column to half a pixel, and the card measures the same in silence
-  and with its longest answer on it. The answer wraps, so a narrow card grows taller instead of clipping it.
-- The word is documented in the table's catalog fields and in the table example, and it belongs to the structured
-  form: a table with plain column names draws as the plain table it is, and the word is dropped there.
+### Keep the conversation going
+
+- **Follow-up suggestions** (#74): a board can carry one to four tappable prompts under it. One tap sends it, and the
+  board tells you where it went: sent, waiting in the message box, or blocked.
+- **Tick table rows, then send them** (#77): `interactive: true` on a structured table adds a tick to each row and
+  one button. The ticked rows go to the chat as one message, with the column names, so the model knows what each
+  value means. Ticks follow the rows through search and paging.
+- **Buttons can't run commands.** A button's message that starts with `/`, `!` or `@`, or carries an `@file:`-style
+  reference, is refused, because Hermes would act on it before the model saw it. That now holds even when an
+  invisible character is hidden in front of the command (#95).
+
+### A lighter guide for the model
+
+- **The model reads a short menu instead of every block's fields** (#49). The `show_blocks` description is now one
+  line per block on what it's for, and a new tool, `block_guide`, returns the fields and an example only for the
+  blocks the model is about to draw. A new field costs nothing until its block is used.
+- **Measured on the eval prompts** (boards that reached the reply, out of 34): Gemma 4 31B 17 → 28, Qwen3.6 35B 32 →
+  30–31 (within run-to-run noise), DeepSeek V4.1 Flash 34 → 34. Prompt tokens per request dropped from about 11,500
+  to 6,000.
+- **Three judgment lines head the menu** (#58): lead with the answer, a plain board is a fine answer, and never
+  decorate just to decorate.
+- **A refused board says how to fix it** (#48), with the refused blocks' fields and example, so the model can fix
+  them in the same turn.
+- **Smaller models finish more often.** A drawn board's answer says not to draw it again, `block_guide` ends with the
+  next step, and a reply that lost its board's tag gets it back.
+- **An eval set and runner** (#43, #46) score how well a model uses the blocks; see `evals/README.md`.
+- `HERMES_GENUI_GUIDE=full` brings back the old full guide, as a fallback for this release.
+
+### New in the blocks
+
+- **chart:** a caveat line, axis names, stepped lines, sorted bars and a height (#29); scatter and waterfall (#34);
+  histogram and range (#35).
+- **table:** typed columns (number, currency, percent, date, badge, link, bar, sources), a search box, ten-row pages
+  and totals (#41).
+- **kpis:** give the previous value and the change is worked out for you (#31).
+- **list:** a scaled bar beside a numeric row (#30).
+- **progress:** rings, gauges, threshold bands and segments (#33).
+- **checklist:** item states (active, blocked, skipped), an owner and a note (#32); a compact phase strip and source
+  ids (#40).
+- **source:** a numbered list of sources, each with its kind, date and note (#38).
+- **images:** pictures from Hermes's own image tools can be drawn, and four or more photos open as a gallery grid
+  (#20).
+- **`null` means unknown, never zero** (#36): a missing value shows as missing ("no data", or a dash in a table) instead of a made-up 0.
+
+### Recipes
+
+- Explanations and comparisons are routed better, and a comparison shows its key tradeoffs up front (#56).
+- Comparing architectures draws the flows side by side with the blocks that already exist (#90).
+- The stock dashboard leads with its verdict (#57).
 
 ### Fixes
 
-- **Gemma and other small models draw instead of writing a made-up tag.** The drawing rule used to show the tag's
-  shape (`::blocks{id="…"}`), and Gemma 4 copied it into its reply without calling `show_blocks`, so nothing was
-  drawn. The rule now only says to call the tool and paste the tag it returns. On the eval prompts, Gemma 4 12B went
-  from 11 to 20 of 34 passed, and from 20 made-up tags to none.
-- **One broken block no longer blanks the whole board.** Each block draws inside its own error boundary: a block that
-  throws becomes a one-line note ("This part couldn't be drawn."), the rest of the board still draws, and the block
-  and error are logged to the console so the case can be turned into a test.
-- **A refused board says how to fix it.** A block with no `"type"` is told so, with the block its fields point to
-  (`e.g. {"type": "timeline", ...}`); a chart kind used as a type (`"pie"`) points to the chart; and every refusal
-  comes with the refused blocks' fields and example, so a model can fix them in the same turn.
+- **Boards no longer arrive empty on local llama.cpp models** (#93). The item lists in `show_blocks` now say they
+  are open objects, so a grammar-constrained server stops sending `[{}]` (#86).
+- **A board shows even when its tag isn't on a line of its own.** Two boards' tags one under the other, or a tag
+  right under a sentence, shared a paragraph and showed as text. Each tag now gets a paragraph of its own.
+- **Photo and price boards get a forgotten tag back too.** Boards drawn by `find_photos` and `market_history`
+  join the safety net that puts back a tag the reply left out.
+- **Gemma and other small models draw instead of writing a made-up tag** (#44). On the eval prompts, Gemma 4 12B went
+  from 11 to 20 of 34, and from 20 made-up tags to none.
+- **One broken block no longer blanks the whole board** (#45). It becomes a one-line note and the rest still draws.
+- A stray or unloadable board tag draws nothing, instead of a note that never goes away (#16).
+- The mouse wheel scrolls past a short table instead of getting stuck on it (#19).
+- The checklist bar and the steps dot move smoothly, with one easing for everything that moves (#60, #61).
+- Text files check out with LF line endings on every OS (#69), and the test suite passes on Windows (#84).
+- The README says the Webapp works on phones now, and points dashboard and phone-app users to it (#85).
+
+### Known issues
+
+- **A model sometimes writes a made-up board tag instead of drawing.** Seen with GLM-5.3 Flash: after a refusal, or
+  without trying at all, it wrote a tag of its own (`::blocks{"id":"pack-goa-wkd"}`) and called no tool, so the
+  board it mentions doesn't appear. Its written answer still arrives. A safety net for this is planned for 0.5.
+
+### Thanks
+
+- **@apoapostolov** for the chart, table, kpis, list, progress, checklist and source fields, the image tools, the
+  interactive table, the motion fixes, the eval prompts, and for helping shape the new guide.
+- **@leosgarza** for Living Boards, placement, the Live badge, full screen, follow-up suggestions, export, the stray
+  tag fix, and the judgment lines.
+- **@phild4747** for the explain and compare recipes, architecture comparisons, and the saved-ticks fix.
+
+And thank you to everyone who reported an issue, among them @GeorgeChaparov (#86).
 
 ## 0.3.1 — asks before touching your scheduled jobs
 

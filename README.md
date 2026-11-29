@@ -17,8 +17,9 @@
 **real, interactive UI** inside Hermes Desktop and the Hermes Webapp: charts, tables, day-by-day plans, photo strips,
 calculators with live charts, forms, checklists that remember your ticks, and step-by-step explainers.
 
-**New in 0.3:** a **Today** page kept up to date by a personal assistant you set up in one sentence, and
-**dashboards from your own data** that you keep in the sidebar and refresh. [See what's new](#-new-in-03).
+**New in 0.4:** boards you **keep working on** (ask for a change and the board updates in place), **full screen**
+and **export** to PNG, CSV and Markdown, tappable **follow-up suggestions**, new chart and table kinds, and a lighter
+guide that small and local models handle much better. [See what's new](#-new-in-04).
 
 https://github.com/user-attachments/assets/0db53c5b-6528-486d-88d2-4eebe5acdc85
 
@@ -49,19 +50,23 @@ and a 401(k) what-if. **[▶ Also on YouTube](https://youtu.be/jknqytZrXAw)**
 
 https://github.com/user-attachments/assets/5b274da9-b756-4bb6-be72-9a5427fadc0d
 
-## 🆕 New in 0.3
+## 🆕 New in 0.4
 
-- **[Today](#-today-a-personal-assistant-in-your-own-hermes), with a personal assistant.** It checks your mail and
-  calendar every 30 minutes and keeps track of bills, renewals, orders and replies you owe until each one is paid,
-  renewed, delivered or answered. What needs you, what's overdue and what it handled are on one page.
-- **[Dashboards from your own data](#-dashboards-from-your-own-data).** Ask for a dashboard and it's drawn in the chat
-  from your MCP servers and tools. **Keep in sidebar** turns it into a page; **Refresh** redraws it with fresh numbers.
-- **New blocks:** a weather strip, Up next cards and a day's calendar.
-- **The Hermes Webapp** draws everything Hermes Desktop does, once the plugin is
-  [switched on in that browser](#-using-the-webapp-switch-it-on-in-each-browser).
-- **Fixes from the community:** boards drawn in another profile now load, price charts work on Windows, tiles can
-  be plain facts, and a tile's text reads in three lines. Thanks to everyone in [Credits](#-credits).
+- **Boards you keep working on.** Ask "add Medicines to that checklist" or "put the chart on top", and the board
+  updates in place. Earlier versions stay one click away, and your ticks, answers and slider positions survive changes
+  to the rest of the board.
+- **Full screen and export.** Open any board across the whole window, and save a chart as a PNG, a table as a CSV
+  or the whole board as Markdown.
+- **Follow-up suggestions** you send with one tap, and **tables whose rows you tick** and send to the chat.
+- **More in the blocks:** scatter, waterfall, histogram and range charts; tables with typed columns, search, pages
+  and totals; progress rings and gauges; checklists with states and owners; numbered sources.
+- **A lighter guide for the model.** It reads a short menu and asks for a block's details only when it uses it, so
+  every message carries about half the tokens, and small and local models draw far more reliably (Gemma 4 31B went
+  from 17 to 28 good boards out of 34 on our evals).
+- **Fixes:** boards no longer arrive empty on local llama.cpp models, and a board's buttons can never run a command.
 
+0.3 brought [Today](#-today-a-personal-assistant-in-your-own-hermes) and
+[dashboards you keep](#-dashboards-from-your-own-data).
 The full list is in the [changelog](CHANGELOG.md).
 
 ## 🚀 Install
@@ -288,14 +293,16 @@ Say *"refresh it every morning at 8"*.
 
 | Family | Blocks |
 |---|---|
-| 📈 **Charts** | line (with gain/loss colouring), columns, horizontal bars, donut, pie, stacked, area, combo, heatmap, all with hover cards and keyboard support |
-| 🔢 **Numbers** | KPI cards with trend lines, single stats, progress toward a goal, streaks |
-| 📋 **Tables and lists** | sortable tables with mini bars, ranked lists with icons or photos |
-| 🗓️ **Plans and days** | timelines (day by day, timed stops), checklists whose ticks are saved, a day's calendar with the week, Up next cards, a weather strip |
+| 📈 **Charts** | line (with gain/loss colouring), columns, horizontal bars, donut, pie, stacked, area, combo, heatmap, scatter, waterfall, histogram, range, all with hover cards and keyboard support |
+| 🔢 **Numbers** | KPI cards with trend lines and worked-out changes, single stats, progress toward a goal (bars, rings, gauges), streaks |
+| 📋 **Tables and lists** | sortable tables with mini bars, typed columns, search, pages and totals, rows you tick and send; ranked lists with icons, photos or bars |
+| 🗓️ **Plans and days** | timelines (day by day, timed stops), checklists whose ticks are saved (with states and owners), a day's calendar with the week, Up next cards, a weather strip |
 | 🖼️ **Media** | photo strips with credits, cover tiles, flash cards |
 | 🎛️ **Interactive** | calculators with sliders and live charts, forms that ask before a big answer, buttons that ask the next question |
 | 🧠 **Explainers** | flow diagrams whose boxes show what's inside them as you step through, simulations you play over time (with sliders), and stacks you can turn in 3D |
 | 🧩 **Layout** | columns, grids, tabs, foldable sections, rows, headings, callouts, sources |
+
+Every board can open **full screen** and **export** its charts (PNG), tables (CSV) or the whole board (Markdown).
 
 Plus **recipes**: ready-made plans the model follows for common asks. They cover trip planning, comparisons,
 what-ifs, stock dashboards, dashboards, reports, learning, explainers, trackers, the personal assistant and the Today
@@ -493,7 +500,15 @@ Each block costs space in the model's guide on every message, so we agree on the
 Built by [Sagar Mainkar](https://github.com/sagarmainkar), with Claude as a pair programmer. Made for the
 [Hermes Agent](https://github.com/NousResearch/hermes-agent) community.
 
-**Thank you** to the people who made 0.3 better:
+**Thank you** to the people who built 0.4 with us:
+[@apoapostolov](https://github.com/apoapostolov) (new chart, table, KPI, list, progress, checklist and source fields,
+image-tool photos, tick-and-send tables and the eval prompts),
+[@leosgarza](https://github.com/leosgarza) (boards you keep working on, placement, full screen, follow-up suggestions
+and export),
+[@phild4747](https://github.com/phild4747) (better explanations and comparisons, and saved ticks on reopened boards).
+And thanks to everyone who reported an issue, among them [@GeorgeChaparov](https://github.com/GeorgeChaparov) (#86).
+
+And to the people who made 0.3 better:
 [@apoapostolov](https://github.com/apoapostolov) (found and fixed price charts on Windows),
 [@Huy3ko](https://github.com/Huy3ko) (documented the surface that can't draw),
 [@phild4747](https://github.com/phild4747) (tiles that are plain facts),

@@ -681,8 +681,12 @@ def stored(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("platform", ["local", "desktop", "Desktop"])
 def test_text_only_leaves_desktop_alone(stored, platform):
-    reply = f'Plan:\n::blocks{{id="{stored}"}}'
+    reply = f'Plan:\n\n::blocks{{id="{stored}"}}'
     assert tf.text_only(response_text=reply, session_id="s", model="m", platform=platform) is None
+    # A tag right under a line of text shares its paragraph, and Desktop draws only a paragraph that is all tag
+    # (a line break inside a paragraph is a <br>): the tag gets a paragraph of its own.
+    joined = f'Plan:\n::blocks{{id="{stored}"}}'
+    assert tf.text_only(response_text=joined, session_id="s", model="m", platform=platform) == reply
 
 
 @pytest.mark.parametrize("platform", ["telegram", "cli", "discord", ""])

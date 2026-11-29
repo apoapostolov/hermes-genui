@@ -132,6 +132,8 @@ def blocks_as_text(blocks: list, limit: int | None = LIMIT) -> str:
 # A tag alone on its line (spaces around it allowed), the way the model pastes it: ::blocks{id="7f3a09bc"}
 TAG = re.compile(r'^[ \t]*::blocks\{id="([^"\n]*)"\}[ \t]*(?=\r?$)', re.MULTILINE)
 NOT_SHOWN = "(a visual that only shows in Hermes Desktop)"
+# A Markdown code fence: up to 3 spaces, then 3+ backticks or tildes, then the rest of the line (an info string).
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 # Platforms that draw the tag themselves: Hermes Desktop and its local session.
 DRAWS_BLOCKS = ("local", "desktop")
 
@@ -162,14 +164,20 @@ def replace_tags(text: str, load=store.load) -> str:
 def text_only(response_text: str = "", platform: str = "", **kwargs) -> str | None:
     """The transform_llm_output hook: on platforms that can't draw blocks, the reply with its tags as text.
 
-    On Hermes Desktop ("local", "desktop") it only puts back a lost tag (see _with_lost_tag). None (leave the reply as
-    it is) for a reply with no tag, or if anything goes wrong; Hermes then sends the reply unchanged.
+    On Hermes Desktop ("local", "desktop") it only puts back a lost tag (see _with_lost_tag) and gives each tag its own
+    paragraph (see _own_paragraphs). None (leave the reply as it is) for a reply with no tag, or if anything goes
+    wrong; Hermes then sends the reply unchanged.
     """
-    session_drawn = drawn.take(str(kwargs.get("session_id") or ""))
+    session_drawn = drawn.take_marked(str(kwargs.get("session_id") or ""))
     if not isinstance(response_text, str):
         return None
     if str(platform or "").strip().lower() in DRAWS_BLOCKS:
-        return _with_lost_tag(response_text, session_drawn)
+        try:
+            reply = _with_lost_tag(response_text, session_drawn) or response_text
+            spaced = _own_paragraphs(reply)
+        except Exception:  # the hook must never break a reply
+            return None
+        return spaced if spaced != response_text else None
     if not TAG.search(response_text):
         return None
     try:
@@ -179,13 +187,56 @@ def text_only(response_text: str = "", platform: str = "", **kwargs) -> str | No
     return replaced if replaced and replaced != response_text else None
 
 
-def _with_lost_tag(reply: str, drawn_ids: list[str]) -> str | None:
-    """The reply with the last board drawn this turn added, when none of this turn's tags reached it; else None.
+def _with_lost_tag(reply: str, drawn_boards: list[tuple[str, bool]]) -> str | None:
+    """The reply with a board drawn this turn added, when its tag never reached the reply; else None.
     Small models sometimes draw a board and then answer without its tag, and the user sees nothing.
+    The boards the model drew itself (show_blocks) come first, as before: the last of them is added when none of
+    their tags is in the reply. A ready-made board from find_photos or market_history (marked ready) is added only
+    when the model drew none of its own this turn and no ready-made tag reached the reply either.
 
-    ("Here is your plan.", ["7f3a09bc"]) → 'Here is your plan.\n\n::blocks{id="7f3a09bc"}'
-    ('Plan:\n::blocks{id="7f3a09bc"}', ["7f3a09bc"]) → None;  ("Hi", []) → None
+    ("Here is your plan.", [("7f3a09bc", False)]) → 'Here is your plan.\n\n::blocks{id="7f3a09bc"}'
+    ('Plan:\n::blocks{id="7f3a09bc"}', [("7f3a09bc", False)]) → None;  ("Hi", []) → None
+    ('Price:\n::blocks{id="0badc0de"}', [("7f3a09bc", False), ("0badc0de", True)]) → the 7f3a09bc tag added
+    ("Photos found.", [("0badc0de", True)]) → the 0badc0de tag added
     """
-    if not drawn_ids or any(f'::blocks{{id="{block_id}"}}' in reply for block_id in drawn_ids):
-        return None
-    return reply.rstrip() + f'\n\n::blocks{{id="{drawn_ids[-1]}"}}'
+    def shown(ids: list[str]) -> bool:
+        return any(f'::blocks{{id="{block_id}"}}' in reply for block_id in ids)
+
+    own = [block_id for block_id, ready in drawn_boards if not ready]
+    made = [block_id for block_id, ready in drawn_boards if ready]
+    if own:
+        missing = None if shown(own) else own[-1]
+    else:
+        missing = made[-1] if made and not shown(made) else None
+    return None if missing is None else reply.rstrip() + f'\n\n::blocks{{id="{missing}"}}'
+
+
+def _own_paragraphs(reply: str) -> str:
+    """The reply with every tag line standing as its own paragraph. Markdown joins neighbouring lines into one
+    paragraph, and a tag inside a paragraph shows as text: two boards' tags on adjacent lines drew neither board.
+    Lines inside a code block (``` or ~~~, closed only by a matching fence) are left as they are.
+
+    'Here:\n::blocks{id="aaaa1111"}\n::blocks{id="bbbb2222"}'
+      → 'Here:\n\n::blocks{id="aaaa1111"}\n\n::blocks{id="bbbb2222"}'
+    'Here:\n\n::blocks{id="aaaa1111"}\n\nDone.' → unchanged
+    """
+    out: list[str] = []
+    fence = ""  # the opening fence's marker run ("```", "~~~~"), or "" outside a code block
+    after_tag = False
+    for line in reply.split("\n"):
+        mark = FENCE.match(line)
+        if mark and not fence:
+            fence = mark.group(1)
+        elif (mark and fence and mark.group(1)[0] == fence[0] and len(mark.group(1)) >= len(fence)
+              and not mark.group(2).strip()):  # a closing fence: same marker, at least as long, nothing after it
+            fence = ""
+            out.append(line)
+            after_tag = False
+            continue
+        is_tag = not fence and TAG.match(line) is not None
+        if (is_tag or after_tag) and line.strip() and out and out[-1].strip():
+            out.append("")
+        out.append(line)
+        after_tag = is_tag
+    return "\n".join(out)
+

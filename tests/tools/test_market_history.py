@@ -334,3 +334,14 @@ def test_yahoo_is_asked_by_name_with_the_plugin_homepage(store_dir):
     markets.history("^NSEI", "5d", client=client_for(handler))
     assert agents and set(agents) == {manifest.USER_AGENT}
     assert markets.HEADERS == {"User-Agent": manifest.USER_AGENT}
+
+
+def test_a_price_board_joins_the_lost_tag_safety_net(store_dir):
+    # Like show_blocks's boards: a reply that forgets this board's tag gets it back (hooks/text_fallback.py).
+    drawn = importlib.import_module("hermes_genui.core.drawn")
+    def handler(request):
+        return httpx.Response(200, json=chart_payload([24000.0, 24150.0]))
+
+    result = markets.history("NIFTY", "1mo", session_id="m1", client=client_for(handler))
+    block_id = result.strip().splitlines()[-1].split('"')[1]
+    assert drawn.take("m1") == [block_id]
