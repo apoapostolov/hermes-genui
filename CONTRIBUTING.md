@@ -181,6 +181,7 @@ change by what it adds *and* by what it will cost to look after.
   your change touches before and after it, on at least two models, and paste the results into the pull request.
   How to run them and how a pass is decided: [evals/README.md](evals/README.md). A change is welcome when its own
   prompts pass and nothing that passed before now fails.
+- **Open pull requests against `dev`.** See [Branches](#branches) below.
 - **One pull request per change.** Use the checklist in the PR template. Write tests first; fixes need a test that
   failed before.
 - **What reviewers check:**
@@ -195,11 +196,19 @@ change by what it adds *and* by what it will cost to look after.
 - **Keep it plain.** Small focused files, comments that explain why with a worked example, and no new runtime
   dependencies.
 
+## Branches
+
+- **`main` holds released versions only.** Git installs follow it, so whatever lands there reaches people as soon as
+  they update.
+- **`dev` is where work comes together.** Open your pull request against `dev`. If it's opened against `main` by
+  mistake, we'll move it over for you.
+- **Fixes for a released version** go to `main` as a small patch release, and `main` is then merged into `dev`.
+
 ## Releases
 
 1. Bump `version` in `plugin.yaml` and add a section to `CHANGELOG.md`, following [SemVer](https://semver.org).
 2. Run the checks above, then `hermes plugins validate .`. It must pass; it is the gate for Hermes's plugin catalog.
-3. Merge to `main` and tag the commit `v<version>`.
+3. Merge `dev` into `main` (or, for a patch release, the fix branch) and tag the commit `v<version>`.
 4. Open a pull request on `NousResearch/hermes-agent` that updates `plugin-catalog/<plugin>.yaml` to the new commit
    SHA and version. Only the repository owner submits these.
 

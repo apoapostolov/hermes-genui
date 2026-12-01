@@ -1,3 +1,5 @@
+<!-- Please open pull requests against `dev`. `main` holds released versions only (see CONTRIBUTING.md → Branches). -->
+
 ## What and why
 
 <!-- One or two sentences. Link the issue for a new block type. -->
