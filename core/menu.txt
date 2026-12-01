@@ -1,5 +1,5 @@
 Draw visual blocks in the reply (Hermes Desktop) when the answer reads better drawn than written.
-How: pick blocks from the menu below, call block_guide with their names to get fields and examples, then call show_blocks once with all blocks in order. Paste the returned tag on its own line exactly as returned. Use only numbers and image URLs a tool returned; null means no data, never 0. Any block can ask for its place: align: left | center | right — to move ONE block, say it on that block; the call's align and text_align move the whole board.
+How: pick blocks below, get their fields with block_guide, then call show_blocks once with the blocks in order. Paste the returned tag on its own line exactly as returned. Use only numbers and image URLs a tool returned; null means no data, never 0. Any block can ask for its place: align: left | center | right — to move ONE block, say it on that block; the call's align and text_align move the whole board.
 Judgment
 - Lead with the answer: verdict or headline number first, the evidence under it.
 - A plain board is a fine answer: style a block only when it helps this reader understand.
@@ -20,7 +20,7 @@ Plans and time
 - weather: weather now, for the top of a day or trip.
 - checklist: items to tick, saved (packing, to-dos, steps).
 Explain
-- flow: 4-8 stages joined by arrows (a chain; branching: a mermaid block in the reply).
+- flow: 4-8 stages joined by arrows; branching: a mermaid block in the reply.
 - steps: Back/Next walkthrough that lights a flow's nodes. Always after a flow.
 - layers: a stack of levels in 3D (network, model, atmosphere).
 - flip: flash cards for quizzes and revision.
@@ -29,13 +29,13 @@ Interactive
 - calculator: sliders with live results and chart (EMI, SIP, what-ifs). Never do this maths in text.
 - simulate: a formula played over time as dots or a line.
 - form: ask 2+ key unknowns in ONE prefilled form before a big answer.
-- widget: a card the reader tries: controls change numbers, a bar, chart or table follows, reset restores, fill hands state back. Not static.
+- widget: a live card; controls, warnings, local buttons. Not a whole tool.
 - actions: up to 3 buttons that send a message; tiles: 2-8 cover cards to explore.
 Text
 - callout: a warning, tip or verdict; one per reply.
 - source: one source, or a numbered list of them with type and date.
 Layout
-- section: a titled card of blocks, can fold. columns: 2-3 big blocks side by side (dashboards).
-- row: 2-3 small blocks side by side. grid: 2-6 small blocks in two columns. tabs: 2-6 tabs, top level only.
+- section: a titled card of blocks, can fold. columns: 2-3 big blocks side by side.
+- row: 2-3 small blocks side by side. grid: 2-6 in two columns. tabs: 2-6, top level only.
 - include: a tool's board (market_history, find_photos) by its id.
 - Small pieces for row and grid: heading, text, stat, divider, badge, link, button, bar, image.

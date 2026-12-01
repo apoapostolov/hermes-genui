@@ -103,11 +103,11 @@ def test_the_widget_spec_carries_the_shapes_a_widget_needs():
     assert '"bindings":{"/value":{"get":"computed.planned"}}' in spec  # the example binds an embedded block
 
 
-def test_the_widget_menu_line_says_what_the_reader_can_try():
+def test_the_widget_menu_line_is_short_and_says_what_the_reader_can_try():
     line = next(one for one in catalog_text.menu().splitlines() if one.startswith("- widget: "))
-    for words in ("controls change numbers", "reset restores", "fill hands state back",
-                  "Not static"):
+    for words in ("live card", "controls", "warnings", "local buttons", "Not a whole tool"):
         assert words in line, words
+    assert len(line) < 100
 
 
 def test_the_menu_leads_with_three_judgment_lines():
