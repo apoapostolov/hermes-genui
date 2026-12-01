@@ -147,6 +147,24 @@ The build refuses code bundled from outside `web/src`: Hermes supplies only `rea
 Every pull request runs the same checks on GitHub (`.github/workflows/checks.yml`). That includes a check that
 `desktop/plugin.js` matches `web/src`, so always commit the rebuilt bundle.
 
+## What we keep simple
+
+GenUI now draws in more than one app: Hermes Desktop, the Webapp, and soon Conduit on desktop and the phone.
+Everything a board does has to work the same in each of them, and someone has to keep it working. So we weigh each
+change by what it adds *and* by what it will cost to look after.
+
+- **Drawing comes first.** A board should show correctly everywhere: at any width, in light and dark, in the host's
+  theme, with buttons that do what they say.
+- **We save only what records something the user did:** checklist ticks, and a form or table rows that were sent.
+  From 0.5, sliders, tabs, filters and unsent drafts live while the board is open and start fresh when it's opened
+  again. Saving something new is agreed in Discussions first.
+- **Saving stays simple.** A board's saved state is one small object, and the newest save wins. We'll add merging or
+  revisions when people actually run into a problem.
+- **Edge cases start as an issue.** If you find a case no user has reported yet, please open an issue with the steps
+  before writing the fix, so we can weigh how often it happens against the code it needs.
+- **Other apps get a page, not a copy.** An app that can't load the plugin shows GenUI's own board page (#99), and
+  GenUI keeps the one renderer. Each app enforces its own sandbox.
+
 ## How we work
 
 - **Start in [Discussions → Ideas](https://github.com/sagarmainkar/hermes-genui/discussions/categories/ideas)** for
