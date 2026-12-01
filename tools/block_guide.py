@@ -14,6 +14,7 @@ from ..core.catalog_text import icons_line, spec
 # read in one go; a longer one is cut rather than swelling the reply.
 GUIDE_DIR = Path(__file__).resolve().parent.parent / "core" / "widget_guide"
 TOPIC_FILES = {
+    "widget.recipe": "widget.recipe.md",
     "widget.layout": "widget.layout.md",
     "widget.state": "widget.state.md",
     "widget.collections": "widget.collections.md",
@@ -97,7 +98,7 @@ BLOCK_GUIDE_SCHEMA = {
     "name": "block_guide",
     "description": "The fields and an example for each block you'll draw, and the longer references for blocks with "
                    "their own grammar. Call it with their names from the show_blocks menu before calling "
-                   "show_blocks; a widget can also be asked for topics like \"widget.state\".",
+                   "show_blocks; a widget can also be asked for topics like \"widget.recipe\" and \"widget.state\".",
     "parameters": {
         "type": "object",
         "properties": {

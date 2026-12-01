@@ -24,7 +24,7 @@ MENU = "Draw blocks.\n- widget: a card the reader tries.\n- chart: a trend.\n- b
 @pytest.fixture
 def settings(monkeypatch):
     """A config reader the test can change; the plugin reads settings through this shape."""
-    values = {"advanced_rendering": "auto"}
+    values = {"advanced_rendering": "off"}
     monkeypatch.setattr(advanced, "_CONFIG", [lambda key, default=None: values.get(key, default)])
     return values
 
@@ -39,30 +39,36 @@ def gate_file(tmp_path, monkeypatch):
 # --- the setting -------------------------------------------------------------------------------------------------
 
 
-def test_the_setting_defaults_to_auto(monkeypatch):
+def test_the_setting_defaults_to_off(monkeypatch):
     monkeypatch.setattr(advanced, "_CONFIG", [lambda key, default=None: default])
-    assert advanced.mode() == "auto"
+    assert advanced.mode() == "off"
 
 
-@pytest.mark.parametrize("value, expected", [("off", "off"), ("auto", "auto"), ("on", "on"),
-                                             (" OFF ", "off"), ("On", "on")])
+@pytest.mark.parametrize("value, expected", [("off", "off"), ("on", "on"), (" OFF ", "off"), ("On", "on")])
 def test_each_mode_is_read_without_case_or_padding(settings, value, expected):
     settings["advanced_rendering"] = value
     assert advanced.mode() == expected
 
 
-@pytest.mark.parametrize("value", ["yes", "", None, True, "sometimes"])
-def test_an_unknown_mode_falls_back_to_auto(settings, value):
+@pytest.mark.parametrize("value", ["yes", "", None, True, "sometimes", "auto"])
+def test_an_unknown_mode_falls_back_to_off(settings, value):
     settings["advanced_rendering"] = value
-    assert advanced.mode() == "auto"
+    assert advanced.mode() == "off"
 
 
-def test_a_broken_config_reader_still_gives_auto(monkeypatch):
+def test_a_broken_config_reader_still_gives_off(monkeypatch):
     def broken(key, default=None):
         raise RuntimeError("no config")
 
     monkeypatch.setattr(advanced, "_CONFIG", [broken])
-    assert advanced.mode() == "auto"
+    assert advanced.mode() == "off"
+
+
+def test_the_mode_follows_a_switch_between_calls(settings):
+    settings["advanced_rendering"] = "on"
+    assert advanced.mode() == "on"
+    settings["advanced_rendering"] = "off"
+    assert advanced.mode() == "off"
 
 
 def test_filter_menu_drops_only_the_widget_line():

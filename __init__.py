@@ -20,15 +20,16 @@ from .tools.save_recipe import CATEGORY, set_skill_writer
 
 
 def _tool_specs():
-    """The tools to register. Advanced rendering off hides the widget line from show_blocks; the schema is copied, so
-    the module's constant still describes every block for any later mode."""
+    """The tools to register. Off hides the widget line and leaves check_render_capability out of the list; the schema
+    is copied, so the module's constant still describes every block for any later mode. Both tools read the setting
+    again on every call."""
     specs = tools_for(GUIDE)
-    if advanced.mode() != "off":
+    if advanced.mode() == "on":
         return specs
     return tuple(
         replace(tool, schema={**tool.schema, "description": advanced.filter_menu(tool.schema["description"])})
         if tool.name == "show_blocks" else tool
-        for tool in specs
+        for tool in specs if tool.name != "check_render_capability"
     )
 
 

@@ -269,17 +269,15 @@ LIVING_MENU = ("\n\nBoards live: the id in a board's tag is its address, so a bo
 def _gate(blocks: list, **kwargs) -> str | None:
     """The refusal a widget in this board gets under the Advanced rendering setting, or None to go on drawing.
 
-    Off refuses every widget without storing anything; On leaves the old checks alone; Auto runs the widget checker
-    once per model and remembers the answer (`advanced.status`). A board without a widget never touches the gate.
+    Off refuses every widget without storing anything. On runs the widget checker before the first widget from a
+    model and remembers the answer (`advanced.status`): a cached pass goes on, a cached fail returns text. A board
+    without a widget never touches the gate.
     """
     found = advanced.widgets(blocks)
     if not found:
         return None
-    state = advanced.mode()
-    if state == "off":
+    if advanced.mode() != "on":  # off, missing or invalid: refuse before any board is stored
         return advanced.OFF_REFUSAL
-    if state != "auto":
-        return None
     model = advanced.model_id(**kwargs)
     known = advanced.status(model)
     if known == "failed":

@@ -308,6 +308,8 @@ Plus **recipes**: ready-made plans the model follows for common asks. They cover
 what-ifs, stock dashboards, dashboards, reports, learning, explainers, trackers, the personal assistant and the Today
 page. A **recipe builder** lets you save your own.
 
+Advanced rendering is experimental, off by default, meant for small interactive cards and best with the most capable models.
+
 ## 💬 What you can ask
 
 **Pretty much anything.** There's no fixed set of screens: the model builds each answer from the blocks above to

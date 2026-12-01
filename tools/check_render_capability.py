@@ -10,7 +10,7 @@ from .show_blocks import _as_list
 
 __all__ = ["CHECK_RENDER_CAPABILITY_SCHEMA", "PASS_TEXT", "check_render_capability"]
 
-PASS_TEXT = "Gate passed for this sample. Advanced rendering stays on Auto."
+PASS_TEXT = "Gate passed for this sample. Advanced rendering is on (experimental)."
 NO_SAMPLE = "blocks: give a small sample that includes one widget block"
 NO_WIDGET = "blocks: the sample needs one widget block"
 
@@ -24,8 +24,11 @@ def check_render_capability(params: dict, **kwargs) -> str:
     """Check one sample for the calling model and record pass or fail. A sample with no widget is refused without
     recording, since it says nothing about whether this model can write one.
 
-    a valid widget → PASS_TEXT and a passed gate;  a widget with no element id → _failure([...]) and a failed gate
+    a valid widget → PASS_TEXT and a passed gate;  a widget with no element id → _failure([...]) and a failed gate.
+    Off refuses the call without recording, since the tool is only offered while rendering is on.
     """
+    if advanced.mode() != "on":
+        return advanced.SWITCH_OFF_PLAIN
     params = params if isinstance(params, dict) else {}
     blocks = _as_list(params.get("blocks"))
     if blocks is None:

@@ -1,3 +1,5 @@
+Start with the `widget.recipe` topic: plan state, then computed, then the view, then interactions.
+
 State and computed values are written before the view: state is what the person changes on the card, computed is what
 the widget works out from it.
 

@@ -5,14 +5,24 @@ import importlib
 import json
 import re
 
+import pytest
+
 from conftest import ROOT, load_plugin_package
 
 load_plugin_package()
 catalog_text = importlib.import_module("hermes_genui.core.catalog_text")
 block_guide = importlib.import_module("hermes_genui.tools.block_guide")
 show_blocks = importlib.import_module("hermes_genui.tools.show_blocks")
+advanced = importlib.import_module("hermes_genui.core.advanced")
 
 CATALOG = json.loads((ROOT / "core" / "catalog.json").read_text(encoding="utf-8"))
+
+
+@pytest.fixture(autouse=True)
+def rendering_on(monkeypatch):
+    """Widget topics need On; the two Off tests below set their own reader."""
+    monkeypatch.setattr(advanced, "_CONFIG",
+                        [lambda key, default=None: "on" if key == advanced.SETTING else default])
 
 
 def test_the_menu_names_every_block_in_the_catalog():
@@ -122,7 +132,7 @@ def test_the_menu_leads_with_three_judgment_lines():
 
 # --- topics (#62): the widget's longer references -------------------------------------------------------------
 
-TOPIC_NAMES = ("widget.layout", "widget.state", "widget.collections", "widget.blocks")
+TOPIC_NAMES = ("widget.recipe", "widget.layout", "widget.state", "widget.collections", "widget.blocks")
 
 
 def test_each_widget_topic_is_a_bounded_reference_file():
@@ -149,17 +159,24 @@ def test_topics_follow_the_block_specs_and_come_each_once():
     assert out.endswith(NEXT)
 
 
-def test_all_four_topics_can_be_read_at_once():
+def test_all_five_topics_can_be_read_at_once():
     out = block_guide.block_guide({"topics": list(TOPIC_NAMES)})
     for name in TOPIC_NAMES:
         assert out.count(f"{name}:\n") == 1
     assert out.endswith(NEXT)
 
 
+def test_the_recipe_topic_plans_the_layers_checks_when_and_names_the_alternatives():
+    out = block_guide.block_guide({"topics": ["widget.recipe"]})
+    for words in ("state (what the reader can change)", "computed", "view", "interactions",
+                  "Check each `when` against one real value", "use the calculator", "write a page"):
+        assert words in out, words
+
+
 def test_an_unknown_topic_is_named_with_the_ones_there_are():
     out = block_guide.block_guide({"topics": ["widget.colours"]})
-    assert out.startswith('No topic named "widget.colours". Topics are widget.layout, widget.state, '
-                          'widget.collections, widget.blocks.')
+    assert out.startswith('No topic named "widget.colours". Topics are widget.recipe, widget.layout, '
+                          'widget.state, widget.collections, widget.blocks.')
     assert out.endswith(NEXT)
 
 

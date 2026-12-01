@@ -22,14 +22,13 @@ provides_hooks: [pre_llm_call, post_tool_call, transform_llm_output]
 config_schema:
   advanced_rendering:
     type: str
-    default: auto
+    default: off
     label: Advanced rendering
     description: >-
-      Off hides the widget block from the model. Auto runs a local shape gate before a widget draws and falls back to
-      text with a switch-off proposal when the gate fails. On always tries to render. Small local models may omit
-      required fields such as "type", so Auto is the default.
+      Off keeps the widget block away from the model. On (experimental) checks a model's first widget before it draws
+      and answers in text when the check fails. Meant for small interactive cards, best with the most capable models.
     # Quoted: YAML 1.1 reads bare off/on as booleans, which the settings form cannot save as strings.
-    choices: ["off", "auto", "on"]
+    choices: ["off", "on"]
   local_only:
     type: bool
     default: false

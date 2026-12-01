@@ -23,7 +23,9 @@ BROKEN = {**WIDGET, "view": [{"kind": "text", "text": "Demo"}]}
 
 @pytest.fixture
 def roots(tmp_path, monkeypatch):
-    """A gate root and a block root in one tmp folder, so a test can see what each tool would write."""
+    """A gate root and a block root in one tmp folder, with rendering on so the tool is offered."""
+    monkeypatch.setattr(advanced, "_CONFIG",
+                        [lambda key, default=None: "on" if key == advanced.SETTING else default])
     monkeypatch.setattr(advanced, "default_root", lambda: tmp_path / "gate")
     monkeypatch.setattr(plugin_store, "default_root", lambda: tmp_path / "blocks")
     return tmp_path
@@ -31,7 +33,16 @@ def roots(tmp_path, monkeypatch):
 
 def test_a_valid_sample_passes_and_records_it(roots):
     assert tool.check_render_capability({"blocks": [WIDGET]}, model="small-local") == tool.PASS_TEXT
+    assert "Auto" not in tool.PASS_TEXT
     assert advanced.status("small-local") == "passed"
+
+
+def test_off_refuses_the_check_without_recording(roots, monkeypatch, tmp_path):
+    monkeypatch.setattr(advanced, "_CONFIG",
+                        [lambda key, default=None: "off" if key == advanced.SETTING else default])
+    assert tool.check_render_capability({"blocks": [WIDGET]}, model="small-local") == advanced.SWITCH_OFF_PLAIN
+    assert advanced.status("small-local") is None
+    assert not (tmp_path / "gate" / advanced.GATE_FILE).exists()
 
 
 def test_a_malformed_sample_fails_and_records_it(roots):

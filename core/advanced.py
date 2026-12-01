@@ -1,12 +1,13 @@
-"""The Advanced rendering setting and the per-model capability gate (#64).
+"""The Advanced rendering setting and the per-model capability gate (#64, #68).
 
-The setting has three values: `off` hides the widget block from the model, `auto` checks one widget sample per model
-before a widget is stored and falls back to text when that model keeps missing the contract, and `on` draws without
-the gate. The gate is local and deterministic: it runs the same checker as show_blocks, stores nothing but a model id,
-its last pass or fail and a count, and never calls a model or the network.
+Settings > Rendering has two values: `off` (the default) refuses every widget, and `on` (experimental) checks the
+first widget from each model before anything is drawn and answers in text when that check fails. The setting is read
+on every call, so switching it off takes effect at once. The gate is local and deterministic: it runs the same
+checker as show_blocks, stores nothing but a model id, its last pass or fail and a count, and never calls a model or
+the network.
 
 A cached failure is a decision, not a score: after a failed sample, every later widget from that model is refused
-until the user turns Advanced rendering off or on, or a later check_render_capability call passes.
+until the user turns Advanced rendering on again, or a later check_render_capability call passes.
 """
 
 import json
@@ -21,8 +22,8 @@ __all__ = ["CAPABILITY_FAIL_TAIL", "GATE_FALLBACK", "GATE_FALLBACK_PLAIN", "MODE
 # The setting is read through Hermes's ctx.get_config, like the assistant's local_only. Outside Hermes nothing is set,
 # and the default is what the plugin uses.
 SETTING = "advanced_rendering"
-MODES = ("off", "auto", "on")
-DEFAULT_MODE = "auto"
+MODES = ("off", "on")
+DEFAULT_MODE = "off"
 
 SWITCH_OFF = ("Advanced rendering stays off for this model. Turn it on in Settings → Rendering only if you want to "
               "retry.")
@@ -52,9 +53,9 @@ def configure(get_config) -> None:
 
 
 def mode() -> str:
-    """This profile's Advanced rendering value: off, auto or on. An unknown or unreadable value means auto.
+    """This profile's Advanced rendering value: off or on. A missing, unknown or unreadable value means off.
 
-    Nothing stored → "auto";  " OFF " → "off";  "sometimes" → "auto"
+    Nothing stored → "off";  " ON " → "on";  "sometimes" → "off"
     """
     try:
         raw = _CONFIG[0](SETTING, DEFAULT_MODE)
@@ -186,7 +187,7 @@ def check_widgets(found: list[tuple[str, dict]]) -> list[str]:
 
 
 def gate_failure(problems: list[str]) -> str:
-    """The refusal for a widget that failed the auto gate: what is wrong, then how to stop seeing it."""
+    """The refusal for a widget that failed the on gate: what is wrong, then how to stop seeing it."""
     return ("Not drawn. The widget check failed for this model:\n"
             + "\n".join(f"- {problem}" for problem in problems)
             + "\n\n" + GATE_FALLBACK_PLAIN)

@@ -1,0 +1,5 @@
+Build a widget in four passes, in this order: state (what the reader can change), computed (what those changes work out), view (what the reader sees), then interactions (controls, buttons, `when` branches and bindings that make the card live). Write each pass before the next one; the view should not introduce a new question the state forgot.
+
+Check each `when` against one real value before you draw. Pick a value the reader can actually choose, work out the computed names the test reads, and follow the matching branch: a warning must appear when its condition is true, not when it is false. An inverted warning is a test written for the other branch.
+
+Use a widget for a small piece of a board, beside ordinary charts and tables: a what-if card with a warning, a picker that shows an item's details, or a quick budget check. Skip it for plain what-if maths (use the calculator), a full tool with loops or years of rows (write a page), and anything static. A plain board is often the better answer.
