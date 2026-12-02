@@ -61,7 +61,7 @@
 .hb-tab-badge { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 99px;
   background: var(--hb-well); color: var(--hb-ink-2); font-size: 11px; line-height: 18px; text-align: center;
   font-variant-numeric: tabular-nums; vertical-align: 1px; }
-.hb-tab-on .hb-tab-badge { background: var(--hb-accent); color: #fff; }
+.hb-tab-on .hb-tab-badge { background: var(--hb-accent); color: var(--hb-on-accent); }
 .hb-tab-panel { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 
 /* Columns: dashboards side by side, each block at its own height (a short card beside a tall one stays short). */
