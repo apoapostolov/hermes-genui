@@ -11,8 +11,10 @@ export type Rest = (path: string, init?: { method?: string; body?: unknown }) =>
  *  acknowledged draft, but an explicit send the command/file guard held back — the user hears the real reason;
  *  "failed" — the host acknowledged nothing: insertText resolved false (no mounted surface took it) or rejected,
  *  so the text landed nowhere and the tap should offer a retry rather than a lie;
+ *  "closed" — the board's own chat has no composer on screen (the host refused both the send and the draft for
+ *  that chat), so nothing went anywhere: the reader is asked to open that chat rather than told it simply failed;
  *  "nowhere" — no app around (tests, a preview), so the tap did nothing. */
-export type SendResult = "sent" | "drafted" | "blocked" | "failed" | "nowhere";
+export type SendResult = "sent" | "drafted" | "blocked" | "failed" | "closed" | "nowhere";
 
 export type SendOptions = {
   /** The text IS the user's own message — a follow-up they tapped (its whole message already shown on the pill) or
@@ -61,11 +63,17 @@ export const SENT_WORDS: Record<SendResult, string> = {
   drafted: "In the composer — press Send.",
   blocked: "Blocked from sending — in the composer — press Send.",
   failed: "Send failed — nothing was sent or kept.",
+  closed: "Not sent — open this board's chat to answer.",
   nowhere: "No chat here.",
 };
 
 /**
- * send and fill on the composer the user is typing in (sessionId null). Every call is guarded: an app build without
+ * send and fill on the composer of the chat that shows the board (#98). The host hands each `::blocks` tag the
+ * chat that owns it; every verb is addressed to that chat, so with two chats open side by side a tap lands in the
+ * board's own chat and never in whichever one last held the caret. The host fails closed for an address with no
+ * composer on screen: a send then answers "closed" instead of landing elsewhere. An older host that passes no
+ * chat (sessionId absent) keeps the old behaviour: the composer the user is typing in (null).
+ * Every call is guarded: an app build without
  * the composer API, or a composer that throws, leaves the reply as it was. Where the text went is only ever
  * answered after the host has said it: submit is sync, but insertText is a promise that can resolve false (no
  * mounted surface took the text) or reject (the call died) — neither is a draft, and the send says so.
@@ -81,46 +89,56 @@ export const SENT_WORDS: Record<SendResult, string> = {
  *   nothing is ever claimed before the host agrees
  *   fill("Add Gion"): the text is put in the composer as its own block, then the caret goes there
  */
-export function composerActions(composer: Composer | undefined): Pick<Actions, "send" | "fill"> {
+export function composerActions(
+  composer: Composer | undefined,
+  sessionId?: string | null,
+): Pick<Actions, "send" | "fill"> {
+  // The board's own chat, or null (the active composer) on a host that does not say which chat it is.
+  const at = typeof sessionId === "string" && sessionId.trim() ? sessionId.trim() : null;
   const insert = async (text: string) => {
-    await composer?.insertText(null, text, { mode: "block" });
+    await composer?.insertText(at, text, { mode: "block" });
   };
   const fill = (text: string) => {
-    insert(text).then(() => composer?.focus(null)).catch(() => {});
+    insert(text).then(() => composer?.focus(at)).catch(() => {});
   };
   // Put the text in the composer and answer only what the host acknowledged: true means the surface took it
   // (the caret may follow); false or a rejection means the text is nowhere, and no word may claim otherwise.
-  const draft = async (text: string): Promise<boolean> => {
+  // "refused" = the host answered no surface for this chat; "died" = the call itself threw.
+  const draft = async (text: string): Promise<"taken" | "refused" | "died"> => {
     let taken = false;
     try {
-      taken = (await composer?.insertText(null, text, { mode: "block" })) === true;
+      taken = (await composer?.insertText(at, text, { mode: "block" })) === true;
     } catch {
-      taken = false; // the surface rejected the call: nothing was inserted
+      return "died"; // the surface rejected the call: nothing was inserted
     }
     // The caret is a courtesy, so a composer that cannot take it must not turn an acknowledged insert into a failure:
     // the text is already there, and saying "failed" would invite the reader to insert it twice.
     if (taken) {
       try {
-        composer?.focus(null);
+        composer?.focus(at);
       } catch {
         // the caret stayed put; the text is still in the composer
       }
     }
-    return taken;
+    return taken ? "taken" : "refused";
   };
+  // A refused draft for an addressed chat means that chat has no composer on screen: say so, so the reader opens it.
+  const notKept = (how: "refused" | "died"): SendResult => (how === "refused" && at !== null ? "closed" : "failed");
   return {
     async send(text, opts) {
       if (!composer) return "nowhere";
       const guarded = actsBeforeTheModel(text);
       if (guarded || (!opts?.force && text.length > MAX_SENT)) {
-        return (await draft(text)) ? (guarded ? "blocked" : "drafted") : "failed";
+        const how = await draft(text);
+        return how === "taken" ? (guarded ? "blocked" : "drafted") : notKept(how);
       }
       try {
-        if (composer.submit(null, text)) return "sent";
+        if (composer.submit(at, text)) return "sent";
       } catch {
         // the composer went away mid-tap: the draft below tries to keep the text, and reports honestly
       }
-      return (await draft(text)) ? "drafted" : "failed";
+      const how = await draft(text);
+      return how === "taken" ? "drafted" : notKept(how);
     },
     fill,
   };

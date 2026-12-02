@@ -147,43 +147,48 @@ var SENT_WORDS = {
   drafted: "In the composer \u2014 press Send.",
   blocked: "Blocked from sending \u2014 in the composer \u2014 press Send.",
   failed: "Send failed \u2014 nothing was sent or kept.",
+  closed: "Not sent \u2014 open this board's chat to answer.",
   nowhere: "No chat here."
 };
-function composerActions(composer) {
+function composerActions(composer, sessionId) {
+  const at2 = typeof sessionId === "string" && sessionId.trim() ? sessionId.trim() : null;
   const insert = async (text) => {
-    await composer?.insertText(null, text, { mode: "block" });
+    await composer?.insertText(at2, text, { mode: "block" });
   };
   const fill = (text) => {
-    insert(text).then(() => composer?.focus(null)).catch(() => {
+    insert(text).then(() => composer?.focus(at2)).catch(() => {
     });
   };
   const draft = async (text) => {
     let taken = false;
     try {
-      taken = await composer?.insertText(null, text, { mode: "block" }) === true;
+      taken = await composer?.insertText(at2, text, { mode: "block" }) === true;
     } catch {
-      taken = false;
+      return "died";
     }
     if (taken) {
       try {
-        composer?.focus(null);
+        composer?.focus(at2);
       } catch {
       }
     }
-    return taken;
+    return taken ? "taken" : "refused";
   };
+  const notKept = (how) => how === "refused" && at2 !== null ? "closed" : "failed";
   return {
     async send(text, opts) {
       if (!composer) return "nowhere";
       const guarded = actsBeforeTheModel(text);
       if (guarded || !opts?.force && text.length > MAX_SENT) {
-        return await draft(text) ? guarded ? "blocked" : "drafted" : "failed";
+        const how2 = await draft(text);
+        return how2 === "taken" ? guarded ? "blocked" : "drafted" : notKept(how2);
       }
       try {
-        if (composer.submit(null, text)) return "sent";
+        if (composer.submit(at2, text)) return "sent";
       } catch {
       }
-      return await draft(text) ? "drafted" : "failed";
+      const how = await draft(text);
+      return how === "taken" ? "drafted" : notKept(how);
     },
     fill
   };
@@ -10381,14 +10386,20 @@ var plugin_default = {
     injectStyles();
     const load = (blockId) => ctx.rest(`/blocks/${blockId}`);
     const rest = (path, init) => ctx.rest(path, init);
-    const send = (text, opts) => composerActions(host?.composer).send(text, opts);
-    const fill = (text) => composerActions(host?.composer).fill(text);
+    const sendIn = (sessionId) => (text, opts) => composerActions(host?.composer, sessionId).send(text, opts);
+    const fillIn = (sessionId) => (text) => composerActions(host?.composer, sessionId).fill(text);
     ctx.register({
       id: "hermes-genui-tag",
       area: TRANSCRIPT_DIRECTIVE_AREA,
       data: {
         name: "blocks",
-        render: ({ attrs, sessionId, streaming }) => /* @__PURE__ */ jsx57(BlockActions.Provider, { value: { send, fill, rest, blockId: attrs?.id, sessionScope: sessionId }, children: /* @__PURE__ */ jsx57(BlockTag, { id: attrs?.id, streaming: Boolean(streaming), load }) })
+        render: ({ attrs, sessionId, streaming }) => /* @__PURE__ */ jsx57(
+          BlockActions.Provider,
+          {
+            value: { send: sendIn(sessionId), fill: fillIn(sessionId), rest, blockId: attrs?.id, sessionScope: sessionId },
+            children: /* @__PURE__ */ jsx57(BlockTag, { id: attrs?.id, streaming: Boolean(streaming), load })
+          }
+        )
       }
     });
     const open = (text) => openAndFill(text, host ?? {});
