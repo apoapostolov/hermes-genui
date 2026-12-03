@@ -40,6 +40,7 @@ import type { Align } from "../core/fields";
 import type { Block } from "../registry";
 import { BlockActions } from "./actions";
 import { useExportChrome } from "./ExportChrome";
+import { isTopLayer, popLayer, pushLayer } from "../core/overlays";
 
 const ID_PATTERN = /^[0-9a-f]{8}$/;
 
@@ -244,10 +245,13 @@ export function BlockTag({ id, streaming, load }: { id: string | undefined; stre
 
   useEffect(() => {
     if (!expanded) return;
+    const layer = pushLayer();  // the expanded board takes its place on the shared overlay stack
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        // A photo opened from inside this dialog sits above it; the key answers the topmost layer first.
-        if (document.querySelector(".hb-photo-overlay")) return;
+        // A photo or a chart's detail opened from inside this dialog sits above it; the key answers the
+        // topmost layer first (core/overlays.ts).
+        if (!isTopLayer(layer)) return;
+        e.stopImmediatePropagation();  // one keypress steps down exactly one layer, never two
         close();
         return;
       }
@@ -262,7 +266,10 @@ export function BlockTag({ id, streaming, load }: { id: string | undefined; stre
       items[next].focus();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      popLayer(layer);
+    };
   }, [expanded]);
   // The export affordance (host/ExportChrome.tsx): chrome around the board, never inside it. Its corner buttons
   // pair the one drawn instance's elements with the read blocks by walking both trees together; the board's

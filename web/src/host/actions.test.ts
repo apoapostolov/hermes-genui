@@ -166,16 +166,68 @@ describe("send with force — the user's own message, whatever its length", () =
 
 describe("one vocabulary for every board that speaks a send's outcome", () => {
   it("every SendResult has exactly one plain word, and no word claims a send the host did not acknowledge", () => {
-    const results: SendResult[] = ["sent", "drafted", "blocked", "failed", "nowhere"];
+    const results: SendResult[] = ["sent", "drafted", "blocked", "failed", "closed", "nowhere"];
     expect(Object.keys(SENT_WORDS).sort()).toEqual([...results].sort());
     for (const r of results) expect(SENT_WORDS[r]).toMatch(/\S/);
     expect(SENT_WORDS.sent).toBe("Sent to chat.");
     expect(SENT_WORDS.drafted).toBe("In the composer — press Send.");
     expect(SENT_WORDS.blocked).toBe("Blocked from sending — in the composer — press Send.");
     expect(SENT_WORDS.failed).toBe("Send failed — nothing was sent or kept.");
+    expect(SENT_WORDS.closed).toBe("Not sent — open this board's chat to answer.");
     expect(SENT_WORDS.nowhere).toBe("No chat here.");
     // only "sent" says sent: every other outcome tells the reader the message did NOT go out.
     expect(Object.values(SENT_WORDS).filter((w) => /^Sent/.test(w))).toEqual(["Sent to chat."]);
     expect(Object.values(SENT_WORDS).filter((w) => /press Send/.test(w)).length).toBe(2);
+  });
+});
+
+describe("taps go to the chat that shows the board (#98)", () => {
+  it("send submits to the board's own chat, not the active composer", async () => {
+    const composer = fakeComposer(true);
+    expect(await composerActions(composer, "chat-a").send("Plan day 2")).toBe("sent");
+    expect(composer.submit).toHaveBeenCalledWith("chat-a", "Plan day 2");
+  });
+
+  it("a held-back send is drafted, and the caret placed, in the board's own chat", async () => {
+    const composer = fakeComposer(true);
+    expect(await composerActions(composer, "chat-a").send("x".repeat(121))).toBe("drafted");
+    expect(composer.insertText).toHaveBeenCalledWith("chat-a", "x".repeat(121), { mode: "block" });
+    expect(composer.focus).toHaveBeenCalledWith("chat-a");
+  });
+
+  it("fill puts the text in the board's own chat", async () => {
+    const composer = fakeComposer(true);
+    composerActions(composer, "chat-a").fill("Add Gion");
+    expect(composer.insertText).toHaveBeenCalledWith("chat-a", "Add Gion", { mode: "block" });
+    await vi.waitFor(() => expect(composer.focus).toHaveBeenCalledWith("chat-a"));
+  });
+
+  it("when the board's chat has no composer on screen, nothing goes elsewhere and the reader is told to open it", async () => {
+    const composer = insertComposer(false, "false");
+    expect(await composerActions(composer, "chat-a").send("Plan day 2")).toBe("closed");
+    expect(composer.submit).toHaveBeenCalledWith("chat-a", "Plan day 2");
+    expect(composer.insertText).toHaveBeenCalledWith("chat-a", "Plan day 2", { mode: "block" });
+    expect(composer.submit).not.toHaveBeenCalledWith(null, expect.anything());
+    expect(composer.insertText).not.toHaveBeenCalledWith(null, expect.anything(), expect.anything());
+    expect(composer.focus).not.toHaveBeenCalled();
+  });
+
+  it("a guarded send refused for the board's chat also says closed", async () => {
+    const composer = insertComposer(true, "false");
+    expect(await composerActions(composer, "chat-a").send("/reset")).toBe("closed");
+    expect(composer.submit).not.toHaveBeenCalled();
+  });
+
+  it("an insert that dies is still \"failed\", even when addressed: the host never said the chat was missing", async () => {
+    const composer = insertComposer(false, "rejects");
+    expect(await composerActions(composer, "chat-a").send("Plan day 2")).toBe("failed");
+  });
+
+  it("an older host that passes no chat, or a blank one, keeps using the active composer", async () => {
+    for (const id of [undefined, null, "", "   "]) {
+      const composer = fakeComposer(true);
+      expect(await composerActions(composer, id).send("Plan day 2")).toBe("sent");
+      expect(composer.submit).toHaveBeenCalledWith(null, "Plan day 2");
+    }
   });
 });

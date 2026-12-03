@@ -62,7 +62,7 @@
 .hb-pill:hover { background: color-mix(in srgb, var(--hb-accent) 22%, transparent); }
 .hb-pill:active { transform: scale(0.97); }
 .hb-pill:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; }
-.hb-pill-solid { background: var(--hb-accent); color: #fff; }
+.hb-pill-solid { background: var(--hb-accent); color: var(--hb-on-accent); }
 .hb-pill-solid:hover { background: color-mix(in srgb, var(--hb-accent) 86%, #000); }
 .hb-pill:disabled { opacity: 0.45; cursor: default; transform: none; }
 .hb-pill-solid:disabled:hover { background: var(--hb-accent); }
