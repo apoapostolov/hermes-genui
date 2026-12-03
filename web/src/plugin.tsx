@@ -30,9 +30,10 @@ export default {
     const rest: Rest = (path, init) => ctx.rest(path, init);
     // host.composer is looked up on each tap, not once here, so a composer the app sets up later is still found.
     // opts rides along: a block that forces its own message (a follow-up tapped from a board's strip, a ticked
-    // table selection) must not lose that at this seam.
-    const send = (text: string, opts?: SendOptions) => composerActions(host?.composer).send(text, opts);
-    const fill = (text: string) => composerActions(host?.composer).fill(text);
+    // table selection) must not lose that at this seam. Each tag's taps go to the chat that shows it (#98).
+    const sendIn = (sessionId?: string) => (text: string, opts?: SendOptions) =>
+      composerActions(host?.composer, sessionId).send(text, opts);
+    const fillIn = (sessionId?: string) => (text: string) => composerActions(host?.composer, sessionId).fill(text);
     ctx.register({
       id: "hermes-genui-tag",
       area: TRANSCRIPT_DIRECTIVE_AREA,
@@ -40,7 +41,9 @@ export default {
         name: "blocks",
         render: ({ attrs, sessionId, streaming }:
           { attrs: Record<string, string>; sessionId?: string; streaming: boolean }) => (
-          <BlockActions.Provider value={{ send, fill, rest, blockId: attrs?.id, sessionScope: sessionId }}>
+          <BlockActions.Provider
+            value={{ send: sendIn(sessionId), fill: fillIn(sessionId), rest, blockId: attrs?.id, sessionScope: sessionId }}
+          >
             <BlockTag id={attrs?.id} streaming={Boolean(streaming)} load={load} />
           </BlockActions.Provider>
         ),
