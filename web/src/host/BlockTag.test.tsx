@@ -354,6 +354,26 @@ describe("BlockTag expand / full-screen", () => {
     expect(document.querySelector(".hb-photo-overlay")).toBeNull();       // the photo closes first
     expect(document.querySelector(".hb-board-overlay")).toBeTruthy();      // the board keeps the ask
   });
+
+  it("Escape answers a chart's detail first while the board stays expanded, then the board", async () => {
+    const chart = { type: "chart", kind: "bar", title: "Monthly sales", x: ["Feb", "Mar", "Apr"],
+      series: [{ name: "Revenue", data: [1, 42000, 1] }] };
+    await openExpanded([chart]);
+    const svg = document.querySelector<SVGSVGElement>("svg.hb-chart-svg")!;
+    vi.spyOn(svg, "getBoundingClientRect").mockReturnValue({
+      width: 560, height: 210, left: 0, top: 0, right: 560, bottom: 210, x: 0, y: 0, toJSON: () => ({}),
+    } as DOMRect);
+    const marchX = [...svg.querySelectorAll("text.hb-chart-axis")].find((t) => t.textContent === "Mar")!;
+    const x = Number(marchX.getAttribute("x"));
+    fireEvent.pointerDown(svg, { clientX: x, clientY: 60 });
+    fireEvent.click(svg, { clientX: x, clientY: 60 });
+    expect(document.querySelector(".hb-chart-detail")).toBeTruthy();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(document.querySelector(".hb-chart-detail")).toBeNull();         // the detail, on top, closes first
+    expect(document.querySelector(".hb-board-overlay")).toBeTruthy();      // the expanded board is still up
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(document.querySelector(".hb-board-overlay")).toBeNull();        // the next Escape closes the board
+  });
 });
 
 describe("BlockTag expand width semantics", () => {

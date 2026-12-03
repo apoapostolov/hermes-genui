@@ -7,6 +7,7 @@ import { seriesEnds, xyLayout, xyTip, type XYLayout } from "./layout";
 import { useWidth } from "./useWidth";
 import { pickKeys } from "./pick";
 import { ChartTip } from "./ChartTip";
+import { ChartDetail, KIND_WORDS, type Detail } from "./ChartDetail";
 import { ChartLegend } from "./Legend";
 import { LineMarks, Crosshair, Gridlines } from "./LineMarks";
 import { BarMarks, ComboMarks, HistogramMarks, RangeMarks, StackMarks } from "./ColumnMarks";
@@ -28,12 +29,16 @@ export function Chart({ spec }: { spec: ChartSpec }) {
   return <XYChart spec={spec} />;
 }
 
-/** Line, bar, area, stacked and combo: x labels along the bottom, values up the side. */
+/** Line, bar, area, stacked and combo: x labels along the bottom, values up the side. A click (or Enter) on the
+ *  picked column, point or band drills into that datum — one detail dialog, mounted beside the drawing, which is
+ *  never re-instantiated and keeps its pick through open, close and reopen. */
 function XYChart({ spec }: { spec: ChartSpec }) {
   const plot = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const width = useWidth(plot);
   const [hover, setHover] = useState<number | null>(null);
+  const [drill, setDrill] = useState<{ at: number; detail: Detail } | null>(null);
+  const down = useRef<{ x: number; y: number } | null>(null);
   const gid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const n = spec.x.length;
   const piled = spec.type === "stacked" || spec.type === "area";  // the series pile on each other
@@ -52,36 +57,57 @@ function XYChart({ spec }: { spec: ChartSpec }) {
     setHover(best);
   }
 
+  /** One datum, read closely: the same full values the hover card says, held still, with the chart's source. */
+  function detailAt(i: number): Detail {
+    const t = xyTip(spec, i, layout);
+    return { datum: t.title, chartTitle: spec.title, kind: KIND_WORDS[spec.type], rows: t.rows, note: t.note, source: spec.source };
+  }
+  const open = (i: number | null) => i !== null && setDrill({ at: i, detail: detailAt(i) });
+  const close = () => {
+    setDrill(null);
+    svg.current?.focus();  // the dialog hands the keyboard back to the drawing it opened from
+  };
+  // Losing focus to the dialog is not leaving the chart: the pick must survive open and close.
+  const pick = (i: number | null) => { if (i !== null || !drill) setHover(i); };
+
   const multiLegend = spec.type === "combo" || (spec.type === "bar" && spec.series.length > 1)
     || (spec.type === "line" && spec.series.length > 1);
   const wide = spec.type === "line" && n >= WIDE_FROM;
   return (
-    <figure className={`hb-card hb-chart${wide ? " hb-chart-wide" : ""}`}>
-      <Headline spec={spec} hover={hover} />
-      <div ref={plot} className="hb-chart-plot">
-        <svg ref={svg} width="100%" height={layout.H} viewBox={`0 0 ${layout.W} ${layout.H}`} className="hb-chart-svg"
-          role="img" aria-label={chartLabel(spec)} {...pickKeys(n, hover, setHover)}
-          onPointerDown={pickAt} onPointerMove={(e) => (e.buttons || e.pointerType === "mouse") && pickAt(e)}
-          onPointerLeave={() => setHover(null)}>
-          <XLabels spec={spec} layout={layout} />
-          <AxisTitles spec={spec} layout={layout} />
-          {spec.type === "range" && layout.ticks.length > 0 && <Gridlines spec={spec} layout={layout} />}
-          {spec.type === "line" && <LineMarks spec={spec} layout={layout} gid={gid} hover={hover} />}
-          {spec.type === "bar" && <BarMarks spec={spec} layout={layout} hover={hover} />}
-          {spec.type === "stacked" && bands && <StackMarks bands={bands} layout={layout} hover={hover} />}
-          {spec.type === "area" && bands && <AreaMarks bands={bands} layout={layout} />}
-          {spec.type === "combo" && <ComboMarks spec={spec} layout={layout} hover={hover} />}
-          {spec.type === "histogram" && <HistogramMarks spec={spec} layout={layout} hover={hover} />}
-          {spec.type === "range" && <RangeMarks spec={spec} layout={layout} hover={hover} />}
-          {(spec.type === "area" || spec.type === "combo") && hover !== null && <Crosshair layout={layout} at={hover} />}
-        </svg>
-        <ChartTip tip={tip} />
-      </div>
-      {multiLegend && <ChartLegend series={spec.series} />}
-      {piled && spec.series.length > 1 && <ChartLegend series={spec.series} at={hover ?? lastIndex(spec)} unit={spec.unit} />}
-      {spec.caveat && <div className="hb-chart-caveat">{spec.caveat}</div>}
-      {spec.source && <div className="hb-chart-source">{spec.source}</div>}
-    </figure>
+    <>
+      <figure className={`hb-card hb-chart${wide ? " hb-chart-wide" : ""}`}>
+        <Headline spec={spec} hover={hover} />
+        <div ref={plot} className="hb-chart-plot">
+          <svg ref={svg} width="100%" height={layout.H} viewBox={`0 0 ${layout.W} ${layout.H}`} className="hb-chart-svg"
+            role="img" aria-label={chartLabel(spec)} {...pickKeys(n, hover, pick, false, () => open(hover))}
+            onPointerDown={(e) => { down.current = { x: e.clientX, y: e.clientY }; pickAt(e); }}
+            onPointerMove={(e) => (e.buttons || e.pointerType === "mouse") && pickAt(e)}
+            onPointerLeave={() => pick(null)}
+            onClick={(e) => {
+              const d = down.current;  // a click that never moved off its column drills into it; a scrub does not
+              if (d && Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) < 8) open(hover);
+            }}>
+            <XLabels spec={spec} layout={layout} />
+            <AxisTitles spec={spec} layout={layout} />
+            {spec.type === "range" && layout.ticks.length > 0 && <Gridlines spec={spec} layout={layout} />}
+            {spec.type === "line" && <LineMarks spec={spec} layout={layout} gid={gid} hover={hover} />}
+            {spec.type === "bar" && <BarMarks spec={spec} layout={layout} hover={hover} />}
+            {spec.type === "stacked" && bands && <StackMarks bands={bands} layout={layout} hover={hover} />}
+            {spec.type === "area" && bands && <AreaMarks bands={bands} layout={layout} />}
+            {spec.type === "combo" && <ComboMarks spec={spec} layout={layout} hover={hover} />}
+            {spec.type === "histogram" && <HistogramMarks spec={spec} layout={layout} hover={hover} />}
+            {spec.type === "range" && <RangeMarks spec={spec} layout={layout} hover={hover} />}
+            {(spec.type === "area" || spec.type === "combo") && hover !== null && <Crosshair layout={layout} at={hover} />}
+          </svg>
+          <ChartTip tip={tip} />
+        </div>
+        {multiLegend && <ChartLegend series={spec.series} />}
+        {piled && spec.series.length > 1 && <ChartLegend series={spec.series} at={hover ?? lastIndex(spec)} unit={spec.unit} />}
+        {spec.caveat && <div className="hb-chart-caveat">{spec.caveat}</div>}
+        {spec.source && <div className="hb-chart-source">{spec.source}</div>}
+      </figure>
+      {drill && <ChartDetail detail={drill.detail} onClose={close} />}
+    </>
   );
 }
 
