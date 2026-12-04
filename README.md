@@ -309,6 +309,7 @@ what-ifs, stock dashboards, dashboards, reports, learning, explainers, trackers,
 page. A **recipe builder** lets you save your own.
 
 Advanced rendering is experimental, off by default, meant for small interactive cards and best with the most capable models.
+The Webapp has no screen for plugin settings: change it from a terminal with `hermes plugins config hermes-genui`.
 
 ## 💬 What you can ask
 

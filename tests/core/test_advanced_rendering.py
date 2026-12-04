@@ -50,10 +50,17 @@ def test_each_mode_is_read_without_case_or_padding(settings, value, expected):
     assert advanced.mode() == expected
 
 
-@pytest.mark.parametrize("value", ["yes", "", None, True, "sometimes", "auto"])
+@pytest.mark.parametrize("value", ["yes", "", None, "sometimes", "auto"])
 def test_an_unknown_mode_falls_back_to_off(settings, value):
     settings["advanced_rendering"] = value
     assert advanced.mode() == "off"
+
+
+@pytest.mark.parametrize("value, expected", [(True, "on"), (False, "off")])
+def test_a_boolean_setting_is_read_as_on_or_off(settings, value, expected):
+    """`hermes config set ... on` stores YAML `true`; the gate must read it as on, not fall back to off."""
+    settings["advanced_rendering"] = value
+    assert advanced.mode() == expected
 
 
 def test_a_broken_config_reader_still_gives_off(monkeypatch):

@@ -55,12 +55,15 @@ def configure(get_config) -> None:
 def mode() -> str:
     """This profile's Advanced rendering value: off or on. A missing, unknown or unreadable value means off.
 
-    Nothing stored → "off";  " ON " → "on";  "sometimes" → "off"
+    Nothing stored → "off";  " ON " → "on";  True → "on";  False → "off";  "sometimes" → "off"
     """
     try:
         raw = _CONFIG[0](SETTING, DEFAULT_MODE)
     except Exception:  # noqa: BLE001 - a broken reader must not stop a board from drawing
         return DEFAULT_MODE
+    # YAML reads a bare `on` in config.yaml as the boolean True, so a real boolean is the setting, not unknown text.
+    if isinstance(raw, bool):
+        return "on" if raw else "off"
     value = str(raw if raw is not None else "").strip().lower()
     return value if value in MODES else DEFAULT_MODE
 
