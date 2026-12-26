@@ -16,6 +16,13 @@ All notable changes to this plugin. Versions follow [Semantic Versioning](https:
 - Not there yet: ticks and form answers are not saved in a phone app, and videos don't play. A board made for Desktop
   is still a raw line when that chat is opened on the phone later.
 
+### Boards open and stay put
+
+- **Tabs keep your place by the tab's name.** When a board refreshes, or its tabs are reordered or one is removed, you
+  stay on the tab you were reading, found by its name and not by its position. Tabs with the same name are told apart
+  by their order. A tab that is gone falls back to the first. A pick saved by an earlier version is a number: it still
+  opens that tab, and from then on follows the name.
+
 ### Videos
 
 - **New block: `video`.** A YouTube or Vimeo video, or an .mp4 or .webm file, plays where it stands: in the reply, on a

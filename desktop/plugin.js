@@ -15820,23 +15820,53 @@ function tabAfterKey(current, count2, key) {
   if (key === "ArrowLeft") return (current - 1 + count2) % count2;
   return current;
 }
+function tabKeys(labels2) {
+  const seen = /* @__PURE__ */ new Map();
+  return labels2.map((label2) => {
+    const n = seen.get(label2) ?? 0;
+    seen.set(label2, n + 1);
+    return JSON.stringify([label2, n]);
+  });
+}
+function isTabKey(saved) {
+  if (typeof saved !== "string") return false;
+  try {
+    const parsed = JSON.parse(saved);
+    return Array.isArray(parsed) && parsed.length === 2 && typeof parsed[0] === "string" && Number.isInteger(parsed[1]) && parsed[1] >= 0;
+  } catch {
+    return false;
+  }
+}
 function Tabs({ labels: labels2, badges = [], panel }) {
   const memory = useContext42(BoardMemory);
   const panelScope = useContext42(BoardMemoryPanel);
+  const keys = tabKeys(labels2);
+  const firstKeys = useRef27(keys);
+  const { blockId } = useContext42(BlockActions);
+  const chain = useContext42(BlockSlot);
   const [answer, pick] = useStoredValue({
     door: "identity",
-    initial: () => 0,
-    revive: (saved) => Number.isInteger(saved) && saved >= 0 ? saved : null,
+    initial: () => keys[0],
+    revive: (saved) => {
+      if (typeof saved === "number") {
+        const held = blockId !== void 0 && chain !== null ? peekStored(blockId, chain) : void 0;
+        if (typeof held?.value === "string") return null;
+        const first = Number.isInteger(saved) && saved >= 0 ? firstKeys.current[saved] : void 0;
+        return first !== void 0 && keys.includes(first) ? first : null;
+      }
+      return isTabKey(saved) ? saved : null;
+    },
     stored: (value) => value
   });
-  const picked = answer < labels2.length ? answer : 0;
+  const found = keys.indexOf(answer);
+  const picked = found < 0 ? 0 : found;
   const buttons = useRef27([]);
   const base = useId11().replace(/[^a-zA-Z0-9]/g, "");
   const onKey = (e) => {
     const next = tabAfterKey(picked, labels2.length, e.key);
     if (next === picked) return;
     e.preventDefault();
-    pick(next);
+    pick(keys[next]);
     buttons.current[next]?.focus();
   };
   return /* @__PURE__ */ jsxs64("div", { className: "hb-tabs", children: [
@@ -15853,14 +15883,14 @@ function Tabs({ labels: labels2, badges = [], panel }) {
         ref: (el) => {
           buttons.current[i] = el;
         },
-        onClick: () => pick(i),
+        onClick: () => pick(keys[i]),
         "aria-label": badges[i] ? `${label2}, ${badges[i]} open` : void 0,
         children: [
           /* @__PURE__ */ jsx74(InlineText, { text: label2 }),
           badges[i] ? /* @__PURE__ */ jsx74("span", { className: "hb-tab-badge", "aria-hidden": "true", children: badges[i] }) : null
         ]
       },
-      i
+      keys[i]
     )) }),
     /* @__PURE__ */ jsx74("div", { className: "hb-tab-panel hb-appear", role: "tabpanel", id: `${base}-panel`, "aria-labelledby": `${base}-tab-${picked}`, children: memory === null ? slotList2(panel(picked)) : /* @__PURE__ */ jsx74(BoardMemoryPanel.Provider, { value: `${panelScope}/${picked}`, children: slotList2(panel(picked)) }) }, picked)
   ] });
