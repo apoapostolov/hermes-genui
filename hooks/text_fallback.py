@@ -147,7 +147,8 @@ PAGE_LINE = re.compile(
     re.MULTILINE)
 NOT_SHOWN = "(a visual that only shows in Hermes Desktop)"
 # A Markdown code fence: up to 3 spaces, then 3+ backticks or tildes, then the rest of the line (an info string).
-FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+# After backticks that string holds no backtick: "```x```" on one line is code inside a sentence, not a block.
+FENCE = re.compile(r"^ {0,3}(`{3,}(?=[^`]*$)|~{3,})(.*)$")
 # Platforms that draw the tag themselves: Hermes Desktop and its local session.
 DRAWS_BLOCKS = ("local", "desktop")
 
@@ -222,7 +223,11 @@ def _pages_as_tags(text: str) -> str:
 def _with_pages(text: str) -> str:
     """The reply for a Hermes phone app: each tag as the line that makes the app draw the board's page
     (core/phone_page.py). A board with no page comes as text."""
+    code = _code_spans(text)
+
     def swap(match: re.Match) -> str:
+        if any(start <= match.start() < end for start, end in code):  # an example of the line, not a board
+            return match.group(0)
         line = phone_page.preview_line(match.group(1)) if re.fullmatch(store.ID_PATTERN, match.group(1)) else ""
         return f"\n{line}\n" if line else _board_text(match.group(1), store.load)
     return TAG.sub(swap, text)

@@ -1177,3 +1177,19 @@ def test_an_example_in_a_code_block_does_not_stand_for_the_board(stored, monkeyp
         f"The line looks like this:\n\n{example}\n\n{tag}")
     assert tf._code_spans("Hi\n```\nx\n```\nBye") == [(3, 13)]
     assert tf._code_spans("a\n~~~~\n~~~\nb") == [(2, 13)]  # a shorter run doesn't close it
+
+
+def test_a_phone_keeps_a_code_example_and_draws_the_board_after_it(stored, monkeypatch):
+    monkeypatch.setattr(tf.phone_page, "preview_line", page_of)
+    monkeypatch.setattr(tf.surface, "phone_reader", lambda session_id="": True)
+    tag = f'::blocks{{id="{stored}"}}'
+    example = f"```\n{tag}\n```"
+    reply = tf.text_only(response_text=f"{example}\n\n{tag}", session_id="s", platform="desktop")
+    assert reply == f"{example}\n\n\n{page_of(stored)}\n"
+
+
+def test_code_in_a_sentence_does_not_open_a_block(stored, monkeypatch):
+    monkeypatch.setattr(tf.surface, "phone_reader", lambda session_id="": False)
+    assert tf._code_spans("```example```\nmore") == []
+    reply = f"```example```\n\n{page_of(stored)}"
+    assert "Kyoto" in tf.text_only(response_text=reply, session_id="s", platform="telegram")
