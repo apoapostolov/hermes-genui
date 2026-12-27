@@ -721,13 +721,14 @@ function Picture({ picture, on }: { picture: StoryPicture; on: boolean }) {
   return null;   // a figure and an icon are drawn by their slide's own layout
 }
 
-/** A number that counts up to its figure while its slide is on, and waits at nothing while it is not. With less
- *  motion asked for, it shows the figure at once. Screen readers are told the figure, not the counting. */
+/** A number that counts up to its figure each time its slide comes on. It waits at nothing before that, and keeps the
+ *  figure as its slide leaves. With less motion asked for, it shows the figure at once. Screen readers are told the figure, not the counting. */
 function Counting({ to, unit, on, lasts = 900 }: { to: number; unit?: string; on: boolean; lasts?: number }) {
   const [counted, setCounted] = useState(0);
   const still = lessMotion();
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!on || still) return;
+    setCounted(0);   // before the slide is painted, so a slide that comes back never flashes its old figure
     const began = performance.now();
     let frame = 0;
     const step = (now: number) => {
@@ -738,7 +739,7 @@ function Counting({ to, unit, on, lasts = 900 }: { to: number; unit?: string; on
     frame = requestAnimationFrame(step);
     return () => {
       cancelAnimationFrame(frame);
-      setCounted(0);
+      setCounted(to);
     };
   }, [on, to, lasts, still]);
   let shown = counted;
