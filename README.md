@@ -17,9 +17,9 @@
 **real, interactive UI** inside Hermes Desktop and the Hermes Webapp: charts, tables, day-by-day plans, photo strips,
 calculators with live charts, forms, checklists that remember your ticks, and step-by-step explainers.
 
-**New in 0.5:** tap an **ⓘ** or any **chart point** for the details behind it, **nine more chart kinds**, ready board
-prompts behind a **✦ button**, and boards that take their **colours from your Hermes theme**.
-[See what's new](#-new-in-05).
+**New in 0.6:** ask for **slides** and present them full screen, ask for **notes** and page through a book, play
+**films of your numbers** and **videos** in the reply, and see boards **in the Hermes app on your phone**.
+[See what's new](#-new-in-06).
 
 https://github.com/user-attachments/assets/0db53c5b-6528-486d-88d2-4eebe5acdc85
 
@@ -50,20 +50,17 @@ and a 401(k) what-if. **[▶ Also on YouTube](https://youtu.be/jknqytZrXAw)**
 
 https://github.com/user-attachments/assets/5b274da9-b756-4bb6-be72-9a5427fadc0d
 
-## 🆕 New in 0.5
+## 🆕 New in 0.6
 
-- **Details behind an ⓘ.** A stop, a row, a card or a chart point can carry its own photos, facts, links and buttons.
-  The board stays short; a tap opens the rest.
-- **Charts you can open.** Tap any bar, point or slice for its full numbers, and ask about it in the chat. Nine more
-  kinds: gauge, bullet, funnel, pareto, radar, control, bubble, box and treemap.
-- **The ✦ button** in the message box: eight ready board prompts with fields to fill in, plus your own saved ones.
-- **Boards that fit in.** Colours follow your Hermes theme, type follows the chat's text size in Hermes Desktop, and
-  long table cells show in full.
-- **The assistant closes a "reply owed" once you've answered**, and Today can show Fahrenheit.
-- **Experimental:** small interactive widgets the model builds itself. Off until you turn on Advanced rendering in
-  Settings → Plugins → hermes-genui.
-- **Fixes:** the plugin loads on Python 3.11, boards draw as soon as they arrive, and a button always sends to its own
-  chat.
+- **Slides to present.** Ask for a presentation and get up to twelve slides in the reply, in one of four themes. Press
+  Present for the whole screen; the arrow keys and a clicker work.
+- **Notes as a book.** Study notes with a cover, chapters and figures, and pages that turn. Set it as a newspaper, a
+  magazine or a cloth book.
+- **Films and drawings.** Numbers over time play as racing bars, moving bubbles or lines that draw themselves, and the
+  model can draw a picture of its own when no other block fits.
+- **Videos.** YouTube, Vimeo and video files play in the reply, on a slide or in a note.
+- **Boards in phone apps.** The Hermes app and Conduit's phone app show boards in the chat (tested on iPhone).
+- **Options to weigh.** Cards with the figure to compare by, a few facts and the agent's pick.
 
 The full list, with thanks to everyone who built it, is in the [changelog](CHANGELOG.md).
 
@@ -591,7 +588,13 @@ Each block costs space in the model's guide on every message, so we agree on the
 Built by [Sagar Mainkar](https://github.com/sagarmainkar), with Claude as a pair programmer. Made for the
 [Hermes Agent](https://github.com/NousResearch/hermes-agent) community.
 
-**Thank you** to the people who built 0.5 with us:
+**Thank you** to the people who built 0.6 with us:
+[@leosgarza](https://github.com/leosgarza) (tabs that keep your place),
+[@nikolaybobrovskiy](https://github.com/nikolaybobrovskiy) (headline numbers in complete rows),
+[@davidcelekli](https://github.com/davidcelekli) (repeated runs in the evals) and
+[@phild4747](https://github.com/phild4747) (the board pages that phone apps now show).
+
+And to the people who built 0.5:
 [@leosgarza](https://github.com/leosgarza) (tap cards, nine chart kinds, richer cards and wide boards),
 [@phild4747](https://github.com/phild4747) (board pages for other apps and safe saves),
 [@apoapostolov](https://github.com/apoapostolov) (the widget block and its switch),
