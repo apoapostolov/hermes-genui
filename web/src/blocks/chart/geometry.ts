@@ -21,16 +21,21 @@ export function xLabelsShown(n: number, step: number, minGap: number): number[] 
 }
 
 const MAX_SLOT = 96, MIN_BAR = 14, MAX_BAR = 56;
+/** On a story's slide a few columns spread out to fill it. */
+const ROOMY = 1.8;
 
 /**
  * Columns: each x label owns a slot at most 96px wide, and a group of slots that doesn't fill the plot sits in its
  * middle instead of spreading out. A bar is 60% of the slot shared among the series, kept between 14 and 56px, but
  * never so wide that the group spills out of its slot.
+ * `roomy` (on a story's slide) lets a slot grow to 172 and a bar to 100.
  *   (plot 600, 5 labels, 1 series) → slot 96, bar 56, start 60 (the group is 480 wide);  (300, 12, 1) → bar 15
  */
-export function columnLayout(plotWidth: number, n: number, seriesCount: number): { slot: number; bar: number; start: number } {
-  const slot = Math.min(plotWidth / Math.max(n, 1), MAX_SLOT);
-  const wanted = Math.min(Math.max((slot * 0.6) / seriesCount, MIN_BAR), MAX_BAR);
+export function columnLayout(plotWidth: number, n: number, seriesCount: number, roomy = false): { slot: number; bar: number; start: number } {
+  let most = 1;
+  if (roomy) most = ROOMY;
+  const slot = Math.min(plotWidth / Math.max(n, 1), MAX_SLOT * most);
+  const wanted = Math.min(Math.max((slot * 0.6) / seriesCount, MIN_BAR), MAX_BAR * most);
   const bar = Math.min(wanted, (slot * 0.9) / seriesCount);
   return { slot, bar, start: (plotWidth - slot * n) / 2 };
 }

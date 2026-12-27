@@ -6,6 +6,8 @@ package names (tools, core, ...) can't shadow Hermes's own."""
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -22,3 +24,20 @@ def load_plugin_package():
     sys.modules["hermes_genui"] = package
     spec.loader.exec_module(package)
     return package
+
+
+@pytest.fixture(autouse=True)
+def videos_are_not_asked_about(monkeypatch):
+    """No test asks YouTube or Vimeo anything: neither answers here, so a video is kept as it was written. A test about
+    the answers gives videos.new_client one of its own."""
+    import importlib
+
+    import httpx
+
+    load_plugin_package()
+    videos = importlib.import_module("hermes_genui.tools.videos")
+
+    def down(request):
+        raise httpx.ConnectError("no network in tests")
+
+    monkeypatch.setattr(videos, "new_client", lambda: httpx.Client(transport=httpx.MockTransport(down)))

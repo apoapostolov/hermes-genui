@@ -85,6 +85,48 @@ def test_keep_copies_an_envelope_board_as_its_plain_blocks(tmp_path):
 
 
 
+def test_a_video_is_looked_up_when_a_page_is_kept_and_saved(tmp_path, monkeypatch):
+    """A page can be written straight into board_page, so its videos have not all been asked about on a chat board."""
+    home, video = home_at(tmp_path), {"type": "video", "url": "https://youtu.be/aqz-KE-bpKQ"}
+    refused = ["1.url: YouTube has no such video"]
+    monkeypatch.setattr(board_page.videos, "look_up", lambda blocks, kept=(): (blocks, refused, []))
+    out = call({"action": "keep", "title": "Films", "servers": ["mocksecops"], "blocks": [LIST, video]}, home)
+    assert "no such video" in out and pages.load("films", root(home)) is None
+    named = {**video, "name": "Big Buck Bunny"}
+    monkeypatch.setattr(board_page.videos, "look_up", lambda blocks, kept=(): ([LIST, named], [], []))
+    call({"action": "keep", "title": "Films", "servers": ["mocksecops"], "blocks": [LIST, video]}, home)
+    assert pages.load("films", root(home))["snapshot"]["blocks"] == [LIST, named]
+    monkeypatch.setattr(board_page.videos, "look_up", lambda blocks, kept=(): (blocks, refused, []))
+    out = call({"action": "save", "slug": "films", "redesign": True, "blocks": [LIST, video]}, home)
+    assert "no such video" in out
+    assert pages.load("films", root(home))["snapshot"]["blocks"] == [LIST, named]
+
+
+def test_a_save_does_not_undo_what_happened_while_the_sites_were_asked(tmp_path, monkeypatch):
+    home, video = home_at(tmp_path), {"type": "video", "url": "https://youtu.be/aqz-KE-bpKQ"}
+    monkeypatch.setattr(board_page.videos, "look_up", lambda blocks, kept=(): (blocks, [], []))
+    call({"action": "keep", "title": "Films", "servers": ["mocksecops"], "blocks": [LIST, video]}, home)
+
+    def kept_again_meanwhile(blocks, kept=()):
+        page = pages.load("films", root(home))
+        pages.save({**page, "notes": "newer"}, root(home))
+        return blocks, [], []
+
+    monkeypatch.setattr(board_page.videos, "look_up", kept_again_meanwhile)
+    out = call({"action": "save", "slug": "films", "redesign": True, "blocks": [NUMS, video]}, home)
+    assert "changed or removed while" in out
+    after = pages.load("films", root(home))
+    assert after["notes"] == "newer" and after["snapshot"]["blocks"] == [LIST, video]
+
+
+def test_what_the_sites_say_counts_towards_a_pages_size(tmp_path, monkeypatch):
+    home, video = home_at(tmp_path), {"type": "video", "url": "https://youtu.be/aqz-KE-bpKQ"}
+    grown = [LIST, {**video, "name": "x" * 400_000}]
+    monkeypatch.setattr(board_page.videos, "look_up", lambda blocks, kept=(): (grown, [], []))
+    out = call({"action": "keep", "title": "Films", "servers": ["mocksecops"], "blocks": [LIST, video]}, home)
+    assert out.startswith("Not saved") and pages.load("films", root(home)) is None
+
+
 def test_a_keep_button_on_its_own_goes_with_its_block(tmp_path):
     home = home_at(tmp_path)
     alone = {"type": "actions", "items": [{"label": "Keep in sidebar", "run": board_page.KEEP_RUN}]}

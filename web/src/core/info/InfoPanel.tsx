@@ -1,5 +1,5 @@
 // The anchored panel (direction A, for boards 560px or wider): an item's details float beside its ⓘ, over the
-// board, with a notch pointing at the ⓘ. One per board: Blocks places BoardInfoPanel as the last child of the board
+// board, with a notch pointing at the ⓘ. One per board: Blocks places BoardInfoPanel as a child of the board
 // root (.hb-blocks, position: relative), and the panel sits there in board coordinates (absolute, never fixed: a
 // transformed ancestor would capture a fixed box, see blocks/chart/ChartDetail.tsx). It scrolls with the board.
 // Placing it: it is drawn hidden first, measured, and placed by placePanel (place.ts) before the board paints, so it
@@ -42,7 +42,7 @@ const boxOf = ({ left, top, width, height }: DOMRect): Box => ({ left, top, widt
 
 /** The slot of the block the details belong to, so blocks drawn in the panel keep the chain (core/blockState.ts)
  *  they have in the peek, which sits inside the item: "list:0#items.2" → "list:0";  "#items.0" → null */
-function slotOf(id: string): string | null {
+export function slotOf(id: string): string | null {
   const at = id.lastIndexOf("#");
   return at > 0 ? id.slice(0, at) : null;
 }
@@ -151,7 +151,7 @@ function InfoPanel({ open, onClose, onNoRoom }: {
       <span className="hb-info-panel-notch" aria-hidden="true" />
       <BlockSlot.Provider value={slotOf(open.id)}>
         <InfoContent title={open.title} meta={open.meta} info={open.info} compact={false} onClose={onClose}
-          titleId={titleId} titleRef={title} />
+          titleId={titleId} titleRef={title} act={open.act} />
       </BlockSlot.Provider>
     </div>
   );

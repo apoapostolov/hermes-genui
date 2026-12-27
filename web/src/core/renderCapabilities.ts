@@ -15,6 +15,10 @@ export type RenderingCapabilities = {
   chatActions: boolean;
   /** Native Desktop historically completes forms after an acknowledged composer draft. */
   completeDraftedForms?: boolean;
+  /** Details may rise as a sheet from the bottom of a phone's screen (core/info/InfoSheet.tsx). Absent means yes:
+   *  the native renderer draws in the page's own window. A host whose board sits in a frame as tall as the board
+   *  says false, because the foot of that frame is the foot of the board, not of the screen. */
+  detailSheet?: boolean;
 };
 
 export const RenderCapabilities = createContext<RenderingCapabilities>({

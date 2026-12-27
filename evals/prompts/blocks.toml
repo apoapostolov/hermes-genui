@@ -152,6 +152,124 @@ text = "Make me flash cards to revise the capitals of Japan, Kenya, Peru, Canada
 expect = "flip"
 from = "seed"
 
+[[prompt]]
+id = "story-solar"
+text = "Tell it as a story in slides: how rooftop solar pays for itself. A 3 kW system costs ₹1,20,000 once and saves ₹20,000 a year, so it is paid back in year 6, and after ten years I am ₹80,000 ahead. The power goes from the sun to the panel, the inverter and then the home."
+expect = "story"
+from = "seed"
+
+[[prompt]]
+id = "story-year-in-running"
+text = "Give me my year in running as a few slides I can swipe through: 142 runs and 1,180 km in all; km by month were Jan 60, Feb 72, Mar 95, Apr 110, May 120, Jun 98; the longest run was 32 km, in May."
+expect = "story"
+from = "seed"
+
+[[prompt]]
+id = "story-compound-recap"
+text = "Recap compound interest for me as a short story to swipe: ₹10,000 at 10% a year becomes ₹11,000, ₹12,100, ₹13,310, ₹14,641 and ₹16,105 over five years, where simple interest would give ₹15,000."
+expect = "story"
+from = "seed"
+
+[[prompt]]
+id = "story-quarter-presentation"
+text = "Present our quarter as slides, like a presentation, fading from one to the next: revenue by month was Jul ₹42L, Aug ₹47L, Sep ₹55L; the split by product is App 58%, Services 27%, Training 15%; the three biggest deals were Acme ₹12L, Borealis ₹9L and Cedar ₹7L; churn fell from 3.1% to 2.4%."
+expect = "story"
+also = ["chart"]
+from = "seed"
+
+[[prompt]]
+id = "motion-race-languages"
+text = "Show me how these three apps' monthly users raced each other, year by year, so I can watch them overtake: 2021 Alto 12M, Brio 30M, Cove 5M; 2022 Alto 22M, Brio 33M, Cove 14M; 2023 Alto 35M, Brio 34M, Cove 29M; 2024 Alto 41M, Brio 36M, Cove 52M."
+expect = "motion"
+from = "seed"
+
+[[prompt]]
+id = "motion-lines-temperature"
+text = "Play how the average temperature in these two towns changed through the year, as lines that draw themselves month by month: Jan Alba -3, Brin 9; Mar Alba 4, Brin 13; May Alba 14, Brin 19; Jul Alba 21, Brin 26; Sep Alba 13, Brin 21; Nov Alba 2, Brin 12."
+expect = "motion"
+from = "seed"
+
+[[prompt]]
+id = "motion-lines-one-series"
+text = "Animate my weight over these weeks so I can watch the line go down: week 1 84.2 kg, week 2 83.6, week 3 83.9, week 4 82.8, week 5 82.1, week 6 81.5."
+expect = "motion"
+from = "seed"
+
+[[prompt]]
+id = "chart-not-a-film"
+text = "Show my monthly savings as a line chart: Jan ₹12,000, Feb ₹15,500, Mar ₹9,000, Apr ₹18,200, May ₹21,000, Jun ₹19,400."
+expect = "chart"
+from = "seed"
+
+[[prompt]]
+id = "motion-donut-budget"
+text = "Play how my spending split changed over these months as a donut I can watch change: Jan rent 18000, food 9000, travel 3000; Feb rent 18000, food 11000, travel 6500; Mar rent 18000, food 8500, travel 12000; Apr rent 19500, food 9500, travel 4000."
+expect = "motion"
+from = "seed"
+
+[[prompt]]
+id = "motion-stack-energy"
+text = "Animate these as stacked bars that build up year by year, so I see both the mix and the total: 2021 solar 12, wind 20, hydro 30; 2022 solar 19, wind 24, hydro 29; 2023 solar 31, wind 27, hydro 30; 2024 solar 46, wind 33, hydro 28 (TWh)."
+expect = "motion"
+from = "seed"
+
+[[prompt]]
+id = "notes-study-compound"
+text = "Write me study notes on how vaccines work, like a page from a book: short sections, a rule to remember in each, and a small diagram where a picture helps."
+expect = "notes"
+from = "seed"
+
+[[prompt]]
+id = "notes-not-for-a-question"
+text = "In two sentences, how do vaccines work?"
+expect = "none"
+from = "seed"
+
+[[prompt]]
+id = "motion-bubbles-shops"
+text = "Play this as moving bubbles over the years, price across and rating up, bubble size by orders a day. 2022: Anvil price 240, rating 3.6, 120 orders; Bloom 310, 4.1, 80; Crest 180, 3.2, 200. 2023: Anvil 260, 3.9, 170; Bloom 330, 4.3, 110; Crest 190, 3.5, 230. 2024: Anvil 275, 4.2, 260; Bloom 350, 4.4, 150; Crest 210, 3.4, 210."
+expect = "motion"
+from = "seed"
+
+[[prompt]]
+id = "video-in-reply"
+text = "Put this video here so I can watch it with you, and tell me what to look for: https://www.youtube.com/watch?v=mpRJhhbKLFc"
+expect = "video"
+from = "seed"
+
+[[prompt]]
+id = "story-with-a-video"
+text = "Make five slides on why there are two tides a day, for a school class. Use this video on one of them: https://www.youtube.com/watch?v=mpRJhhbKLFc"
+expect = "story"
+also = ["video"]
+from = "seed"
+
+[[prompt]]
+id = "drawing-seasons"
+text = "Draw me a simple animated picture that shows why we have seasons: the tilted Earth going round the Sun."
+expect = "drawing"
+from = "seed"
+
+[[prompt]]
+id = "story-with-a-drawing"
+text = "Explain how a rainbow forms as four slides I can swipe, and draw the light bending through a raindrop yourself on one of them."
+expect = "story"
+also = ["drawing"]
+from = "seed"
+
+[[prompt]]
+id = "chart-not-a-drawing"
+text = "Chart my electricity bill: Jan ₹2,100, Feb ₹1,950, Mar ₹2,400, Apr ₹3,200, May ₹3,900."
+expect = "chart"
+from = "seed"
+
+[[prompt]]
+id = "chart-not-a-story"
+text = "How did my savings grow? 2021 ₹1.2L, 2022 ₹1.9L, 2023 ₹2.7L, 2024 ₹3.4L, 2025 ₹4.6L."
+expect = "chart"
+alternatives = ["kpis"]
+from = "seed"
+
 # Interactive
 
 [[prompt]]
@@ -539,3 +657,27 @@ text = "Revenue report for 2026: total revenue $4.2M, up 12%; gross margin 18%; 
 expect = "kpis"
 alternatives = ["stat"]
 from = "details"
+
+# Option cards (tiles with a figure, facts, a badge and a pick): a good answer draws tiles and gives each item the one
+# figure to compare by (`value`), a few `facts`, and `pick: true` on the one it recommends. The run scores the block,
+# not those fields; read the run's boards for them. A table is as good an answer to the second prompt.
+
+[[prompt]]
+id = "tiles-options-stays"
+text = "Help me weigh three stays for a weekend in the hills, and say which you'd pick: Landour, ₹4,200 a night, a 20 minute walk to the bazaar, valley view; Kanatal, ₹5,600 a night, two hours further, pine forest; Dhanaulti, ₹3,800 a night, one hour further, beside the eco park."
+expect = "tiles"
+alternatives = ["table"]
+from = "seed"
+
+[[prompt]]
+id = "tiles-options-plans"
+text = "Which phone plan should I take? Show the three as options with your pick: Lite ₹299 a month, 1.5 GB a day, 28 days; Plus ₹479 a month, 2 GB a day, 56 days; Max ₹719 a month, 3 GB a day, 84 days and one streaming app."
+expect = "tiles"
+alternatives = ["table"]
+from = "seed"
+
+[[prompt]]
+id = "tiles-explore"
+text = "I have a free Saturday in Kyoto. Give me four areas to pick from, as cards I can tap to plan one: Arashiyama (the bamboo grove), Gion (old streets), Fushimi (the gates), Nishiki (the market)."
+expect = "tiles"
+from = "seed"

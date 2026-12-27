@@ -47,6 +47,8 @@ includes the model's calls, the handler's answers and the reply. `evals/results/
 
 Options:
 
+- `--repeat`: run each prompt this many times (default 1) and show how many attempts passed, such as 3/5. See
+  [Reading the results](#reading-the-results).
 - `--max-turns`: model calls per prompt, the `block_guide` call and retries included (default 5).
 - `--temperature`: default: the server's own setting for the model. Some models loop at 0.
 - `--max-tokens`: per model call, thinking included (default 12000), so a model that loops still stops.
@@ -111,7 +113,16 @@ The CI tests never call a model. They only check `prompts/blocks.toml`'s format 
 ## Reading the results
 
 Small local models vary from run to run, so compare several runs or a larger set before
-deciding anything.
+deciding anything. `--repeat` does the several runs for you:
+
+```sh
+uv run --no-project --with httpx --with psutil python evals/run.py \
+  --model gemma-4-12b --block chart --repeat 5 --markdown
+```
+
+Each prompt then shows how many of its attempts passed, such as 3/5. The totals count attempts, so one unsteady prompt
+moves them a little; "prompts passed every time" counts only the prompts with no failed attempt. In the results file,
+every attempt is its own line, with its number in `attempt`.
 
 The runner is kinder than real use in two ways:
 

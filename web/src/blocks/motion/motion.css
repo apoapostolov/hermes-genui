@@ -1,0 +1,223 @@
+/* A motion block (Motion.tsx): a race of bars or bubbles on two axes, with one player under it. The marks wear the
+   charts' colours; everything else (names, values, axes, the time written large) wears the text tones. */
+.hb-motion { display: flex; flex-direction: column; gap: 10px; margin: 0; min-width: 0; }
+
+/* The time, written large behind the drawing: read at a glance, never in the way. */
+.hb-motion-stamp {
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  fill: var(--hb-ink);
+  color: var(--hb-ink);
+  opacity: 0.09;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Race: rows laid over each other and moved to their place, so a bar slides up as it overtakes. */
+.hb-motion-race { position: relative; overflow: hidden; }
+.hb-motion-race > .hb-motion-stamp {
+  position: absolute;
+  right: 4px;
+  bottom: -6px;
+  font-size: calc(56 * var(--hb-px, 1px));
+  line-height: 1;
+}
+.hb-motion-row {
+  position: absolute;
+  inset: 0 0 auto 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--hb-motion-row, 30px);
+  will-change: transform;
+}
+.hb-motion-name {
+  flex: 0 0 auto;
+  width: calc(var(--hb-motion-name-ch, 8) * 1ch);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(13 * var(--hb-px, 1px));
+  color: var(--hb-ink-2);
+}
+/* The track wears the value's own type, so the room kept for a value (in ch) is measured in its letters. */
+.hb-motion-track {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: calc(13 * var(--hb-px, 1px));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* The unit, once, above the bars' far end. */
+.hb-motion-unit {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: calc(12 * var(--hb-px, 1px));
+  line-height: 18px;
+  color: var(--hb-muted);
+}
+/* The longest bar leaves room for the longest value after it; the others are a share of that. */
+.hb-motion-bar {
+  flex: 0 0 auto;
+  width: calc((100% - var(--hb-motion-value-ch, 6) * 1ch - 8px) * var(--hb-motion-share, 0));
+  min-width: 2px;
+  /* A little over half its row: 16px of 30. */
+  height: calc(var(--hb-motion-row, 30px) * 0.54);
+  border-radius: 0 4px 4px 0;
+}
+.hb-motion-value { flex: 0 0 auto; white-space: nowrap; color: var(--hb-ink); }
+
+/* Lines: the names above with their values of the moment, the lines growing under them. */
+.hb-motion-lines { min-width: 0; }
+.hb-motion-lines svg { display: block; overflow: visible; }
+.hb-motion-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.hb-motion-head { stroke: var(--hb-card); stroke-width: 2; }
+.hb-motion-nowline { stroke: var(--hb-line-strong); stroke-width: 1; }
+.hb-motion-legend { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 0 -6px 4px; }
+.hb-motion-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  /* Room for a finger: the name is small, the place to tap is not. */
+  min-height: 36px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  font-size: calc(12.5 * var(--hb-px, 1px));
+  color: var(--hb-ink-2);
+  cursor: pointer;
+}
+.hb-motion-key:disabled { cursor: default; }
+.hb-motion-key[aria-pressed="true"] { background: color-mix(in srgb, var(--hb-ink) 7%, transparent); }
+/* What takes a tap in a drawing: a slice, a bar's whole column, the plot of the lines. Nothing to see. */
+.hb-motion-hit { fill: transparent; pointer-events: all; cursor: pointer; }
+.hb-motion-donut .hb-motion-slice { cursor: pointer; }
+.hb-motion-plot { position: relative; }
+.hb-motion-key:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; border-radius: 4px; }
+.hb-motion-key-mark { flex: 0 0 auto; width: 12px; height: 3px; border-radius: 2px; }
+/* A value keeps the room of the longest one, so the names stay put while the numbers run. */
+.hb-motion-key-value {
+  min-width: calc(var(--hb-motion-value-ch, 3) * 1ch);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--hb-ink);
+}
+
+/* A donut: the ring, with the time and the whole in its middle. */
+.hb-motion-donut, .hb-motion-stack { min-width: 0; }
+.hb-motion-ring { position: relative; margin: 6px auto 0; }
+.hb-motion-ring svg, .hb-motion-stack svg { display: block; overflow: visible; }
+.hb-motion-slice { stroke: var(--hb-card); stroke-width: 2; stroke-linejoin: round; }
+/* A moment with nothing to split: the ring's place, in the quietest tone. */
+.hb-motion-track { fill: none; stroke: var(--hb-line); }
+.hb-motion-hub {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  pointer-events: none;
+}
+.hb-motion-hub-now {
+  font-size: calc(26 * var(--hb-px, 1px));
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--hb-ink);
+}
+.hb-motion-hub-whole, .hb-motion-hub-name { font-size: calc(12.5 * var(--hb-px, 1px)); font-variant-numeric: tabular-nums; color: var(--hb-muted); }
+/* A picked slice: its value, then its name, kept inside the ring. */
+.hb-motion-hub-picked { font-size: calc(14 * var(--hb-px, 1px)); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--hb-ink); }
+.hb-motion-hub-picked, .hb-motion-hub-name { max-width: 52%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Stacked bars: a thin line of the card between two pieces, the total over the bar the film is at. */
+.hb-motion-piece { stroke: var(--hb-card); stroke-width: 1.5; }
+.hb-motion-total { font-size: 11px; font-weight: 600; fill: var(--hb-ink); font-variant-numeric: tabular-nums; }
+
+/* Bubbles */
+.hb-motion-bubbles { min-width: 0; }
+.hb-motion-bubbles svg { display: block; overflow: visible; }
+.hb-motion-grid { stroke: var(--hb-line); stroke-width: 1; }
+.hb-motion-axis { stroke: var(--hb-line-strong); stroke-width: 1; }
+.hb-motion-tick, .hb-motion-axis-name { font-size: 11px; fill: var(--hb-muted); font-variant-numeric: tabular-nums; }
+.hb-motion-axis-name { fill: var(--hb-ink-2); }
+.hb-motion-bubble { stroke: var(--hb-card); stroke-width: 1.5; fill-opacity: 0.82; cursor: pointer; outline: none; }
+.hb-motion-bubble:focus-visible { stroke: var(--hb-ink); stroke-width: 2; }
+.hb-motion-label { font-size: 11px; fill: var(--hb-ink-2); pointer-events: none; }
+.hb-motion-path { fill: none; stroke-width: 1.5; stroke-dasharray: 2 4; stroke-linecap: round; opacity: 0.8; }
+.hb-motion-readout, :is(.hb-blocks, .hb-tag) p.hb-motion-readout {
+  margin: 4px 0 0;
+  min-height: calc(18 * var(--hb-px, 1px));
+  font-size: calc(12.5 * var(--hb-px, 1px));
+  line-height: calc(18 * var(--hb-px, 1px));
+  color: var(--hb-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The player: play, the time as a slider, the time in words. */
+.hb-motion-player { display: flex; align-items: center; gap: 10px; }
+.hb-motion-play {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--hb-line-strong);
+  border-radius: 50%;
+  background: none;
+  color: var(--hb-ink);
+  cursor: pointer;
+}
+.hb-motion-play:hover { background: var(--hb-well); }
+.hb-motion-play:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; }
+.hb-motion-time {
+  flex: 1;
+  min-width: 0;
+  /* Taller than the track it shows, so a finger finds it. */
+  height: 36px;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: none;
+  cursor: pointer;
+}
+.hb-motion-time::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--hb-ink) var(--hb-motion-done, 0%), var(--hb-line-strong) var(--hb-motion-done, 0%));
+}
+.hb-motion-time::-moz-range-track { height: 4px; border-radius: 2px; background: var(--hb-line-strong); }
+.hb-motion-time::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--hb-ink); }
+.hb-motion-time::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -8px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--hb-ink);
+}
+.hb-motion-time::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: var(--hb-ink); }
+.hb-motion-time:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; border-radius: 4px; }
+.hb-motion-now {
+  flex: 0 0 auto;
+  min-width: 4ch;
+  text-align: right;
+  font-size: calc(13 * var(--hb-px, 1px));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--hb-ink);
+}

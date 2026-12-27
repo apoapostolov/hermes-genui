@@ -32,10 +32,12 @@ from .cards import check_cards, text_cards
 from .calendar import check_calendar, text_calendar
 from .calendar_add import check_calendar_add, text_calendar_add
 from .callout import check_callout, text_callout
+from .video import check_video, text_video
 from .upnext import check_upnext, text_upnext
 from .weather import check_weather, text_weather
 from .chart import check_chart, text_chart
 from .checklist import check_checklist, text_checklist
+from .drawing import check_drawing, text_drawing
 from .flip import check_flip, text_flip
 from .flow import check_flow, text_flow
 from .form import check_form, text_form
@@ -46,6 +48,8 @@ from .kpis import check_kpis, check_stat, text_kpis, text_stat
 from .layers import check_layers, text_layers
 from .layout import check_container, check_tabs, text_container, text_tabs
 from .list import check_list, text_list
+from .motion import check_motion, text_motion
+from .notes import check_notes, text_notes
 from .person import check_person, text_person
 from .prepared import check_prepared, text_prepared
 from .progress import check_progress, text_progress
@@ -55,6 +59,7 @@ from .result import check_result, text_result
 from .suggestions import check_suggestions, text_suggestions
 from .source import check_source, text_source
 from .steps import check_steps, text_steps
+from .story import check_story, text_story
 from .streak import check_streak, text_streak
 from .table import check_table, text_table
 from .tasks import check_tasks, text_tasks
@@ -79,6 +84,11 @@ TYPES = {
     "streak": (check_streak, text_streak),
     "heatmap": (check_heatmap, text_heatmap),
     "flip": (check_flip, text_flip),
+    "story": (check_story, text_story),
+    "motion": (check_motion, text_motion),
+    "drawing": (check_drawing, text_drawing),
+    "video": (check_video, text_video),
+    "notes": (check_notes, text_notes),
     "actions": (check_actions, text_actions),
     "tiles": (check_tiles, text_tiles),
     "cards": (check_cards, text_cards),

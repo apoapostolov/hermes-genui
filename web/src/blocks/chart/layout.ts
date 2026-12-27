@@ -87,7 +87,7 @@ export function xyLayout(spec: ChartSpec, width: number, scales: { left: Scale; 
   const plotWidth = right - left;
 
   const perSlot = spec.type === "bar" ? spec.series.length : 1;
-  const columns = columnLayout(plotWidth, n, perSlot);
+  const columns = columnLayout(plotWidth, n, perSlot, spec.roomy);
   const xAt = (i: number) => slotted
     ? left + columns.start + columns.slot * (i + 0.5)
     : left + (n === 1 ? plotWidth / 2 : (plotWidth * i) / (n - 1));
@@ -307,7 +307,7 @@ export function waterfallLayout(spec: ChartSpec, width: number): WaterfallLayout
   const tickRoom = TICK_GAP + Math.max(...ticks.map((t) => textWidth(fmt(t, spec.unit))));
   const left = 4 + tickRoom;
   const right = width - 4;
-  const columns = columnLayout(right - left, n, 1);
+  const columns = columnLayout(right - left, n, 1, spec.roomy);
   const xAt = (i: number) => left + columns.start + columns.slot * (i + 0.5);
   const drawn = bars.filter((b): b is WaterfallBar => b !== null);
   const values = drawn.map((b) => waterfallValue(b, spec.unit));

@@ -359,6 +359,29 @@ class StateTooBig(ValueError):
     """The state is over STATE_LIMIT bytes as JSON."""
 
 
+# The look the reader last picked for a note (blocks/notes.py), one word: a new note starts in it.
+NOTE_LOOK = "note-look.txt"
+# A note files its look in the board's state under its own key with this at the end (Notes.tsx).
+LOOK_KEY_END = ".look"
+
+
+def last_note_look(root: Path | None = None) -> str | None:
+    """The look the reader last picked for any note, or None before the first pick."""
+    path = (root or default_root()) / NOTE_LOOK
+    if not path.is_file():
+        return None
+    return path.read_text(encoding="utf-8").strip() or None
+
+
+def _picked_look(before: dict, after: dict) -> str | None:
+    """The look a save has just changed, or None: ({}, {"k:9f.look": "cloth"}) → "cloth";  the same look saved again
+    beside a new tick → None"""
+    for key, value in after.items():
+        if key.endswith(LOOK_KEY_END) and before.get(key) != value and re.fullmatch(r"[a-z-]{1,20}", str(value)):
+            return str(value)
+    return None
+
+
 def load_state(block_id: str, root: Path | None = None) -> dict:
     """The saved state for a board, or {} when there is none (or the id is malformed).
 
@@ -377,10 +400,14 @@ def save_state(block_id: str, state: dict, root: Path | None = None) -> None:
 
     save_state("7f3a09bc", {"0": [0, 2]}) → written to 7f3a09bc.state.json
     save_state("0badc0de", {...}) where no such board → NoSuchBlock;  {"0": "x" * 30000} → StateTooBig
+    A note's look changed by this save is remembered for the next note (last_note_look).
     """
     if load(block_id, root) is None:
         raise NoSuchBlock(block_id)
     text = json.dumps(state, ensure_ascii=False)
     if len(text.encode("utf-8")) > STATE_LIMIT:
         raise StateTooBig(block_id)
+    picked = _picked_look(load_state(block_id, root), state)
     _write_whole((root or default_root()) / f"{block_id}.state.json", text)
+    if picked:
+        _write_whole((root or default_root()) / NOTE_LOOK, f"{picked}\n")

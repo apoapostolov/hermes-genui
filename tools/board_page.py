@@ -12,7 +12,7 @@ from ..core.check import check_blocks
 from ..core.pages import calls as recorded
 from ..core.pages import store as pages
 from ..core.pages import templates
-from . import assistant
+from . import assistant, videos
 from .show_blocks import too_big, unknown_photos
 
 TOOLSET = "hermes_genui"
@@ -131,6 +131,15 @@ def check_page(blocks: list, kind: str, root: Path) -> list[str]:
     return problems
 
 
+def _with_videos(blocks: list, current: object = None) -> tuple[list, list[str]]:
+    """A page's blocks with what the sites say of its videos, and what is wrong with them. A video already on the page
+    (`current`) is never a reason to refuse it. What the sites say counts towards the page's size."""
+    blocks, problems, _ = videos.look_up(blocks, videos.addresses_in(current))
+    if not problems and (refusal := too_big(blocks)):
+        problems = [refusal.replace("Not drawn: ", "")]
+    return blocks, problems
+
+
 def without_keep_button(blocks: list) -> list:
     """The design as a page: the chat's "Keep in sidebar" button left out (and its actions block, if it held only
     that)."""
@@ -187,6 +196,8 @@ def _keep(params: dict, home: Path, root: Path, now: datetime) -> str:
         else:
             blocks = without_keep_button(blocks)
             problems += check_page(blocks, kind, root) if blocks else ["blocks: nothing left to keep"]
+            if not problems:
+                blocks, problems = _with_videos(blocks)
     calls = params.get("calls")
     if calls is not None:
         read_only = _read_only_tools(home)
@@ -232,6 +243,11 @@ def _save(params: dict, root: Path, now: datetime) -> str:
         return _not_saved("blocks: the whole page, as a list of blocks")
     problems = check_page(blocks, page.get("kind") or "dashboard", root)
     current = (page.get("snapshot") or {}).get("blocks")
+    if not problems:
+        blocks, problems = _with_videos(blocks, current)
+        # The sites were asked meanwhile, which takes seconds: a page kept again or removed since then is not undone.
+        if pages.load(page["slug"], root) != page:
+            return _not_saved("the page was changed or removed while this was being saved; fetch it again")
     design = page.get("design") or (outline(current) if isinstance(current, list) else None)
     if not problems and design and outline(blocks) != design and not params.get("redesign"):
         problems.append(f"keep the page's design, the same blocks in the same places: {describe_outline(design)}; tabs "

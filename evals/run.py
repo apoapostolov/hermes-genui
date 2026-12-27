@@ -10,9 +10,11 @@ Any OpenAI-compatible endpoint works (LM Studio, Ollama, OpenRouter, a cloud API
     python3 evals/run.py --base-url http://localhost:1234/v1 --model gemma-4-12b
     python3 evals/run.py --model gemma-4-12b --only chart-line,none-capital
     python3 evals/run.py --model gemma-4-12b --block chart --markdown
+    python3 evals/run.py --model gemma-4-12b --block chart --repeat 5
     OPENAI_API_KEY=... python3 evals/run.py --base-url https://api.example.com/v1 --model some-model
 
-Every prompt is written to evals/results/<model>-<time>.jsonl as it finishes; a summary is printed at the end.
+Every prompt is written to evals/results/<model>-<time>.jsonl as it finishes (with --repeat, every attempt); a summary
+is printed at the end.
 """
 
 import argparse
@@ -25,6 +27,7 @@ import time
 import tomllib
 import urllib.error
 import urllib.request
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -65,6 +68,7 @@ def block_types(blocks: list) -> list[str]:
 
     [{"type": "section", "children": [{"type": "chart"}]}, {"type": "source"}] → ["section", "chart", "source"]
     {"type": "tabs", "tabs": [{"children": [{"type": "table"}]}]} inside a list → ["tabs", "table"]
+    {"type": "story", "slides": [{"title": "A", "children": [{"type": "chart"}]}]} inside a list → ["story", "chart"]
     """
     out: list[str] = []
     for block in blocks:
@@ -73,9 +77,11 @@ def block_types(blocks: list) -> list[str]:
         out.append(str(block.get("type")))
         if isinstance(block.get("children"), list):
             out += block_types(block["children"])
-        for tab in block.get("tabs") or []:
-            if isinstance(tab, dict) and isinstance(tab.get("children"), list):
-                out += block_types(tab["children"])
+        # A tab and a story's slide hold blocks too.
+        parts = (block.get("tabs") or []) + (block.get("slides") or [])
+        for part in parts:
+            if isinstance(part, dict) and isinstance(part.get("children"), list):
+                out += block_types(part["children"])
     return out
 
 
@@ -281,27 +287,82 @@ def involves(case: dict, blocks: set[str]) -> bool:
     return bool(blocks & {case["expect"], *case.get("alternatives", []), *case.get("also", [])})
 
 
+def by_prompt(rows: list[dict]) -> list[list[dict]]:
+    """The rows in order, one group per prompt. Attempts are numbered from 1, so a 1 (or no number) starts a group.
+
+    With --repeat 2, attempts numbered 1, 2, 1, 2 → [[1, 2], [1, 2]];  without it, two rows → [[row], [row]]
+    """
+    groups: list[list[dict]] = []
+    for row in rows:
+        if row.get("attempt", 1) == 1:
+            groups.append([])
+        groups[-1].append(row)
+    return groups
+
+
+def passes(attempts: list[dict]) -> str:
+    """How many of the attempts passed: "3/5"."""
+    return f"{sum(r['passed'] for r in attempts)}/{len(attempts)}"
+
+
+def reasons(attempts: list[dict]) -> str:
+    """The attempts' whys, each once with its count: "2x nothing drawn; 1x missing kpis"."""
+    return "; ".join(f"{count}x {why}" for why, count in Counter(r["why"] for r in attempts if r["why"]).items())
+
+
+def steady(prompts: list[list[dict]]) -> int:
+    """How many prompts passed on every attempt."""
+    return sum(all(r["passed"] for r in attempts) for attempts in prompts)
+
+
+def mean(attempts: list[dict], key: str) -> float:
+    return sum(r[key] for r in attempts) / len(attempts)
+
+
 def markdown(rows: list[dict], model: str, blocks: str = "") -> str:
     """The summary as a Markdown table, to paste into a pull request.
 
     → "**gemma-4-12b**: 9/10 passed, first call valid 7/9 ..." then a row per prompt
+    With --repeat 5: "**gemma-4-12b**: 41/50 attempts passed, 6/10 prompts passed every time, first call valid ..."
     """
     tried = [r for r in rows if r["show_blocks_calls"]]
-    head = (f"**{model}**{f' (blocks: {blocks})' if blocks else ''}: {sum(r['passed'] for r in rows)}/{len(rows)} "
-            f"passed, first call valid {sum(r['first_try_valid'] for r in tried)}/{len(tried)}, "
+    prompts = by_prompt(rows)
+    repeat = max((len(p) for p in prompts), default=1)
+    passed = f"{passes(rows)} passed"
+    if repeat > 1:
+        passed = f"{passes(rows)} attempts passed, {steady(prompts)}/{len(prompts)} prompts passed every time"
+    head = (f"**{model}**{f' (blocks: {blocks})' if blocks else ''}: {passed}, "
+            f"first call valid {sum(r['first_try_valid'] for r in tried)}/{len(tried)}, "
             f"made-up tags {sum(r['made_up_tag'] for r in rows)}, {time.strftime('%Y-%m-%d')}")
     lines = [head, "", "| prompt | expect | drew | pass | calls | why |", "|---|---|---|---|---|---|"]
-    for r in rows:
-        drew = ", ".join(dict.fromkeys(r["drawn_types"])) or "–"
-        lines.append(f"| {r['id']} | {r['expect']} | {drew} | {'✅' if r['passed'] else '❌'} | "
-                     f"{r['show_blocks_calls']} | {r['why'] or ''} |")
+    for attempts in prompts:
+        r = attempts[0]
+        drew = ", ".join(dict.fromkeys(t for a in attempts for t in a["drawn_types"])) or "–"
+        if repeat > 1:
+            result, calls, why = passes(attempts), f"{mean(attempts, 'show_blocks_calls'):.1f}", reasons(attempts)
+        else:
+            result, calls, why = "✅" if r["passed"] else "❌", r["show_blocks_calls"], r["why"] or ""
+        lines.append(f"| {r['id']} | {r['expect']} | {drew} | {result} | {calls} | {why} |")
+    if repeat > 1:
+        lines += ["", f"{repeat} attempts per prompt; calls is the average per attempt."]
     return "\n".join(lines)
 
 
 def summary(rows: list[dict]) -> str:
-    """The table printed at the end: one line per prompt, then the totals."""
+    """The table printed at the end: one line per prompt, then the totals. With --repeat, a prompt's line says how many
+    of its attempts passed, and the totals count attempts."""
+    prompts = by_prompt(rows)
+    repeat = max((len(p) for p in prompts), default=1)
     lines = [f"{'id':<26} {'pass':<5} {'calls':>5} {'1st ok':>6} {'tokens':>7} {'secs':>6}  why"]
-    for r in rows:
+    for attempts in prompts:
+        if repeat > 1:
+            called = [r for r in attempts if r["show_blocks_calls"]]
+            first = f"{sum(r['first_try_valid'] for r in called)}/{len(called)}" if called else "-"
+            lines.append(f"{attempts[0]['id']:<26} {passes(attempts):<5} {mean(attempts, 'show_blocks_calls'):>5.1f} "
+                         f"{first:>6} {mean(attempts, 'prompt_tokens'):>7.0f} {mean(attempts, 'seconds'):>6.1f}  "
+                         f"{reasons(attempts)}")
+            continue
+        r = attempts[0]
         first = "-" if not r["show_blocks_calls"] else ("yes" if r["first_try_valid"] else "no")
         lines.append(f"{r['id']:<26} {'yes' if r['passed'] else 'NO':<5} {r['show_blocks_calls']:>5} {first:>6} "
                      f"{r['prompt_tokens']:>7} {r['seconds']:>6}  {r['why']}")
@@ -314,6 +375,12 @@ def summary(rows: list[dict]) -> str:
     def pct(part: int, whole: int) -> str:
         return f"{part}/{whole} ({100 * part // whole}%)" if whole else "-"
 
+    if repeat > 1:
+        lines += [
+            "",
+            f"{repeat} attempts per prompt: the totals count attempts; calls, tokens and secs above are averages.",
+            f"prompts passed every time: {pct(steady(prompts), len(prompts))}",
+        ]
     lines += [
         "",
         f"passed:                 {pct(sum(r['passed'] for r in rows), n)}",
@@ -337,6 +404,8 @@ def main() -> None:
     parser.add_argument("--prompts", type=Path, default=PROMPTS)
     parser.add_argument("--only", default="", help="comma-separated prompt ids")
     parser.add_argument("--block", default="", help="comma-separated block types: only the prompts about them")
+    parser.add_argument("--repeat", type=int, default=1, metavar="N",
+                        help="run each prompt N times and show how many passed (default 1)")
     parser.add_argument("--markdown", action="store_true", help="also print the summary as a Markdown table")
     parser.add_argument("--system-file", type=Path, help="a real Hermes system prompt to use instead of the stand-in")
     parser.add_argument("--max-turns", type=int, default=5,
@@ -348,6 +417,8 @@ def main() -> None:
     parser.add_argument("--guide", choices=("menu", "full"), default="menu",
                         help="the block guide: menu + block_guide (the default), or the full guide")
     args = parser.parse_args()
+    if args.repeat < 1:
+        parser.error(f"--repeat must be 1 or more, not {args.repeat}")
 
     cases = load_prompts(args.prompts)
     if args.only:
@@ -369,11 +440,21 @@ def main() -> None:
     rows = []
     with out.open("w", encoding="utf-8") as sink:
         for i, case in enumerate(cases, 1):
-            row = run_case(case, plugin, args, system)
-            rows.append(row)
-            sink.write(json.dumps(row, ensure_ascii=False) + "\n")
-            sink.flush()
-            print(f"[{i}/{len(cases)}] {row['id']}: {'pass' if row['passed'] else 'FAIL ' + row['why']}", flush=True)
+            attempts = []
+            for attempt in range(1, args.repeat + 1):
+                row = run_case(case, plugin, args, system)
+                if args.repeat > 1:
+                    row["attempt"] = attempt
+                attempts.append(row)
+                sink.write(json.dumps(row, ensure_ascii=False) + "\n")
+                sink.flush()
+            rows += attempts
+            if args.repeat > 1:
+                why = reasons(attempts)
+                result = f"{passes(attempts)} passed{', ' + why if why else ''}"
+            else:
+                result = "pass" if row["passed"] else "FAIL " + row["why"]
+            print(f"[{i}/{len(cases)}] {row['id']}: {result}", flush=True)
     print()
     print(summary(rows))
     if args.markdown:

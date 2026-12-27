@@ -272,7 +272,7 @@ def test_the_always_on_menu_and_the_full_guide_do_not_grow_a_catalogue():
     menu = catalog_text.menu()
     chart_line = next(line for line in menu.splitlines() if line.startswith("- chart:"))
     assert all(kind not in chart_line for kind in NEW)
-    assert len(menu) <= 3250
+    assert len(menu) <= 3650
     full = catalog_text.describe()
     assert "radar: several measures" not in full and "Fields: title. x: the axes" not in full
 

@@ -261,10 +261,10 @@ function installLinkOpener(doc, open) {
 }
 
 // src/host/BlockTag.tsx
-import { useContext as useContext46, useEffect as useEffect15, useLayoutEffect as useLayoutEffect14, useReducer as useReducer3, useRef as useRef28, useState as useState39 } from "react";
+import { useContext as useContext51, useEffect as useEffect23, useLayoutEffect as useLayoutEffect19, useReducer as useReducer3, useRef as useRef37, useState as useState49 } from "react";
 
 // src/core/Blocks.tsx
-import { Component as ReactComponent, Fragment as Fragment32, useContext as useContext43, useEffect as useEffect12, useRef as useRef26 } from "react";
+import { Component as ReactComponent, Fragment as Fragment37, useContext as useContext48, useEffect as useEffect20, useRef as useRef35 } from "react";
 
 // src/host/wheel.ts
 var LINE = 16;
@@ -298,6 +298,7 @@ function passVerticalWheel(event, root) {
       el.scrollTop += dy;
       return;
     }
+    if (getComputedStyle(el).position === "fixed") return;
   }
 }
 function installWheelPassthrough(root) {
@@ -1417,6 +1418,29 @@ function isOrderedLabel(label2) {
   const text = String(label2).trim();
   return ORDERED.some((re) => re.test(text));
 }
+var MOMENTS = [
+  "(mon|tues?|wed(nes)?|thu(rs?)?|fri|sat(ur)?|sun)(day)?",
+  // Mon, Tuesday
+  "\\d{1,2}(:\\d{2})?\\s*(am|pm)",
+  // 9am, 9:30 pm
+  "\\d{1,2}:\\d{2}",
+  // 18:00
+  `h[12](\\s*[-'\u2019]?\\s*${FY})?`,
+  // H1, H2 2025
+  `${FY}\\s*-?\\s*h[12]`,
+  // FY25 H1
+  `(fy\\s*)?${YEAR}\\s*[efp]`,
+  // 2026E, FY26F
+  "\\d{4}s",
+  // 1990s
+  "w\\d{1,2}",
+  // W12
+  "yesterday|today|tomorrow|now"
+].map((p) => new RegExp(`^(${p})$`, "i"));
+function isMoment(label2) {
+  const text = String(label2).trim();
+  return isOrderedLabel(text) || MOMENTS.some((re) => re.test(text));
+}
 function kindToDraw(spec) {
   if (spec.type !== "bar") return spec.type;
   const { x } = spec;
@@ -1936,10 +1960,10 @@ function readCalcChart(raw, ids, here) {
 }
 function labelFor(label2, name) {
   if (!label2) return void 0;
-  const place2 = `{${name}}`;
+  const place3 = `{${name}}`;
   const placeholders = label2.match(/\{[^{}]*\}/g) ?? [];
-  const named = placeholders.length === 1 ? label2.replace(placeholders[0], place2) : label2;
-  return named.split(place2).map((part) => part.replace(/[{}]/g, "")).join(place2).trim() || void 0;
+  const named2 = placeholders.length === 1 ? label2.replace(placeholders[0], place3) : label2;
+  return named2.split(place3).map((part2) => part2.replace(/[{}]/g, "")).join(place3).trim() || void 0;
 }
 function bound(v) {
   return num(v) ?? str(v, 300) ?? null;
@@ -2012,9 +2036,12 @@ function xLabelsShown(n, step, minGap) {
 var MAX_SLOT = 96;
 var MIN_BAR = 14;
 var MAX_BAR = 56;
-function columnLayout(plotWidth, n, seriesCount) {
-  const slot = Math.min(plotWidth / Math.max(n, 1), MAX_SLOT);
-  const wanted = Math.min(Math.max(slot * 0.6 / seriesCount, MIN_BAR), MAX_BAR);
+var ROOMY = 1.8;
+function columnLayout(plotWidth, n, seriesCount, roomy = false) {
+  let most = 1;
+  if (roomy) most = ROOMY;
+  const slot = Math.min(plotWidth / Math.max(n, 1), MAX_SLOT * most);
+  const wanted = Math.min(Math.max(slot * 0.6 / seriesCount, MIN_BAR), MAX_BAR * most);
   const bar = Math.min(wanted, slot * 0.9 / seriesCount);
   return { slot, bar, start: (plotWidth - slot * n) / 2 };
 }
@@ -2132,7 +2159,7 @@ function xyLayout(spec, width, scales) {
   const right = width - (endRoom || (slotted ? 4 : SIDE));
   const plotWidth = right - left;
   const perSlot = spec.type === "bar" ? spec.series.length : 1;
-  const columns = columnLayout(plotWidth, n, perSlot);
+  const columns = columnLayout(plotWidth, n, perSlot, spec.roomy);
   const xAt = (i) => slotted ? left + columns.start + columns.slot * (i + 0.5) : left + (n === 1 ? plotWidth / 2 : plotWidth * i / (n - 1));
   const step = slotted ? columns.slot : n > 1 ? plotWidth / (n - 1) : 0;
   const valueLabels = (spec.type === "bar" || spec.type === "histogram") && n * perSlot <= MAX_VALUE_LABELS && spec.series.every((s) => s.data.every((v) => v === null || textWidth(fmt(v, unitOf(spec, s)), 11.5) <= columns.slot / perSlot));
@@ -2287,7 +2314,7 @@ function waterfallLayout(spec, width) {
   const tickRoom = TICK_GAP + Math.max(...ticks.map((t) => textWidth(fmt(t, spec.unit))));
   const left = 4 + tickRoom;
   const right = width - 4;
-  const columns = columnLayout(right - left, n, 1);
+  const columns = columnLayout(right - left, n, 1, spec.roomy);
   const xAt = (i) => left + columns.start + columns.slot * (i + 0.5);
   const drawn2 = bars2.filter((b) => b !== null);
   const values = drawn2.map((b) => waterfallValue(b, spec.unit));
@@ -2659,7 +2686,7 @@ var KIND_WORDS = {
   treemap: "Tile"
 };
 var STOPS = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-function ChartDetail({ detail, onClose, info, ask }) {
+function ChartDetail({ detail, onClose, info, ask: ask2 }) {
   const close = useRef2(null);
   const dialog = useRef2(null);
   const draw = useContext8(DrawBlocks);
@@ -2733,7 +2760,7 @@ function ChartDetail({ detail, onClose, info, ask }) {
             shown.captions.length > 0 && /* @__PURE__ */ jsx8("p", { className: "hb-info-captions", children: shown.captions.join(" \xB7 ") }),
             draw(shown.blocks)
           ] }) }) }),
-          ask && (!chatActions || fill !== NO_FILL && canFill !== false) && /* @__PURE__ */ jsx8(
+          ask2 && (!chatActions || fill !== NO_FILL && canFill !== false) && /* @__PURE__ */ jsx8(
             "button",
             {
               type: "button",
@@ -2741,7 +2768,7 @@ function ChartDetail({ detail, onClose, info, ask }) {
               disabled: !chatActions,
               title: chatActions ? void 0 : "No chat here.",
               onClick: chatActions ? () => {
-                fill(ask);
+                fill(ask2);
                 onClose();
               } : void 0,
               children: "Ask about this point"
@@ -2764,7 +2791,7 @@ var askAbout = (datum, chartTitle, names = [], total = names.length) => {
   return `Tell me more about ${datum}${chartTitle ? ` in "${chartTitle}"` : ""}${total ? ` (${total}): ${summary}` : ""}`;
 };
 function recordNames(blocks) {
-  const find = (items) => {
+  const find2 = (items) => {
     for (const block of items) {
       if (block.type === "table") {
         const table = block;
@@ -2779,13 +2806,13 @@ function recordNames(blocks) {
         return { names, total: names.length };
       }
       if (["row", "section", "grid", "columns"].includes(block.type)) {
-        const nested = find(block.children ?? []);
+        const nested = find2(block.children ?? []);
         if (nested) return nested;
       }
     }
     return void 0;
   };
-  return find(blocks) ?? { names: [], total: 0 };
+  return find2(blocks) ?? { names: [], total: 0 };
 }
 function PointDetail({ detail, onClose }) {
   const live = useContext9(PointInfo);
@@ -2794,18 +2821,21 @@ function PointDetail({ detail, onClose }) {
   const info = pointInfo && key !== void 0 && Object.hasOwn(pointInfo, key) ? pointInfo[key] : void 0;
   const records = info ? recordNames(info) : { names: [], total: 0 };
   const { names, total } = records;
-  const ask = key !== void 0 ? askAbout(detail.datum, detail.chartTitle, names, total) : void 0;
-  return /* @__PURE__ */ jsx9(ChartDetail, { detail, onClose, info, ask });
+  const ask2 = key !== void 0 ? askAbout(detail.datum, detail.chartTitle, names, total) : void 0;
+  return /* @__PURE__ */ jsx9(ChartDetail, { detail, onClose, info, ask: ask2 });
 }
 
 // src/blocks/chart/ChartTip.tsx
 import { Fragment as Fragment2, jsx as jsx10, jsxs as jsxs4 } from "react/jsx-runtime";
 var GAP = 12;
-function tipPlace(x, y, tipWidth, tipHeight, boxWidth) {
+function tipPlace(x, y, tipWidth, tipHeight, boxWidth, boxHeight = 0) {
   let left = x + GAP;
   if (left + tipWidth > boxWidth - 2) left = Math.max(2, x - GAP - tipWidth);
   let top = y - tipHeight - GAP;
-  if (top < -8) top = y + 14;
+  if (top < -8) {
+    top = y + 14;
+    if (boxHeight > 0 && top + tipHeight > boxHeight - 2) top = Math.max(2, boxHeight - tipHeight - 2);
+  }
   return { left, top };
 }
 function ChartTip({ tip }) {
@@ -2820,7 +2850,7 @@ function ChartTip({ tip }) {
     const el = card.current;
     if (!el || !tip) return;
     const box = el.offsetParent;
-    const { left, top } = tipPlace(tip.x, tip.y, el.offsetWidth, el.offsetHeight, box?.clientWidth ?? 0);
+    const { left, top } = tipPlace(tip.x, tip.y, el.offsetWidth, el.offsetHeight, box?.clientWidth ?? 0, box?.clientHeight ?? 0);
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
   }, [tip]);
@@ -3107,18 +3137,18 @@ function HBarChart({ spec }) {
   const { lo, span, zeroAt } = hbarSpan(spec);
   const single = spec.series.length === 1;
   const signed2 = lo < 0;
-  const colourOf3 = (k, v) => {
+  const colourOf4 = (k, v) => {
     if (!single || !signed2) return partColour(k);
     return v >= 0 ? "var(--hb-good)" : "var(--hb-warn)";
   };
-  const unitOf3 = (k) => spec.series[k].unit ?? spec.unit;
+  const unitOf4 = (k) => spec.series[k].unit ?? spec.unit;
   const barOf = (v) => hbarBarOf(v, span, zeroAt);
   function rowsAt(i) {
     const rows = [];
     spec.series.forEach((s, k) => {
       const v = s.data[i] ?? null;
       if (v === null) return;
-      rows.push({ colour: colourOf3(k, v), name: seriesName(spec.series, k), value: fmt(v, unitOf3(k), { full: true }) });
+      rows.push({ colour: colourOf4(k, v), name: seriesName(spec.series, k), value: fmt(v, unitOf4(k), { full: true }) });
     });
     return rows;
   }
@@ -3191,7 +3221,7 @@ function HBarChart({ spec }) {
                   v !== null && bar && /* @__PURE__ */ jsx15("div", { className: "hb-hbar-bar", style: {
                     left: `${bar.left}%`,
                     width: `${bar.width}%`,
-                    background: colourOf3(k, v),
+                    background: colourOf4(k, v),
                     opacity: shade2(i)
                   } })
                 ] }, k);
@@ -3199,7 +3229,7 @@ function HBarChart({ spec }) {
               /* @__PURE__ */ jsx15("div", { className: "hb-hbar-values", ...rowEvents(i), children: spec.series.map((s, k) => {
                 const v = s.data[i] ?? null;
                 const tone4 = single && signed2 && v !== null ? v >= 0 ? " hb-hbar-up" : " hb-hbar-down" : "";
-                return /* @__PURE__ */ jsx15("span", { className: `hb-hbar-value${tone4}`, children: v === null ? "\u2013" : fmt(v, unitOf3(k)) }, k);
+                return /* @__PURE__ */ jsx15("span", { className: `hb-hbar-value${tone4}`, children: v === null ? "\u2013" : fmt(v, unitOf4(k)) }, k);
               }) })
             ] }, i))
           }
@@ -4851,11 +4881,18 @@ function nameOf2(spec, layout) {
   return `${title}: ${drawn2.length} of ${spec.x.length} bars, balance ${fmt(drawn2[drawn2.length - 1].to, unit)}`;
 }
 
+// src/blocks/story/onSlide.ts
+import { createContext as createContext9 } from "react";
+var SlideOn = createContext9(null);
+var SlideRoom = createContext9(null);
+
 // src/blocks/chart/Chart.tsx
 import { Fragment as Fragment9, jsx as jsx29, jsxs as jsxs23 } from "react/jsx-runtime";
 var WIDE_FROM = 60;
 function Chart({ spec, pointInfo }) {
-  return /* @__PURE__ */ jsx29(PointInfo.Provider, { value: pointInfo, children: /* @__PURE__ */ jsx29(Drawn, { spec }) });
+  const room = useContext16(SlideRoom);
+  const drawn2 = useMemo6(() => room === null ? spec : { ...spec, height: room, roomy: true }, [spec, room]);
+  return /* @__PURE__ */ jsx29(PointInfo.Provider, { value: pointInfo, children: /* @__PURE__ */ jsx29(Drawn, { spec: drawn2 }) });
 }
 function Drawn({ spec }) {
   if (spec.type === "gauge") return /* @__PURE__ */ jsx29(Gauge, { spec });
@@ -4985,9 +5022,20 @@ function lastIndex(spec) {
   const { last } = seriesEnds(spec.series[0].data);
   return last < 0 ? spec.x.length - 1 : last;
 }
+function namesThings(spec) {
+  if (spec.type !== "bar" && spec.type !== "combo") return false;
+  return !spec.x.every(isMoment);
+}
 function headlineAt(spec) {
-  if (spec.type !== "histogram") return lastIndex(spec);
-  return Math.max(binTotals(spec.series[0].data).tallest, 0);
+  const data = spec.series[0].data;
+  if (spec.type === "histogram") return Math.max(binTotals(data).tallest, 0);
+  if (!namesThings(spec)) return lastIndex(spec);
+  let tallest = lastIndex(spec);
+  data.forEach((value, i) => {
+    const most = data[tallest] ?? null;
+    if (value !== null && (most === null || value > most)) tallest = i;
+  });
+  return tallest;
 }
 function Headline({ spec, hover }) {
   const piled = spec.type === "stacked" || spec.type === "area";
@@ -5002,7 +5050,7 @@ function Headline({ spec, hover }) {
   const listed2 = piled ? [] : spec.series.slice(1);
   const withFigure = spec.figure !== false;
   const at2 = [
-    hover !== null || hist || span ? String(spec.x[shown]) : "",
+    hover !== null || hist || span || namesThings(spec) ? String(spec.x[shown]) : "",
     counted ? `${counted.total} counted` : "",
     span && span.now !== null && span.low !== null && span.high !== null ? fmtSpan(span.low, span.high, unit) : ""
   ].filter(Boolean).join(" \xB7 ");
@@ -5180,7 +5228,7 @@ import { useContext as useContext23 } from "react";
 
 // src/core/info/ItemPeek.tsx
 import {
-  createContext as createContext9,
+  createContext as createContext10,
   useCallback as useCallback2,
   useContext as useContext17,
   useId as useId2,
@@ -5188,7 +5236,7 @@ import {
   useState as useState14
 } from "react";
 import { jsx as jsx31, jsxs as jsxs25 } from "react/jsx-runtime";
-var PeekHost = createContext9(null);
+var PeekHost = createContext10(null);
 function StripPeeks({ has, inline = false, children }) {
   const [shown, setShown] = useState14(null);
   const hand = useCallback2((owner, peek) => {
@@ -5215,28 +5263,79 @@ import { useContext as useContext22, useLayoutEffect as useLayoutEffect8, useRef
 
 // src/core/info/InfoBoard.tsx
 import {
-  createContext as createContext10,
+  createContext as createContext11,
   useCallback as useCallback3,
   useContext as useContext18,
   useLayoutEffect as useLayoutEffect5,
   useMemo as useMemo8,
   useReducer,
   useRef as useRef10,
-  useState as useState15
+  useState as useState16
 } from "react";
+
+// src/core/phone.ts
+import { useEffect as useEffect3, useState as useState15 } from "react";
+var PHONE_MAX = 640;
+var QUERY = `(max-width: ${PHONE_MAX}px)`;
+function ask() {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return null;
+  return window.matchMedia(QUERY);
+}
+function isPhone() {
+  return ask()?.matches === true;
+}
+function usePhone() {
+  const [phone, setPhone] = useState15(isPhone);
+  useEffect3(() => {
+    const list = ask();
+    if (!list || typeof list.addEventListener !== "function") return;
+    const onChange = () => setPhone(list.matches === true);
+    onChange();
+    list.addEventListener("change", onChange);
+    return () => list.removeEventListener("change", onChange);
+  }, []);
+  return phone;
+}
+
+// src/core/info/InfoBoard.tsx
 import { jsx as jsx32 } from "react/jsx-runtime";
 var INFO_WIDE_MIN = 560;
-var InfoBoardContext = createContext10(null);
-var BoardWidth = createContext10(0);
+var InfoBoardContext = createContext11(null);
+var BoardWidth = createContext11(0);
+var NO_BOARD = {
+  wide: false,
+  open: null,
+  toggle: () => {
+  },
+  close: () => {
+  },
+  update: () => {
+  },
+  showPeek: () => {
+  },
+  recheck: () => {
+  }
+};
+function useInfoBoard() {
+  return useContext18(InfoBoardContext) ?? NO_BOARD;
+}
+function modeFor(sheet, width) {
+  if (sheet) return "sheet";
+  return width >= INFO_WIDE_MIN ? "panel" : "peek";
+}
 function InfoBoard({ boardRef, children }) {
   const width = useBoardWidth(boardRef);
   const wide = width >= INFO_WIDE_MIN;
-  const [open, setOpen] = useState15(null);
+  const phone = usePhone();
+  const { detailSheet } = useContext18(RenderCapabilities);
+  const sheet = phone && detailSheet !== false;
+  const mode = modeFor(sheet, width);
+  const [open, setOpen] = useState16(null);
   const openings = useRef10(0);
   const toggle = useCallback3((o) => {
     const opening = ++openings.current;
-    setOpen((cur) => cur?.id === o.id ? null : { ...o, mode: wide ? "panel" : "peek", opening });
-  }, [wide]);
+    setOpen((cur) => cur?.id === o.id ? null : { ...o, mode, opening });
+  }, [mode]);
   const close = useCallback3(() => setOpen(null), []);
   const update = useCallback3((o, prev) => {
     setOpen((cur) => cur && isOpenFor(cur, o.id, o.anchor, prev) && !sameItem(cur, o) ? { ...o, mode: cur.mode, opening: cur.opening } : cur);
@@ -5245,9 +5344,8 @@ function InfoBoard({ boardRef, children }) {
     setOpen((cur) => cur && cur.id === id && cur.mode !== "peek" ? { ...cur, mode: "peek" } : cur);
   }, []);
   useLayoutEffect5(() => {
-    const mode = wide ? "panel" : "peek";
     setOpen((cur) => cur && cur.mode !== mode ? { ...cur, mode } : cur);
-  }, [wide]);
+  }, [mode]);
   const [, recheck] = useReducer((n) => n + 1, 0);
   useLayoutEffect5(() => {
     setOpen((cur) => cur && !cur.anchor.isConnected ? null : cur);
@@ -5263,10 +5361,10 @@ function isOpenFor(open, id, anchor, prev) {
   return open.id === id && !open.anchor.isConnected && (prev === void 0 || prev === open.anchor);
 }
 function sameItem(a, b) {
-  return a.id === b.id && a.anchor === b.anchor && a.title === b.title && a.meta === b.meta && (a.info === b.info || JSON.stringify(a.info) === JSON.stringify(b.info));
+  return a.id === b.id && a.anchor === b.anchor && a.title === b.title && a.meta === b.meta && JSON.stringify(a.act) === JSON.stringify(b.act) && JSON.stringify(a.sum) === JSON.stringify(b.sum) && (a.info === b.info || JSON.stringify(a.info) === JSON.stringify(b.info));
 }
 function useBoardWidth(ref) {
-  const [width, setWidth] = useState15(0);
+  const [width, setWidth] = useState16(0);
   useLayoutEffect5(() => {
     const el = ref.current;
     if (!el) return;
@@ -5327,22 +5425,22 @@ function InfoMark({ title, expanded, onToggle, ref }) {
 }
 
 // src/core/info/InfoPeek.tsx
-import { useContext as useContext21, useEffect as useEffect4, useLayoutEffect as useLayoutEffect7, useRef as useRef12 } from "react";
+import { useContext as useContext21, useEffect as useEffect5, useLayoutEffect as useLayoutEffect7, useRef as useRef12 } from "react";
 
 // src/core/info/InfoContent.tsx
 import { useContext as useContext20, useMemo as useMemo9 } from "react";
 
 // src/core/info/Collage.tsx
-import { useCallback as useCallback4, useLayoutEffect as useLayoutEffect6, useRef as useRef11, useState as useState17 } from "react";
+import { useCallback as useCallback4, useLayoutEffect as useLayoutEffect6, useRef as useRef11, useState as useState18 } from "react";
 
 // src/blocks/images/Images.tsx
-import { useContext as useContext19, useEffect as useEffect3, useState as useState16 } from "react";
+import { useContext as useContext19, useEffect as useEffect4, useState as useState17 } from "react";
 import { Fragment as Fragment10, jsx as jsx34, jsxs as jsxs27 } from "react/jsx-runtime";
 var GRID_FROM = 4;
 function Images({ block }) {
   const remoteImages = useRemoteImages();
-  const [failed, setFailed] = useState16(/* @__PURE__ */ new Set());
-  const [open, setOpen] = useState16(null);
+  const [failed, setFailed] = useState17(/* @__PURE__ */ new Set());
+  const [open, setOpen] = useState17(null);
   if (!remoteImages) {
     return /* @__PURE__ */ jsxs27("div", { className: "hb-text", role: "note", children: [
       block.title ? `${block.title} \u2014 ` : "",
@@ -5410,7 +5508,7 @@ function PhotoCard({ photo: p, grid, id, onOpen, onFail }) {
   ] });
 }
 function PhotoOverlay({ photo, onClose }) {
-  useEffect3(() => {
+  useEffect4(() => {
     const layer = pushLayer();
     const onKey = (e) => {
       if (e.key !== "Escape" || !isTopLayer(layer)) return;
@@ -5438,9 +5536,9 @@ function PhotoOverlay({ photo, onClose }) {
 // src/core/info/Collage.tsx
 import { jsx as jsx35, jsxs as jsxs28 } from "react/jsx-runtime";
 function Collage({ photos, compact }) {
-  const [failed, setFailed] = useState17(/* @__PURE__ */ new Set());
-  const [open, setOpen] = useState17(null);
-  const [all, setAll] = useState17(false);
+  const [failed, setFailed] = useState18(/* @__PURE__ */ new Set());
+  const [open, setOpen] = useState18(null);
+  const [all, setAll] = useState18(false);
   const root = useRef11(null);
   const focusAt = useRef11(null);
   const close = useCallback4(() => setOpen(null), []);
@@ -5528,23 +5626,71 @@ function InfoHead({ title, meta: meta2, onClose, titleId, titleRef }) {
 
 // src/core/info/InfoContent.tsx
 import { Fragment as Fragment11, jsx as jsx37, jsxs as jsxs30 } from "react/jsx-runtime";
-function InfoContent({ title, meta: meta2, info, compact, onClose, titleId, titleRef }) {
+function InfoContent({ title, meta: meta2, info, compact, onClose, titleId, titleRef, act, lead }) {
   const draw = useContext20(DrawBlocks);
   const caps = useContext20(HostCapsContext);
   const { collage, captions, facts, factsAt, body, actions } = useMemo9(() => arrangeInfo(info, caps), [info, caps]);
   const drawn2 = draw ? draw([...body, ...actions]) : [];
   const split = factsAt ?? body.length;
+  const main = actToDraw(act, info);
   return /* @__PURE__ */ jsxs30(Fragment11, { children: [
     /* @__PURE__ */ jsx37(InfoHead, { title, meta: meta2, onClose, titleId, titleRef }),
     /* @__PURE__ */ jsx37("div", { className: compact ? "hb-info-body hb-info-compact" : "hb-info-body", children: /* @__PURE__ */ jsx37(BoardAlign, { children: /* @__PURE__ */ jsxs30(DetailStateBoundary, { children: [
+      lead,
       collage && /* @__PURE__ */ jsx37(Collage, { photos: collage, compact }),
       captions && /* @__PURE__ */ jsx37("p", { className: "hb-info-captions", children: captions.join(" \xB7 ") }),
       drawn2.slice(0, split),
       facts && /* @__PURE__ */ jsx37(Facts, { facts }),
       drawn2.slice(split, body.length),
       actions.length > 0 && /* @__PURE__ */ jsx37("div", { className: "hb-info-actions", children: drawn2.slice(body.length) })
-    ] }) }) })
+    ] }) }) }),
+    main && /* @__PURE__ */ jsx37(InfoFoot, { act: main, onDone: onClose })
   ] });
+}
+function asRead(label2) {
+  return label2.trim().replace(/\s+/g, " ").toLowerCase();
+}
+function actToDraw(act, info) {
+  if (!act) return void 0;
+  const sent = /* @__PURE__ */ new Set();
+  const read = /* @__PURE__ */ new Set();
+  for (const block of info) {
+    let buttons = [];
+    if (block.type === "button") buttons = [block];
+    if (block.type === "actions") buttons = block.items ?? [];
+    for (const button of buttons) {
+      if (button.run) sent.add(button.run);
+      if (button.label) read.add(asRead(button.label));
+    }
+  }
+  const sendsTheSame = act.run !== void 0 && sent.has(act.run);
+  const readsTheSame = read.has(asRead(act.label));
+  if (sendsTheSame || readsTheSame) return void 0;
+  return act;
+}
+function InfoFoot({ act, onDone }) {
+  const { send, fill } = useContext20(BlockActions);
+  const { chatActions } = useContext20(RenderCapabilities);
+  const tap = () => {
+    if (act.run) void send(act.run);
+    else if (act.ask) fill(act.ask);
+    onDone();
+  };
+  const message = act.run ?? act.ask;
+  return /* @__PURE__ */ jsx37("div", { className: "hb-info-foot", children: /* @__PURE__ */ jsxs30(
+    "button",
+    {
+      type: "button",
+      className: "hb-pill hb-pill-solid hb-info-act",
+      disabled: !chatActions,
+      title: chatActions ? message : "No chat here.",
+      onClick: chatActions ? tap : void 0,
+      children: [
+        /* @__PURE__ */ jsx37(Icon, { name: act.run ? "spark" : "chat", size: 15, stroke: 2.2 }),
+        /* @__PURE__ */ jsx37("span", { className: "hb-info-act-label", children: act.label })
+      ]
+    }
+  ) });
 }
 function Facts({ facts }) {
   return /* @__PURE__ */ jsx37("dl", { className: "hb-info-facts", children: facts.map(([label2, value], i) => /* @__PURE__ */ jsxs30("div", { className: "hb-info-fact", children: [
@@ -5556,12 +5702,12 @@ function Facts({ facts }) {
 // src/core/info/InfoPeek.tsx
 import { jsx as jsx38, jsxs as jsxs31 } from "react/jsx-runtime";
 var NOTCH_MARGIN = 14;
-function InfoPeek({ title, meta: meta2, info, onClose }) {
+function InfoPeek({ title, meta: meta2, info, act, onClose }) {
   const root = useRef12(null);
   const anchor = useContext21(InfoBoardContext)?.open?.anchor;
   const mark = useRef12(anchor);
   mark.current = anchor;
-  const place2 = () => {
+  const place3 = () => {
     const peek = root.current;
     const at2 = mark.current;
     if (!peek || !at2?.isConnected) return;
@@ -5572,21 +5718,21 @@ function InfoPeek({ title, meta: meta2, info, onClose }) {
     const hi = Math.max(p.width - NOTCH_MARGIN, lo);
     peek.style.setProperty("--hb-info-notch-x", `${Math.round(Math.min(Math.max(x, lo), hi))}px`);
   };
-  useLayoutEffect7(place2);
-  useEffect4(() => {
-    window.addEventListener("scroll", place2, true);
-    window.addEventListener("resize", place2);
-    const watcher = typeof ResizeObserver === "undefined" || !root.current ? null : new ResizeObserver(place2);
+  useLayoutEffect7(place3);
+  useEffect5(() => {
+    window.addEventListener("scroll", place3, true);
+    window.addEventListener("resize", place3);
+    const watcher = typeof ResizeObserver === "undefined" || !root.current ? null : new ResizeObserver(place3);
     watcher?.observe(root.current);
     return () => {
-      window.removeEventListener("scroll", place2, true);
-      window.removeEventListener("resize", place2);
+      window.removeEventListener("scroll", place3, true);
+      window.removeEventListener("resize", place3);
       watcher?.disconnect();
     };
   }, []);
   const close = useRef12(onClose);
   close.current = onClose;
-  useEffect4(() => {
+  useEffect5(() => {
     const layer = pushLayer();
     const onKey = (e) => {
       if (e.key !== "Escape" || !isTopLayer(layer)) return;
@@ -5601,27 +5747,35 @@ function InfoPeek({ title, meta: meta2, info, onClose }) {
       popLayer(layer);
     };
   }, []);
-  useEffect4(() => {
+  useEffect5(() => {
     const reduced = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     root.current?.scrollIntoView?.({ block: "nearest", behavior: reduced ? "auto" : "smooth" });
   }, []);
   return /* @__PURE__ */ jsxs31("section", { ref: root, className: "hb-info-peek", role: "region", "aria-label": detailsLabel(title), children: [
     /* @__PURE__ */ jsx38("span", { className: "hb-info-peek-notch", "aria-hidden": "true" }),
-    /* @__PURE__ */ jsx38(InfoContent, { title, meta: meta2, info, compact: true, onClose })
+    /* @__PURE__ */ jsx38(InfoContent, { title, meta: meta2, info, compact: true, onClose, act })
   ] });
 }
 
 // src/core/info/useInfo.tsx
 import { jsx as jsx39 } from "react/jsx-runtime";
+var NO_OPENER = { ref: { current: null }, expanded: false };
 var NOTHING = { has: false, mark: null, peek: null, open: () => {
-} };
-function useInfo({ info, title, meta: meta2, id }) {
+}, opener: NO_OPENER };
+function useInfo({ info, title, meta: meta2, id, act, sum }) {
   const inInfo = useContext22(InInfo);
   const draw = useContext22(DrawBlocks);
   const slot = useContext22(BlockSlot);
   const board = useContext22(InfoBoardContext);
   const markRef = useRef13(null);
   const key = `${slot ?? ""}#${id}`;
+  const say = (anchor) => {
+    const o = { id: key, info: info ?? [], title, anchor };
+    if (meta2) o.meta = meta2;
+    if (act) o.act = act;
+    if (sum) o.sum = sum;
+    return o;
+  };
   const prevMark = useRef13(void 0);
   useLayoutEffect8(() => {
     const anchor = markRef.current;
@@ -5629,7 +5783,7 @@ function useInfo({ info, title, meta: meta2, id }) {
     prevMark.current = anchor;
     if (inInfo || !board || !draw || !board.open || !isOpenFor(board.open, key, anchor, prev)) return;
     if (!info?.length || !anchor) board.close();
-    else board.update({ id: key, info, title, ...meta2 ? { meta: meta2 } : {}, anchor }, prev);
+    else board.update(say(anchor), prev);
   });
   const recheck = useRef13(board?.recheck);
   recheck.current = board?.recheck;
@@ -5638,7 +5792,7 @@ function useInfo({ info, title, meta: meta2, id }) {
   const isOpen = !!board.open && isOpenFor(board.open, key, markRef.current, prevMark.current);
   const open = () => {
     const anchor = markRef.current;
-    if (anchor) board.toggle({ id: key, info, title, ...meta2 ? { meta: meta2 } : {}, anchor });
+    if (anchor) board.toggle(say(anchor));
   };
   const close = () => {
     board.close();
@@ -5648,8 +5802,9 @@ function useInfo({ info, title, meta: meta2, id }) {
     has: true,
     mark: /* @__PURE__ */ jsx39(InfoMark, { ref: markRef, title, expanded: isOpen, onToggle: open }),
     // Open as a panel, the details float beside the ⓘ instead (the board draws them: InfoPanel.tsx).
-    peek: isOpen && board.open?.mode === "peek" ? /* @__PURE__ */ jsx39(InfoPeek, { title, meta: meta2, info, onClose: close }) : null,
-    open
+    peek: isOpen && board.open?.mode === "peek" ? /* @__PURE__ */ jsx39(InfoPeek, { title, meta: meta2, info, act, onClose: close }) : null,
+    open,
+    opener: { ref: markRef, expanded: isOpen }
   };
 }
 
@@ -5692,7 +5847,7 @@ function Event({ event: e, id }) {
     /* @__PURE__ */ jsx40(ItemPeek, { peek: details2.peek })
   ] });
 }
-function Calendar({ date, title, events, week, ask }) {
+function Calendar({ date, title, events, week, ask: ask2 }) {
   const { fill } = useContext23(BlockActions);
   const { chatActions } = useContext23(RenderCapabilities);
   const now = /* @__PURE__ */ new Date();
@@ -5712,7 +5867,7 @@ function Calendar({ date, title, events, week, ask }) {
           /* @__PURE__ */ jsx40("span", { className: "hb-cal-next-time", children: next.end ? `${next.start}\u2013${next.end}` : next.start }),
           /* @__PURE__ */ jsx40("span", { className: "hb-cal-next-title", children: next.title })
         ] }),
-        ask && /* @__PURE__ */ jsxs32("button", { type: "button", className: "hb-cal-ask", disabled: !chatActions, onClick: chatActions ? () => fill(ask) : void 0, children: [
+        ask2 && /* @__PURE__ */ jsxs32("button", { type: "button", className: "hb-cal-ask", disabled: !chatActions, onClick: chatActions ? () => fill(ask2) : void 0, children: [
           /* @__PURE__ */ jsx40(Icon, { name: "spark", size: 14 }),
           " Ask about it"
         ] })
@@ -6396,7 +6551,7 @@ function endsBefore(start, end) {
 }
 
 // src/blocks/person/Person.tsx
-import { useContext as useContext25, useState as useState18 } from "react";
+import { useContext as useContext25, useState as useState19 } from "react";
 import { jsx as jsx42, jsxs as jsxs34 } from "react/jsx-runtime";
 function initialsOf(name) {
   const words = name.trim().split(/\s+/).filter(Boolean);
@@ -6406,7 +6561,7 @@ function initialsOf(name) {
 }
 function Person({ name, role, image, url }) {
   const { remoteImages, openOutside } = useContext25(HostCapsContext);
-  const [failed, setFailed] = useState18(false);
+  const [failed, setFailed] = useState19(false);
   const photo = image && remoteImages && !failed;
   return /* @__PURE__ */ jsxs34("div", { className: "hb-person", children: [
     /* @__PURE__ */ jsx42("div", { className: "hb-person-photo", "aria-hidden": "true", children: photo ? /* @__PURE__ */ jsx42("img", { src: image, alt: "", loading: "lazy", referrerPolicy: "no-referrer", onError: () => setFailed(true) }) : initialsOf(name) }),
@@ -6835,12 +6990,12 @@ function readUpNext(raw, here, depth, readChild) {
 // src/blocks/weather/Weather.tsx
 import { jsx as jsx47, jsxs as jsxs39 } from "react/jsx-runtime";
 var deg = (v) => `${Math.round(v)}\xB0`;
-function Weather({ temp, place: place2, condition, high, low }) {
+function Weather({ temp, place: place3, condition, high, low }) {
   const range = [high !== void 0 ? `High ${deg(high)}` : null, low !== void 0 ? `${deg(low)} tonight` : null].filter(Boolean).join(" \xB7 ");
   return /* @__PURE__ */ jsxs39("div", { className: "hb-card hb-weather", children: [
     /* @__PURE__ */ jsx47("span", { className: "hb-weather-temp", children: deg(temp) }),
     /* @__PURE__ */ jsxs39("span", { className: "hb-weather-text", children: [
-      /* @__PURE__ */ jsx47("span", { className: "hb-weather-where", children: condition ? `${condition} in ${place2}` : place2 }),
+      /* @__PURE__ */ jsx47("span", { className: "hb-weather-where", children: condition ? `${condition} in ${place3}` : place3 }),
       range && /* @__PURE__ */ jsx47("span", { className: "hb-weather-range", children: range })
     ] })
   ] });
@@ -6849,15 +7004,15 @@ function Weather({ temp, place: place2, condition, high, low }) {
 // src/blocks/weather/read.ts
 function readWeather(raw, here) {
   const temp = num(raw.temp);
-  const place2 = firstText([raw.place, raw.city], 80);
-  if (temp === null || !place2) {
+  const place3 = firstText([raw.place, raw.city], 80);
+  if (temp === null || !place3) {
     here.drop("weather needs a temp and a place");
     return null;
   }
   return clean({
     type: "weather",
     temp,
-    place: place2,
+    place: place3,
     condition: firstText([raw.condition, raw.sky], 40),
     high: num(raw.high) ?? void 0,
     low: num(raw.low) ?? void 0
@@ -6865,12 +7020,131 @@ function readWeather(raw, here) {
 }
 
 // src/blocks/widget/Widget.tsx
-import { Fragment as Fragment17, useContext as useContext30, useId as useId4, useMemo as useMemo11, useState as useState21 } from "react";
+import { Fragment as Fragment17, useContext as useContext31, useId as useId4, useMemo as useMemo11, useState as useState23 } from "react";
+
+// src/blocks/kpis/Kpis.tsx
+import { useContext as useContext28 } from "react";
+
+// src/lib/useCountingTo.ts
+import { useLayoutEffect as useLayoutEffect9, useState as useState20 } from "react";
+
+// src/blocks/story/deck.ts
+function slideAt(scrolled, slideWidth, count2) {
+  if (slideWidth <= 0 || count2 <= 0) return 0;
+  const nearest = Math.round(scrolled / slideWidth);
+  return Math.max(0, Math.min(count2 - 1, nearest));
+}
+function progressOf(scrolled, slideWidth, resting) {
+  if (slideWidth <= 0) return resting;
+  return scrolled / slideWidth;
+}
+function shownAt(index, progress) {
+  const away = Math.abs(index - progress);
+  return Math.max(0, 1 - 2 * away);
+}
+function decimalsOf(value) {
+  const written = String(value);
+  const point = written.indexOf(".");
+  if (point < 0 || written.includes("e")) return 0;
+  return Math.min(2, written.length - point - 1);
+}
+function countAt(to, elapsed, lasts) {
+  if (lasts <= 0 || elapsed >= lasts) return to;
+  if (elapsed <= 0) return 0;
+  const left = 1 - elapsed / lasts;
+  const eased = to * (1 - left * left * left);
+  const scale = 10 ** decimalsOf(to);
+  return Math.round(eased * scale) / scale;
+}
+function barShare(value, largest) {
+  if (largest <= 0 || value <= 0) return 0;
+  return Math.max(0.02, value / largest);
+}
+function barsStacked(count2) {
+  return count2 <= 3;
+}
+var LINE_BOX = { width: 320, height: 190, left: 30, right: 290, top: 44, bottom: 146 };
+function lineScale(data) {
+  const lowest = Math.min(...data);
+  const highest = Math.max(...data);
+  if (lowest === 0 && highest === 0) return { low: 0, high: 1 };
+  if (lowest === highest) {
+    if (lowest > 0) return { low: 0, high: lowest * 2 };
+    return { low: lowest * 2, high: 0 };
+  }
+  if (lowest >= 0) return { low: 0, high: highest };
+  if (highest <= 0) return { low: lowest, high: 0 };
+  return { low: lowest, high: highest };
+}
+function linePoints(data) {
+  const { low, high } = lineScale(data);
+  const box = LINE_BOX;
+  const step = (box.right - box.left) / Math.max(1, data.length - 1);
+  return data.map((value, i) => {
+    const share = (value - low) / (high - low);
+    return { x: box.left + i * step, y: box.bottom - share * (box.bottom - box.top) };
+  });
+}
+function alongLine(points) {
+  const reached = [0];
+  for (let i = 1; i < points.length; i++) {
+    const step = Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+    reached.push(reached[i - 1] + step);
+  }
+  const whole2 = reached[reached.length - 1];
+  if (whole2 === 0) return reached;
+  return reached.map((length) => length / whole2);
+}
+function labelBeside(point) {
+  let y = point.y - 12;
+  if (y < 16) y = point.y + 20;
+  if (point.x < 70) return { x: point.x - 6, y, anchor: "start" };
+  if (point.x > 250) return { x: point.x + 6, y, anchor: "end" };
+  return { x: point.x, y, anchor: "middle" };
+}
+function endValueShows(points, marked) {
+  if (marked === void 0) return true;
+  const end = points[points.length - 1];
+  return end.x - points[marked].x >= 80;
+}
+
+// src/lib/motion.ts
+function lessMotion() {
+  return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+// src/lib/useCountingTo.ts
+function useCountingTo(to, on, lasts = 800) {
+  const [counted, setCounted] = useState20(null);
+  useLayoutEffect9(() => {
+    if (!on || to === null || lessMotion()) return;
+    setCounted(countAt(to, 0, lasts));
+    const began = performance.now();
+    let frame = 0;
+    const step = (now) => {
+      const elapsed = now - began;
+      if (elapsed >= lasts) {
+        setCounted(null);
+        return;
+      }
+      setCounted(countAt(to, elapsed, lasts));
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(frame);
+      setCounted(null);
+    };
+  }, [on, to, lasts]);
+  return counted;
+}
 
 // src/blocks/kpis/Kpis.tsx
 import { Fragment as Fragment15, jsx as jsx48, jsxs as jsxs40 } from "react/jsx-runtime";
+var SAYS_YEAR = /\b(year|published|written|drafted|born|died|founded|built|opened|completed|since|first edition)\b/i;
 function isYear(k) {
-  return typeof k.value === "number" && !k.unit && Number.isInteger(k.value) && k.value >= 1800 && k.value <= 2100;
+  if (typeof k.value !== "number" || k.unit || !Number.isInteger(k.value) || k.value > 2100) return false;
+  return k.value >= 1800 || k.value >= 1e3 && SAYS_YEAR.test(k.label ?? "");
 }
 var CURRENCY = /^[$₹€£¥]$/;
 function kpiValue(k, { full = false } = {}) {
@@ -6881,7 +7155,8 @@ function kpiValue(k, { full = false } = {}) {
   if (short2 && k.unit && CURRENCY.test(k.unit)) return fmt(k.value, k.unit);
   const money = formatAmount(k.value, k.unit);
   if (money !== null) return money;
-  const plain2 = short2 ? fmt(k.value) : formatNumber(k.value, { digits: Math.abs(k.value) >= 1e3 ? 0 : 1 });
+  const size = Math.abs(k.value);
+  const plain2 = short2 ? fmt(k.value) : formatNumber(k.value, { digits: size >= 1e3 ? 0 : size >= 10 ? 1 : 2 });
   const attached = k.unit === "%" || k.unit?.startsWith("/");
   return attached ? `${plain2}${k.unit}` : k.unit ? `${plain2} ${k.unit}` : plain2;
 }
@@ -6891,10 +7166,25 @@ function KpiCard({ item, trendColour, mark, onTap }) {
   const change = formatChange(item.change, item.change_unit);
   const isText2 = typeof item.value === "string";
   const empty = item.value === null;
-  const valueClass = ["hb-kpi-value", isText2 ? "hb-kpi-value-text" : "", empty ? "hb-kpi-value-empty" : ""].filter(Boolean).join(" ");
+  const onSlide = useContext28(SlideOn);
+  let figure = null;
+  if (typeof item.value === "number" && !isYear(item)) figure = item.value;
+  const counted = useCountingTo(figure, onSlide === true);
+  let counting = null;
+  if (counted !== null) counting = kpiValue({ ...item, value: counted });
+  const valueClass = [
+    "hb-kpi-value",
+    isText2 ? "hb-kpi-value-text" : "",
+    empty ? "hb-kpi-value-empty" : "",
+    counting !== null ? "hb-kpi-value-counting" : ""
+  ].filter(Boolean).join(" ");
   return /* @__PURE__ */ jsxs40("div", { className: mark ? "hb-card hb-kpi hb-kpi-info" : "hb-card hb-kpi", onClick: onTap, children: [
     /* @__PURE__ */ jsx48("div", { className: "hb-kpi-label", children: item.label }),
-    /* @__PURE__ */ jsx48("div", { className: valueClass, title: full !== shown ? full : void 0, children: shown }),
+    /* @__PURE__ */ jsxs40("div", { className: valueClass, title: full !== shown ? full : void 0, children: [
+      counting === null && shown,
+      counting !== null && /* @__PURE__ */ jsx48("span", { className: "hb-kpi-settled", children: shown }),
+      counting !== null && /* @__PURE__ */ jsx48("span", { "aria-hidden": "true", children: counting })
+    ] }),
     change && /* @__PURE__ */ jsx48("div", { className: changeClass(item), children: change }),
     item.trend && /* @__PURE__ */ jsx48(Sparkline, { values: item.trend, colour: trendColour }),
     mark
@@ -6948,10 +7238,10 @@ function round(n) {
 }
 
 // src/blocks/source/Source.tsx
-import { useContext as useContext28 } from "react";
+import { useContext as useContext29 } from "react";
 import { jsx as jsx49, jsxs as jsxs41 } from "react/jsx-runtime";
 function Row({ item, index }) {
-  const { externalResources } = useContext28(RenderCapabilities);
+  const { externalResources } = useContext29(RenderCapabilities);
   const name = item.url && externalResources ? /* @__PURE__ */ jsx49("a", { href: item.url, target: "_blank", rel: "noreferrer", children: item.label }) : /* @__PURE__ */ jsxs41("span", { children: [
     item.label,
     item.url && !externalResources ? " (link unavailable)" : ""
@@ -6968,7 +7258,7 @@ function Row({ item, index }) {
   ] });
 }
 function Source({ text, url, title, items }) {
-  const { externalResources } = useContext28(RenderCapabilities);
+  const { externalResources } = useContext29(RenderCapabilities);
   if (items?.length) {
     return /* @__PURE__ */ jsxs41("div", { className: "hb-source hb-source-list", children: [
       title && /* @__PURE__ */ jsx49("div", { className: "hb-source-head", children: title }),
@@ -6987,10 +7277,10 @@ function Source({ text, url, title, items }) {
 }
 
 // src/blocks/table/Table.tsx
-import { useState as useState20 } from "react";
+import { useState as useState22 } from "react";
 
 // src/blocks/table/StructuredTable.tsx
-import { useContext as useContext29, useMemo as useMemo10, useRef as useRef14, useState as useState19, useSyncExternalStore } from "react";
+import { useContext as useContext30, useMemo as useMemo10, useRef as useRef14, useState as useState21, useSyncExternalStore } from "react";
 
 // src/blocks/table/sort.ts
 var GAP2 = "\u2013";
@@ -7391,8 +7681,8 @@ function StructuredTable(table) {
     interactive,
     path
   } = table;
-  const submissions = useContext29(TableSubmissions);
-  const persistence = useContext29(BoardPersistence);
+  const submissions = useContext30(TableSubmissions);
+  const persistence = useContext30(BoardPersistence);
   const submissionPath = submissions !== null && interactive && typeof path === "string" && path.length > 0 ? path : null;
   const localRecord = useSyncExternalStore(
     submissions?.subscribe ?? subscribeNoTableSubmissions,
@@ -7404,13 +7694,13 @@ function StructuredTable(table) {
     table
   ) : null;
   const previousIndices = new Set(previousRecord?.rows ?? []);
-  const [query, setQuery] = useState19("");
-  const [at2, setAt] = useState19(page);
-  const [picked, setPicked] = useState19([]);
-  const [answer, setAnswer] = useState19(null);
+  const [query, setQuery] = useState21("");
+  const [at2, setAt] = useState21(page);
+  const [picked, setPicked] = useState21([]);
+  const [answer, setAnswer] = useState21(null);
   const taps = useRef14(0);
-  const { send } = useContext29(BlockActions);
-  const { chatActions } = useContext29(RenderCapabilities);
+  const { send } = useContext30(BlockActions);
+  const { chatActions } = useContext30(RenderCapabilities);
   const live = livePicks(rows, columns, picked);
   if (live.length !== picked.length) setPicked(live);
   const searching = filterable || interactive;
@@ -7556,7 +7846,7 @@ function cellClass(align2, sticky, wrap = false) {
   return classes.length ? classes.join(" ") : void 0;
 }
 function TableRow({ row, rows, columns, id, first, span, sticky, pick, previouslySent }) {
-  const { externalResources } = useContext29(RenderCapabilities);
+  const { externalResources } = useContext30(RenderCapabilities);
   const details2 = useInfo({ info: row.info, title: row.infoTitle ?? first, id });
   const tap = (e) => {
     if (e.target.closest("a, button, input, .hb-pick")) return;
@@ -7573,14 +7863,14 @@ function TableRow({ row, rows, columns, id, first, span, sticky, pick, previousl
         column.kind === "sources" ? /* @__PURE__ */ jsx50("span", { className: "hb-table-sources", children: row.sources.length ? row.sources.map(
           (s, si) => externalResources && s.url ? /* @__PURE__ */ jsx50("a", { href: s.url, target: "_blank", rel: "noreferrer", children: s.label }, si) : /* @__PURE__ */ jsx50("span", { children: s.label }, si)
         ) : /* @__PURE__ */ jsx50("span", { className: "hb-table-empty", children: shownCell(void 0, column) }) }) : column.kind === "bar" ? /* @__PURE__ */ jsxs42("span", { className: "hb-table-bar", children: [
-          /* @__PURE__ */ jsx50(
+          /* @__PURE__ */ jsx50("span", { className: "hb-table-bar-track", children: /* @__PURE__ */ jsx50(
             "span",
             {
               className: "hb-table-bar-fill",
               style: { width: `${Math.min(100, Math.max(0, (row.cells[column.id]?.value ?? 0) / (column.max ?? Math.max(1, ...rows.map((r) => r.cells[column.id]?.value ?? 0))) * 100))}%` }
             }
-          ),
-          /* @__PURE__ */ jsx50("span", { className: "hb-table-bar-value", children: shownCell(row.cells[column.id], column) })
+          ) }),
+          /* @__PURE__ */ jsx50("span", { className: "hb-table-bar-value", style: { minWidth: `${Math.max(...rows.map((r) => shownCell(r.cells[column.id], column).length))}ch` }, children: shownCell(row.cells[column.id], column) })
         ] }) : column.kind === "badge" ? /* @__PURE__ */ jsx50("span", { className: `hb-chip hb-chip-${row.cells[column.id]?.tone ?? column.tone ?? "plain"}`, children: shownCell(row.cells[column.id], column) }) : column.kind === "link" && externalResources && row.cells[column.id]?.url ? /* @__PURE__ */ jsx50("a", { href: row.cells[column.id].url, target: "_blank", rel: "noreferrer", children: shownCell(row.cells[column.id], column) }) : /* @__PURE__ */ jsx50("span", { children: shownCell(row.cells[column.id], column) }),
         ci === 0 && previouslySent && /* @__PURE__ */ jsx50(
           "span",
@@ -7606,7 +7896,7 @@ var MINI_BARS_FROM = 3;
 function Table(props) {
   if ("structured" in props && props.structured) return /* @__PURE__ */ jsx51(StructuredTable, { ...props });
   const { columns, rows, highlight, caption: caption2 } = props;
-  const [sort, setSort] = useState20(null);
+  const [sort, setSort] = useState22(null);
   const order = sortedOrder(rows, sort);
   const bestRow = highlight && "row" in highlight ? highlight.row : -1;
   const bestColumn = highlight && "column" in highlight ? highlight.column : -1;
@@ -7823,18 +8113,18 @@ function evaluateComputed(definitions, base) {
   const values = {};
   const errors = {};
   const visiting = /* @__PURE__ */ new Set();
-  const find = (name) => {
+  const find2 = (name) => {
     if (!Object.hasOwn(definitions, name)) return void 0;
     if (Object.hasOwn(values, name)) return { value: values[name], error: errors[name] };
     if (visiting.has(name)) return fail(UNKNOWN_REFERENCE);
     visiting.add(name);
-    const result = evaluate2(definitions[name], { ...base, computed: values }, find);
+    const result = evaluate2(definitions[name], { ...base, computed: values }, find2);
     visiting.delete(name);
     values[name] = result.value;
     errors[name] = result.error;
     return result;
   };
-  for (const name of Object.keys(definitions)) find(name);
+  for (const name of Object.keys(definitions)) find2(name);
   return { values, errors };
 }
 
@@ -7952,8 +8242,8 @@ function readTreemap(d, here) {
   let weights = x.map((_, i) => num(first?.data?.[i]));
   let change = Array.isArray(d.change) ? x.map((_, i) => num(d.change[i])) : null;
   if (change && !change.some((v) => v !== null)) change = null;
-  const named = String(d.kind ?? "").toLowerCase().replace(/[\s_-]/g, "") === "heatmap";
-  if (!change && named && weights.some((v) => v !== null && v < 0)) {
+  const named2 = String(d.kind ?? "").toLowerCase().replace(/[\s_-]/g, "") === "heatmap";
+  if (!change && named2 && weights.some((v) => v !== null && v < 0)) {
     change = weights;
     weights = null;
   }
@@ -8035,9 +8325,9 @@ function readWheel(spec, d, drawnX) {
     if (label2 || value) spec.center = { label: label2, value };
   }
   if (!Number.isInteger(d.highlight) || !Array.isArray(d.x)) return;
-  const named = d.x[d.highlight];
-  if (typeof named === "undefined") return;
-  const at2 = drawnX.indexOf(String(named));
+  const named2 = d.x[d.highlight];
+  if (typeof named2 === "undefined") return;
+  const at2 = drawnX.indexOf(String(named2));
   if (at2 < 0) return;
   spec.highlight = at2;
 }
@@ -8190,14 +8480,14 @@ function readSource(raw, here) {
     if (raw.items.length > MAX_ITEMS) here.drop("source keeps 32 items");
     if (kept.length) return { type: "source", ...title ? { title } : {}, items: kept };
   }
-  const named = [];
+  const named2 = [];
   if (Array.isArray(raw.sources)) {
-    for (const s of raw.sources) if (s && short(s.name ?? s.title ?? s.label, 80)) named.push(s);
+    for (const s of raw.sources) if (s && short(s.name ?? s.title ?? s.label, 80)) named2.push(s);
   }
   let text = short(raw.text, 500) ?? "";
-  if (!text) text = named.map((s) => short(s.name ?? s.title ?? s.label, 80)).join(" \xB7 ");
+  if (!text) text = named2.map((s) => short(s.name ?? s.title ?? s.label, 80)).join(" \xB7 ");
   if (!text) return here.drop("source needs text");
-  const candidates = [raw.url, ...named.map((s) => s.url)];
+  const candidates = [raw.url, ...named2.map((s) => s.url)];
   const url = candidates.find((u) => typeof u === "string" && /^https?:\/\/[^\s<>]+$/i.test(u.trim()));
   return { type: "source", text, ...url ? { url: String(url).trim().slice(0, 500) } : {}, ...title ? { title } : {} };
 }
@@ -9021,11 +9311,11 @@ function Widget({ block }) {
   return /* @__PURE__ */ jsx52(WidgetState, { block }, block.id);
 }
 function WidgetState({ block }) {
-  const { fill } = useContext30(BlockActions);
-  const { chatActions } = useContext30(RenderCapabilities);
+  const { fill } = useContext31(BlockActions);
+  const { chatActions } = useContext31(RenderCapabilities);
   const remoteImages = useRemoteImages();
   const uid = `hb-widget-${useId4().replace(/[^A-Za-z0-9_-]/g, "")}`;
-  const [values, setValues] = useState21(() => initialState(block.state));
+  const [values, setValues] = useState23(() => initialState(block.state));
   const computed = useMemo11(() => evaluateComputed(block.computed, { data: block.data, state: values }), [block, values]);
   const resolve = (name) => Object.hasOwn(block.computed, name) ? { value: computed.values[name], error: computed.errors[name] ?? null } : void 0;
   const context = {
@@ -9289,7 +9579,7 @@ function readCallout(raw, here) {
 }
 
 // src/blocks/cards/Cards.tsx
-import { useContext as useContext31 } from "react";
+import { useContext as useContext32 } from "react";
 import { Fragment as Fragment19, jsx as jsx53, jsxs as jsxs45 } from "react/jsx-runtime";
 var STATUS_TONE = { active: "good", done: "good", parked: "warn", archived: "neutral" };
 var RING_STROKE = {
@@ -9320,8 +9610,8 @@ function Shelf({ shelf, layout, path }) {
   ] });
 }
 function Card2({ card, layout, id }) {
-  const { send } = useContext31(BlockActions);
-  const { chatActions, externalResources } = useContext31(RenderCapabilities);
+  const { send } = useContext32(BlockActions);
+  const { chatActions, externalResources } = useContext32(RenderCapabilities);
   const details2 = useInfo({ info: card.info, title: card.infoTitle ?? card.title, id });
   const tap = details2.has ? (e) => {
     if (!e.target.closest("a, button")) details2.open();
@@ -9665,14 +9955,14 @@ function readAction2(v) {
 }
 
 // src/blocks/tasks/Tasks.tsx
-import { useContext as useContext32 } from "react";
+import { useContext as useContext33 } from "react";
 import { Fragment as Fragment20, jsx as jsx54, jsxs as jsxs46 } from "react/jsx-runtime";
 var GLYPH = { todo: "\u25CB", doing: "\u25D0", blocked: "\u2715", done: "\u25CF" };
 var STATUS_TONE2 = { todo: "neutral", doing: "good", blocked: "bad", done: "good" };
 var PRIORITY_TONE = { low: "neutral", med: "warn", high: "bad" };
 function Tasks({ items, title }) {
-  const { send } = useContext32(BlockActions);
-  const { chatActions } = useContext32(RenderCapabilities);
+  const { send } = useContext33(BlockActions);
+  const { chatActions } = useContext33(RenderCapabilities);
   return /* @__PURE__ */ jsxs46("figure", { className: "hb-tasks", children: [
     title && /* @__PURE__ */ jsx54("figcaption", { className: "hb-chart-title", children: title }),
     /* @__PURE__ */ jsx54("ul", { className: "hb-task-list", children: items.map((task, i) => /* @__PURE__ */ jsx54(Task, { task, id: `items.${i}`, onRun: chatActions && task.run ? () => send(task.run) : void 0 }, i)) })
@@ -9761,10 +10051,10 @@ function readTasks(raw, here, depth, readChild) {
 }
 
 // src/blocks/result/Result.tsx
-import { useContext as useContext33 } from "react";
+import { useContext as useContext34 } from "react";
 import { jsx as jsx55, jsxs as jsxs47 } from "react/jsx-runtime";
 function Result2({ title, body, sources, model }) {
-  const { externalResources } = useContext33(RenderCapabilities);
+  const { externalResources } = useContext34(RenderCapabilities);
   return /* @__PURE__ */ jsxs47("figure", { className: "hb-result", children: [
     title && /* @__PURE__ */ jsx55("figcaption", { className: "hb-result-title", children: title }),
     /* @__PURE__ */ jsx55("p", { className: "hb-result-body", children: body }),
@@ -9795,11 +10085,11 @@ function readResult(raw, here) {
 }
 
 // src/blocks/suggestions/Suggestions.tsx
-import { useContext as useContext34 } from "react";
+import { useContext as useContext35 } from "react";
 import { jsx as jsx56, jsxs as jsxs48 } from "react/jsx-runtime";
 function Suggestions({ items, title }) {
-  const { send } = useContext34(BlockActions);
-  const { chatActions } = useContext34(RenderCapabilities);
+  const { send } = useContext35(BlockActions);
+  const { chatActions } = useContext35(RenderCapabilities);
   return /* @__PURE__ */ jsxs48("figure", { className: "hb-suggestions", children: [
     title && /* @__PURE__ */ jsx56("figcaption", { className: "hb-chart-title", children: title }),
     /* @__PURE__ */ jsx56("ul", { className: "hb-sug-list", children: items.map((s, i) => /* @__PURE__ */ jsxs48("li", { className: "hb-sug", children: [
@@ -10112,7 +10402,7 @@ function readState2(raw, here) {
 }
 
 // src/blocks/flip/Flip.tsx
-import { useState as useState22 } from "react";
+import { useState as useState24 } from "react";
 
 // src/blocks/flip/columns.ts
 function flipColumns(cards) {
@@ -10125,7 +10415,7 @@ function flipColumns(cards) {
 import { jsx as jsx58, jsxs as jsxs50 } from "react/jsx-runtime";
 function Flip({ title, cards }) {
   const remoteImages = useRemoteImages();
-  const [turned, setTurned] = useState22(() => cards.map(() => false));
+  const [turned, setTurned] = useState24(() => cards.map(() => false));
   const toggle = (i) => setTurned((was) => was.map((t, k) => k === i ? !t : t));
   const tall = remoteImages && cards.some((c) => c.image);
   return /* @__PURE__ */ jsxs50("div", { className: "hb-flip", children: [
@@ -10140,14 +10430,14 @@ function Flip({ title, cards }) {
     )
   ] });
 }
-function Card3({ card, place: place2, turned, onTurn }) {
+function Card3({ card, place: place3, turned, onTurn }) {
   const remoteImages = useRemoteImages();
-  const [photoFailed, setPhotoFailed] = useState22(false);
+  const [photoFailed, setPhotoFailed] = useState24(false);
   const photo = remoteImages && card.image && !photoFailed ? card.image : void 0;
   const label2 = turned ? `${card.front}: ${card.back}` : `${card.front}, tap to see the answer`;
   return /* @__PURE__ */ jsx58("button", { type: "button", className: "hb-flip-card", onClick: onTurn, "aria-pressed": turned, "aria-label": label2, children: /* @__PURE__ */ jsxs50("span", { className: turned ? "hb-flip-inner hb-flip-turned" : "hb-flip-inner", children: [
     /* @__PURE__ */ jsxs50("span", { className: "hb-flip-face hb-flip-front", children: [
-      /* @__PURE__ */ jsx58("span", { className: "hb-flip-label", children: place2 }),
+      /* @__PURE__ */ jsx58("span", { className: "hb-flip-label", children: place3 }),
       /* @__PURE__ */ jsx58("span", { className: "hb-flip-question", children: /* @__PURE__ */ jsx58(InlineText, { text: card.front }) }),
       /* @__PURE__ */ jsxs50("span", { className: "hb-flip-foot", children: [
         /* @__PURE__ */ jsx58("span", { children: "Tap to turn" }),
@@ -10181,13 +10471,4192 @@ function readFlip(raw, here) {
   return clean({ type: "flip", title: str(raw.title, 60), cards: keepFirst(cards, 12, here, "cards") });
 }
 
-// src/blocks/flow/Flow.tsx
-import { Fragment as Fragment22, useId as useId6, useLayoutEffect as useLayoutEffect9, useMemo as useMemo12, useRef as useRef15, useState as useState23 } from "react";
+// src/blocks/story/Story.tsx
+import { useCallback as useCallback5, useContext as useContext38, useEffect as useEffect9, useLayoutEffect as useLayoutEffect12, useRef as useRef18, useState as useState28 } from "react";
 
-// src/lib/motion.ts
-function lessMotion() {
-  return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+// src/core/info/InfoPanel.tsx
+import {
+  useContext as useContext36,
+  useEffect as useEffect6,
+  useId as useId6,
+  useLayoutEffect as useLayoutEffect10,
+  useReducer as useReducer2,
+  useRef as useRef15,
+  useState as useState25
+} from "react";
+
+// src/core/info/place.ts
+var TITLE_Y = 24;
+var INSET = 8;
+var clamp2 = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+function placePanel(anchor, board, panel, view, gap2 = 8, inset = INSET) {
+  const x0 = Math.max(board.left, view.left) + inset;
+  const y0 = Math.max(board.top, view.top) + inset;
+  const x1 = Math.min(board.left + board.width, view.left + view.width) - inset;
+  const y1 = Math.min(board.top + board.height, view.top + view.height) - inset;
+  const { width: w, height: h } = panel;
+  const cx = anchor.left + anchor.width / 2;
+  const cy = anchor.top + anchor.height / 2;
+  const fits = (left, top) => left >= x0 && top >= y0 && left + w <= x1 && top + h <= y1;
+  const tryAt = (side, left, top) => fits(left, top) ? { side, left: left - board.left, top: top - board.top } : null;
+  const sideTop = clamp2(cy - TITLE_Y, y0, y1 - h);
+  const acrossLeft = clamp2(cx - w / 2, x0, x1 - w);
+  return tryAt("right", anchor.left + anchor.width + gap2, sideTop) ?? tryAt("left", anchor.left - gap2 - w, sideTop) ?? tryAt("below", acrossLeft, anchor.top + anchor.height + gap2) ?? tryAt("above", acrossLeft, anchor.top - gap2 - h);
 }
+function panelWidth(info) {
+  const facts = info.find(isFacts);
+  const wide = (b) => b.type === "chart" || b.type === "table" && b !== facts || (b.type === "row" || b.type === "section") && b.children.some(wide);
+  return info.some(wide) ? 480 : 340;
+}
+
+// src/core/info/InfoPanel.tsx
+import { jsx as jsx59, jsxs as jsxs51 } from "react/jsx-runtime";
+function BoardInfoPanel() {
+  const board = useContext36(InfoBoardContext);
+  useContext36(BoardWidth);
+  const open = board?.open;
+  if (!board?.wide || !open || open.mode !== "panel" || !open.anchor.isConnected) return null;
+  return /* @__PURE__ */ jsx59(InfoPanel, { open, onClose: board.close, onNoRoom: board.showPeek }, open.opening);
+}
+var NOTCH_INSET = 18;
+var boxOf = ({ left, top, width, height }) => ({ left, top, width, height });
+function slotOf(id) {
+  const at2 = id.lastIndexOf("#");
+  return at2 > 0 ? id.slice(0, at2) : null;
+}
+var samePlace = (a, b) => a.side === b.side && a.left === b.left && a.top === b.top && a.notch === b.notch;
+function InfoPanel({ open, onClose, onNoRoom }) {
+  const root = useRef15(null);
+  const title = useRef15(null);
+  const titleId = useId6();
+  const [at2, setAt] = useState25(null);
+  const anchor = useRef15(open.anchor);
+  anchor.current = open.anchor;
+  useLayoutEffect10(() => {
+    const panel = root.current;
+    const board = panel?.parentElement;
+    if (!panel || !board || !open.anchor.isConnected) return;
+    const a = open.anchor.getBoundingClientRect();
+    const b = board.getBoundingClientRect();
+    const p = panel.getBoundingClientRect();
+    const view = { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+    const spot2 = placePanel(boxOf(a), boxOf(b), { width: p.width, height: p.height }, view);
+    if (!spot2) {
+      onNoRoom(open.id);
+      return;
+    }
+    const sideways = spot2.side === "right" || spot2.side === "left";
+    const notch = sideways ? a.top + a.height / 2 - b.top - spot2.top : a.left + a.width / 2 - b.left - spot2.left;
+    const next = { ...spot2, notch: clamp2(notch, NOTCH_INSET, (sideways ? p.height : p.width) - NOTCH_INSET) };
+    setAt((cur) => cur && samePlace(cur, next) ? cur : next);
+  });
+  const [, again] = useReducer2((n) => n + 1, 0);
+  useEffect6(() => {
+    const onScroll = (e) => {
+      const panel = root.current;
+      const board = panel?.parentElement;
+      if (board && e.target instanceof Node && board.contains(e.target) && !panel.contains(e.target)) again();
+    };
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", again);
+    return () => {
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", again);
+    };
+  }, []);
+  const shown = at2 !== null;
+  useLayoutEffect10(() => {
+    if (shown) title.current?.focus({ preventScroll: true });
+  }, [shown]);
+  useLayoutEffect10(() => {
+    const panel = root.current;
+    return () => {
+      const mark = anchor.current;
+      if (panel?.contains(document.activeElement) && mark.isConnected) mark.focus({ preventScroll: true });
+    };
+  }, []);
+  useEffect6(() => {
+    const layer = pushLayer();
+    const onKey = (e) => {
+      if (e.key !== "Escape" || !isTopLayer(layer)) return;
+      e.stopImmediatePropagation();
+      onClose();
+    };
+    const onPress = (e) => {
+      if (!isTopLayer(layer)) return;
+      const target = e.target;
+      if (target && (root.current?.contains(target) || anchor.current.contains(target))) return;
+      onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPress, true);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPress, true);
+      popLayer(layer);
+    };
+  }, [onClose]);
+  const style = {
+    width: panelWidth(open.info),
+    left: at2?.left ?? 0,
+    top: at2?.top ?? 0,
+    ...at2 ? { "--hb-info-notch": `${at2.notch}px` } : { visibility: "hidden" }
+  };
+  return /* @__PURE__ */ jsxs51(
+    "div",
+    {
+      ref: root,
+      className: "hb-info-panel",
+      role: "dialog",
+      "aria-modal": "false",
+      "aria-labelledby": titleId,
+      "data-side": at2?.side,
+      style,
+      children: [
+        /* @__PURE__ */ jsx59("span", { className: "hb-info-panel-notch", "aria-hidden": "true" }),
+        /* @__PURE__ */ jsx59(BlockSlot.Provider, { value: slotOf(open.id), children: /* @__PURE__ */ jsx59(
+          InfoContent,
+          {
+            title: open.title,
+            meta: open.meta,
+            info: open.info,
+            compact: false,
+            onClose,
+            titleId,
+            titleRef: title,
+            act: open.act
+          }
+        ) })
+      ]
+    }
+  );
+}
+
+// src/core/info/InfoSheet.tsx
+import {
+  useContext as useContext37,
+  useEffect as useEffect7,
+  useId as useId7,
+  useLayoutEffect as useLayoutEffect11,
+  useRef as useRef16,
+  useState as useState26
+} from "react";
+import { jsx as jsx60, jsxs as jsxs52 } from "react/jsx-runtime";
+var SHEET_LEAVE_MS = 240;
+function BoardInfoSheet() {
+  const board = useContext37(InfoBoardContext);
+  const cur = board?.open;
+  const open = cur && cur.mode === "sheet" && cur.anchor.isConnected ? cur : null;
+  const last = useRef16(null);
+  if (open) last.current = open;
+  const [drawn2, setDrawn] = useState26(false);
+  useLayoutEffect11(() => {
+    if (open) setDrawn(true);
+  }, [open]);
+  const leaving = !open && drawn2;
+  useEffect7(() => {
+    if (!leaving) return;
+    if (lessMotion()) {
+      setDrawn(false);
+      return;
+    }
+    const timer = setTimeout(() => setDrawn(false), SHEET_LEAVE_MS);
+    return () => clearTimeout(timer);
+  }, [leaving]);
+  const shown = open ?? (leaving ? last.current : null);
+  if (!board || !shown) return null;
+  return /* @__PURE__ */ jsx60(InfoSheet, { open: shown, leaving, onClose: board.close }, shown.opening);
+}
+function dragCloses(dy, speed, height) {
+  const far = Math.max(48, Math.min(120, height / 3));
+  if (dy >= far) return true;
+  return dy >= 24 && speed > 0.5;
+}
+function scrollsOn2(style) {
+  return style === "auto" || style === "scroll" || style === "overlay";
+}
+function wayOf(dx, dy) {
+  return Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+}
+function holdsSwipe(target, layer, way) {
+  for (let el = target instanceof Element ? target : null; el && el !== layer; el = el.parentElement) {
+    const style = getComputedStyle(el);
+    if (way === "y" && scrollsOn2(style.overflowY) && el.scrollHeight > el.clientHeight + 1) return true;
+    if (way === "x" && scrollsOn2(style.overflowX) && el.scrollWidth > el.clientWidth + 1) return true;
+  }
+  return false;
+}
+var REST_MS = 80;
+function speedAtRelease(speed, restedMs) {
+  return restedMs > REST_MS ? 0 : speed;
+}
+function endAnimations(el) {
+  if (typeof el.getAnimations !== "function") return;
+  for (const running of el.getAnimations()) running.finish();
+}
+var TAB_STOPS = [
+  "a[href]",
+  "button:not([disabled])",
+  "input:not([disabled])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  "summary",
+  '[tabindex]:not([tabindex="-1"])'
+].join(", ");
+function tabStops(sheet) {
+  const all = Array.from(sheet.querySelectorAll(TAB_STOPS));
+  return all.filter((el) => typeof el.checkVisibility !== "function" || el.checkVisibility());
+}
+function keepTabInside(e, sheet) {
+  const stops = tabStops(sheet);
+  if (!stops.length) {
+    e.preventDefault();
+    return;
+  }
+  const at2 = stops.indexOf(document.activeElement);
+  const inside2 = sheet.contains(document.activeElement);
+  if (e.shiftKey && (at2 <= 0 || !inside2)) {
+    e.preventDefault();
+    stops[stops.length - 1].focus();
+  } else if (!e.shiftKey && (at2 === stops.length - 1 || !inside2)) {
+    e.preventDefault();
+    stops[0].focus();
+  }
+}
+var LINE_PX = 40;
+function scrollForKey(key, shift, height) {
+  const page = Math.round(height * 0.9);
+  if (key === " ") return shift ? -page : page;
+  if (key === "PageDown") return page;
+  if (key === "PageUp") return -page;
+  if (key === "ArrowDown") return LINE_PX;
+  if (key === "ArrowUp") return -LINE_PX;
+  if (key === "End") return Infinity;
+  if (key === "Home") return -Infinity;
+  return null;
+}
+function scrollDetailsByKey(e, sheet) {
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  const body = sheet.querySelector(".hb-info-body");
+  const focused = document.activeElement;
+  if (!body || !focused || !sheet.contains(focused) || body.contains(focused)) return;
+  if (e.key === " " && focused.closest("button")) return;
+  const by = scrollForKey(e.key, e.shiftKey, body.clientHeight);
+  if (by === null) return;
+  e.preventDefault();
+  const end = Math.max(0, body.scrollHeight - body.clientHeight);
+  body.scrollTop = Math.min(end, Math.max(0, body.scrollTop + by));
+}
+function InfoSheet({ open, leaving, onClose }) {
+  const layer = useRef16(null);
+  const sheet = useRef16(null);
+  const title = useRef16(null);
+  const titleId = useId7();
+  const anchor = useRef16(open.anchor);
+  anchor.current = open.anchor;
+  useLayoutEffect11(() => {
+    title.current?.focus({ preventScroll: true });
+  }, []);
+  const giveFocusBack = () => {
+    const mark = anchor.current;
+    if (sheet.current?.contains(document.activeElement) && mark.isConnected) mark.focus({ preventScroll: true });
+  };
+  useLayoutEffect11(() => {
+    if (leaving) giveFocusBack();
+  }, [leaving]);
+  useLayoutEffect11(() => {
+    const node = sheet.current;
+    return () => {
+      const mark = anchor.current;
+      if (node?.contains(document.activeElement) && mark.isConnected) mark.focus({ preventScroll: true });
+    };
+  }, []);
+  useEffect7(() => {
+    if (leaving) return;
+    const id = pushLayer();
+    const onKey = (e) => {
+      if (!isTopLayer(id)) return;
+      if (e.key === "Escape") {
+        e.stopImmediatePropagation();
+        onClose();
+      } else if (e.key === "Tab" && sheet.current) {
+        keepTabInside(e, sheet.current);
+      } else if (sheet.current) {
+        scrollDetailsByKey(e, sheet.current);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      popLayer(id);
+    };
+  }, [leaving, onClose]);
+  useEffect7(() => {
+    const el = layer.current;
+    if (!el) return;
+    let cameDown = null;
+    const onTouchStart = (e) => {
+      const finger = e.touches?.[0];
+      cameDown = finger ? { x: finger.clientX, y: finger.clientY } : null;
+    };
+    const onTouchMove = (e) => {
+      const finger = e.touches?.[0];
+      const way = cameDown && finger ? wayOf(finger.clientX - cameDown.x, finger.clientY - cameDown.y) : "y";
+      if (e.cancelable && !holdsSwipe(e.target, el, way)) e.preventDefault();
+    };
+    const onWheel = (e) => {
+      const turnedSideways = e.shiftKey && !e.deltaX;
+      const way = turnedSideways ? "x" : wayOf(e.deltaX, e.deltaY);
+      if (e.cancelable && !holdsSwipe(e.target, el, way)) e.preventDefault();
+    };
+    el.addEventListener("touchstart", onTouchStart, { passive: true });
+    el.addEventListener("touchmove", onTouchMove, { passive: false });
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      el.removeEventListener("touchstart", onTouchStart);
+      el.removeEventListener("touchmove", onTouchMove);
+      el.removeEventListener("wheel", onWheel);
+    };
+  }, []);
+  const drag = useRef16(null);
+  const onPointerDown = (e) => {
+    if (leaving || drag.current) return;
+    const target = e.target;
+    const onHead = target.closest(".hb-info-sheet-grab, .hb-info-head") !== null;
+    const onControl = target.closest("button, a") !== null;
+    if (!onHead || onControl) return;
+    if (sheet.current) endAnimations(sheet.current);
+    drag.current = { pointer: e.pointerId, startY: e.clientY, lastY: e.clientY, lastAt: e.timeStamp, speed: 0 };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const onPointerMove = (e) => {
+    const d = drag.current;
+    const el = sheet.current;
+    if (!d || !el || d.pointer !== e.pointerId) return;
+    const elapsed = Math.max(1, e.timeStamp - d.lastAt);
+    d.speed = (e.clientY - d.lastY) / elapsed;
+    d.lastY = e.clientY;
+    d.lastAt = e.timeStamp;
+    el.style.transition = "none";
+    el.style.transform = `translateY(${Math.max(0, e.clientY - d.startY)}px)`;
+  };
+  const onPointerEnd = (e) => {
+    const d = drag.current;
+    const el = sheet.current;
+    if (!d || !el || d.pointer !== e.pointerId) return;
+    drag.current = null;
+    el.style.transition = "";
+    const pulled = Math.max(0, e.clientY - d.startY);
+    const speed = speedAtRelease(d.speed, e.timeStamp - d.lastAt);
+    if (e.type !== "pointercancel" && dragCloses(pulled, speed, el.offsetHeight)) {
+      onClose();
+      return;
+    }
+    el.style.transform = "";
+  };
+  useLayoutEffect11(() => {
+    if (leaving && sheet.current) sheet.current.style.transform = "";
+  }, [leaving]);
+  const onDim = (e) => {
+    if (!leaving && e.target === e.currentTarget) onClose();
+  };
+  const sum = open.sum && (open.sum.value || open.sum.badge) ? /* @__PURE__ */ jsx60(SheetSum, { sum: open.sum }) : void 0;
+  return /* @__PURE__ */ jsx60(
+    "div",
+    {
+      ref: layer,
+      className: "hb-info-sheet-layer",
+      onClick: onDim,
+      ...leaving ? { "data-leaving": "", "aria-hidden": true } : {},
+      children: /* @__PURE__ */ jsxs52(
+        "div",
+        {
+          ref: sheet,
+          className: "hb-info-sheet",
+          role: "dialog",
+          "aria-modal": "true",
+          "aria-labelledby": titleId,
+          onPointerDown,
+          onPointerMove,
+          onPointerUp: onPointerEnd,
+          onPointerCancel: onPointerEnd,
+          children: [
+            /* @__PURE__ */ jsx60("span", { className: "hb-info-sheet-grab", "aria-hidden": "true" }),
+            /* @__PURE__ */ jsx60(BlockSlot.Provider, { value: slotOf(open.id), children: /* @__PURE__ */ jsx60(
+              InfoContent,
+              {
+                title: open.title,
+                meta: open.meta,
+                info: open.info,
+                compact: true,
+                onClose,
+                titleId,
+                titleRef: title,
+                act: open.act,
+                lead: sum
+              }
+            ) })
+          ]
+        }
+      )
+    }
+  );
+}
+function SheetSum({ sum }) {
+  const badge = sum.pick ? "hb-chip hb-opt-badge hb-opt-badge-pick" : "hb-chip hb-chip-plain hb-opt-badge";
+  return /* @__PURE__ */ jsxs52("div", { className: "hb-info-sum", children: [
+    sum.value && /* @__PURE__ */ jsxs52("div", { className: "hb-info-sum-figure", children: [
+      /* @__PURE__ */ jsx60("span", { className: "hb-info-sum-value", children: sum.value }),
+      sum.label && /* @__PURE__ */ jsx60("span", { className: "hb-info-sum-label", children: sum.label })
+    ] }),
+    sum.badge && /* @__PURE__ */ jsx60("span", { className: badge, children: sum.badge })
+  ] });
+}
+
+// src/blocks/story/layouts.ts
+var LAYOUTS = ["title", "section", "statement", "number", "points", "compare", "visual"];
+var SECTION_MAX = 32;
+var POINTS_MAX = 6;
+function layoutNamed(written) {
+  if (typeof written !== "string") return void 0;
+  const word = written.trim().toLowerCase();
+  return LAYOUTS.find((layout) => layout === word);
+}
+function isWordsOnly(slide) {
+  if (slide.children || slide.points) return false;
+  return slide.picture === void 0 || slide.picture.kind === "icon";
+}
+function pointsOf2(slide) {
+  if (slide.points) return slide.points;
+  if (slide.children?.length !== 1) return [];
+  const [only] = slide.children;
+  if (only.type !== "list" || only.title || only.items.length > POINTS_MAX) return [];
+  const points = [];
+  for (const row of only.items) {
+    const { title, subtitle, ...more } = row;
+    if (Object.keys(more).length > 0) return [];
+    if (subtitle) points.push({ head: title, detail: subtitle });
+    else points.push({ head: title });
+  }
+  return points;
+}
+function canBe(layout, slide) {
+  if (layout === "number") return slide.children === void 0 && slide.picture?.kind === "figure";
+  if (layout === "points") return pointsOf2(slide).length > 0;
+  if (layout === "compare") return slide.children?.length === 2;
+  if (layout === "visual") return slide.children !== void 0 || slide.picture !== void 0 && slide.picture.kind !== "icon" && slide.picture.kind !== "figure";
+  return isWordsOnly(slide);
+}
+function layoutOf(slide, index, count2) {
+  if (slide.layout && canBe(slide.layout, slide)) return slide.layout;
+  if (slide.cover) return "title";
+  if (isWordsOnly(slide)) {
+    if (index === 0 || index === count2 - 1) return "title";
+    if (!slide.text && !slide.picture && slide.title.length <= SECTION_MAX) return "section";
+    return "statement";
+  }
+  if (slide.children === void 0 && slide.picture?.kind === "figure") return "number";
+  if (pointsOf2(slide).length > 0 && (slide.children === void 0 || slide.points === void 0)) return "points";
+  if (slide.children?.length === 2 && slide.children[0].type === slide.children[1].type) return "compare";
+  return "visual";
+}
+var BESIDE_THE_WORDS = /* @__PURE__ */ new Set(["chart", "motion", "drawing", "video", "images", "heatmap", "layers", "flip", "calculator"]);
+function isBeside(slide) {
+  if (slide.points) return true;
+  if (slide.children) {
+    const [first] = slide.children;
+    if (first.type === "calculator" && first.chart) return false;
+    if (first.type === "flip" && first.cards.length > 4) return false;
+    return slide.children.length === 1 && BESIDE_THE_WORDS.has(first.type);
+  }
+  const kind = slide.picture?.kind;
+  return kind === "photo" || kind === "bars" || kind === "line";
+}
+function between(least, value, most) {
+  return Math.max(least, Math.min(most, value));
+}
+function unitOf3(width, shape) {
+  if (width <= 0) return 0.75;
+  if (shape === "tall") return between(0.9, width / 390, 1.2);
+  return width / 960;
+}
+var DRAWN_TO_MEASURE = /* @__PURE__ */ new Set(["chart", "motion", "heatmap", "layers", "simulate", "calculator", "drawing"]);
+var FEW_WORDS = /* @__PURE__ */ new Set(["kpis", "stat", "progress", "list", "callout", "quote", "streak", "text"]);
+function pixelOf(block, unit, shape, dense) {
+  let pixel;
+  if (shape === "tall") pixel = between(1, 1.05 * unit, 1.15);
+  else if (block.type === "chart" && (block.spec.type === "pie" || block.spec.type === "donut")) pixel = between(1, 1.05 * unit, 1.6);
+  else if (block.type === "flow") pixel = between(1, 1.6 * unit - 0.08 * unit * Math.max(0, block.nodes.length - 4), 2.4);
+  else if (DRAWN_TO_MEASURE.has(block.type)) pixel = between(1, 1.3 * unit, 1.6);
+  else if (block.type === "kpis" && block.items.length > 3) pixel = between(1.1, 1.6 * unit, 2.6);
+  else if (FEW_WORDS.has(block.type)) pixel = between(1.25, 1.9 * unit, 3);
+  else pixel = between(1, 1.3 * unit, 2.2);
+  if (dense) pixel = Math.max(1, pixel * 0.85);
+  return Math.round(pixel * 100) / 100;
+}
+function fittedTo(shape, blocks) {
+  if (shape === "tall") return blocks;
+  return blocks.map((block) => {
+    if (block.type === "flow" && block.direction === "down" && block.nodes.length <= 6) return { ...block, direction: "right" };
+    return block;
+  });
+}
+function timelineSet(block) {
+  if (block.type !== "timeline") return void 0;
+  const stops = block.groups.reduce((sum, group) => sum + group.items.length, 0);
+  if (stops > 12) return "packed";
+  if (stops > 6) return "crowded";
+  if (stops > 3) return "two";
+  return "one";
+}
+function roomOf(height, shape, beside, blocks, dense) {
+  if (shape === "tall") return 240;
+  let share = 0.42;
+  if (beside) share = 0.56;
+  else if (blocks > 1) share = 0.34;
+  if (dense) share *= 0.8;
+  return Math.round(between(150, height * share, 560));
+}
+function figureUnits(text, shape) {
+  let size = 72;
+  if (text.length <= 6) size = 156;
+  else if (text.length <= 9) size = 132;
+  else if (text.length <= 12) size = 100;
+  if (shape === "tall") return Math.round(size * 0.55);
+  return size;
+}
+
+// src/blocks/story/show.ts
+var STAY_MIN_MS = 4500;
+var STAY_MAX_MS = 14e3;
+var MS_A_CHARACTER = 45;
+var BLOCKS_MS = 4e3;
+var FILM_MS = 9500;
+var ROW_FIRST_MS = 300;
+var ROW_STEP_MS = 350;
+var ROW_ARRIVES_MS = 450;
+var ROW_TURNS_MAX = 10;
+var ROWS_READ_MS = 2e3;
+function rowsArriveMs(slide) {
+  let most = 0;
+  for (const block of slide.children ?? []) {
+    if (block.type !== "list") continue;
+    let rows = block.items.length;
+    if (block.title) rows += 1;
+    most = Math.max(most, rows);
+  }
+  if (most === 0) return 0;
+  const turns = Math.min(most, ROW_TURNS_MAX);
+  return ROW_FIRST_MS + (turns - 1) * ROW_STEP_MS + ROW_ARRIVES_MS;
+}
+function stayMs(slide) {
+  const read = (slide.title.length + (slide.text?.length ?? 0)) * MS_A_CHARACTER;
+  let stay = read;
+  if (slide.children?.some((block) => block.type === "motion")) stay = read + FILM_MS;
+  else if (slide.children) stay = read + Math.max(BLOCKS_MS, rowsArriveMs(slide) + ROWS_READ_MS);
+  return Math.max(STAY_MIN_MS, Math.min(STAY_MAX_MS, stay));
+}
+function pointMs(point) {
+  return 1400 + (point.head.length + (point.detail?.length ?? 0)) * MS_A_CHARACTER;
+}
+function playMs(slide) {
+  let whole2 = stayMs(slide);
+  for (const point of pointsOf2(slide).slice(0, -1)) whole2 += pointMs(point);
+  return whole2;
+}
+function colourParts(colour) {
+  const found = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+))?\s*\)$/.exec(colour.trim());
+  if (!found) return null;
+  let alpha = 1;
+  if (found[4] !== void 0) alpha = Number(found[4]);
+  return [Number(found[1]), Number(found[2]), Number(found[3]), alpha];
+}
+function isSolid(background) {
+  const parts2 = colourParts(background);
+  if (parts2) return parts2[3] === 1;
+  if (!background || background === "transparent") return false;
+  const alpha = /\/\s*([\d.]+%?)\s*\)$/.exec(background);
+  if (!alpha) return true;
+  return alpha[1] === "1" || alpha[1] === "100%";
+}
+function isLight(colour) {
+  const parts2 = colourParts(colour);
+  if (!parts2) return false;
+  const [red, green, blue] = parts2;
+  return (red * 299 + green * 587 + blue * 114) / 1e3 > 140;
+}
+function groundOf(backgroundsGoingUp, textColour) {
+  for (const background of backgroundsGoingUp) {
+    if (isSolid(background)) return background;
+  }
+  if (isLight(textColour)) return "#111214";
+  return "#ffffff";
+}
+function backgroundsAbove(el) {
+  const found = [];
+  for (let at2 = el; at2; at2 = at2.parentElement) found.push(getComputedStyle(at2).backgroundColor);
+  return found;
+}
+
+// src/blocks/video/place.ts
+import { createContext as createContext12 } from "react";
+var BookPage = createContext12(null);
+var VideoStarts = createContext12(null);
+
+// src/blocks/story/themes.ts
+var THEMES = [
+  { theme: "plain", name: "Plain" },
+  { theme: "ink", name: "Ink" },
+  { theme: "paper", name: "Paper" },
+  { theme: "signal", name: "Signal" }
+];
+var THEME_WORDS = {
+  "light": "plain",
+  "white": "plain",
+  "default": "plain",
+  "minimal": "plain",
+  "report": "plain",
+  "dark": "ink",
+  "black": "ink",
+  "night": "ink",
+  "pitch": "ink",
+  "serif": "paper",
+  "warm": "paper",
+  "book": "paper",
+  "classic": "paper",
+  "history": "paper",
+  "bold": "signal",
+  "blue": "signal",
+  "keynote": "signal",
+  "talk": "signal"
+};
+function themeOf(written) {
+  if (typeof written !== "string") return void 0;
+  const word = written.trim().toLowerCase();
+  const known = THEMES.find((one) => one.theme === word);
+  if (known) return known.theme;
+  if (Object.hasOwn(THEME_WORDS, word)) return THEME_WORDS[word];
+  return void 0;
+}
+var NUMBER_BLOCKS = /* @__PURE__ */ new Set(["chart", "kpis", "stat", "table", "progress", "motion", "heatmap", "calculator", "simulate"]);
+function showsNumbers(slide) {
+  if (slide.children) return slide.children.some((block) => NUMBER_BLOCKS.has(block.type));
+  const kind = slide.picture?.kind;
+  return kind === "figure" || kind === "bars" || kind === "line";
+}
+function firstTheme(story) {
+  if (story.theme) return story.theme;
+  const told = story.slides.filter((slide) => !slide.cover);
+  const counted = told.filter(showsNumbers).length;
+  if (counted * 2 < told.length) return "paper";
+  return "plain";
+}
+function isFlooded(theme, layout) {
+  return theme === "signal" && (layout === "title" || layout === "section" || layout === "number");
+}
+
+// src/blocks/story/ThemePicker.tsx
+import { useEffect as useEffect8, useId as useId8, useRef as useRef17, useState as useState27 } from "react";
+import { jsx as jsx61, jsxs as jsxs53 } from "react/jsx-runtime";
+function ThemePicker({ theme, pick }) {
+  const [open, setOpen] = useState27(false);
+  const box = useRef17(null);
+  const button = useRef17(null);
+  const id = useId8();
+  useEffect8(() => {
+    if (!open) return;
+    const outside = (event) => {
+      if (!box.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [open]);
+  function onKey(event) {
+    if (event.key !== "Escape" || !open) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setOpen(false);
+    button.current?.focus();
+  }
+  return /* @__PURE__ */ jsxs53("div", { className: "hb-story-themes", ref: box, onKeyDown: onKey, children: [
+    /* @__PURE__ */ jsx61(
+      "button",
+      {
+        type: "button",
+        className: "hb-story-present",
+        ref: button,
+        "aria-expanded": open,
+        "aria-controls": id,
+        onClick: () => setOpen(!open),
+        children: "Theme"
+      }
+    ),
+    open && /* @__PURE__ */ jsx61("div", { className: "hb-story-theme-row", id, role: "group", "aria-label": "Theme of this story", children: THEMES.map((choice) => /* @__PURE__ */ jsxs53(
+      "button",
+      {
+        type: "button",
+        className: "hb-story-theme",
+        "aria-pressed": choice.theme === theme,
+        onClick: () => pick(choice.theme),
+        children: [
+          /* @__PURE__ */ jsx61("span", { className: "hb-story-swatch", "data-swatch": choice.theme, "aria-hidden": "true", children: "Aa" }),
+          choice.name
+        ]
+      },
+      choice.theme
+    )) })
+  ] });
+}
+
+// src/lib/keys.ts
+function usesArrowKeys(focused) {
+  const tag = focused.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "VIDEO") return true;
+  return focused.isContentEditable === true;
+}
+
+// src/blocks/story/Story.tsx
+import { Fragment as Fragment22, jsx as jsx62, jsxs as jsxs54 } from "react/jsx-runtime";
+var REST_MS2 = 110;
+var DRAW_MS = 1600;
+var DRAW_AFTER_MS = 200;
+var ALL = 99;
+var TALL_UNDER = 560;
+function place(index) {
+  return { "--hb-story-i": index };
+}
+function showSlides(stack2, progress) {
+  Array.from(stack2.children).forEach((slide, i) => {
+    slide.style.setProperty("--hb-story-shown", String(shownAt(i, progress)));
+  });
+}
+function fillTheScreen(then) {
+  const page = document.documentElement;
+  if (typeof page.requestFullscreen !== "function" || document.fullscreenElement) {
+    then(false);
+    return;
+  }
+  let settled = false;
+  const settle = (filled) => {
+    if (settled) return;
+    settled = true;
+    window.clearTimeout(timer);
+    then(filled);
+  };
+  const timer = window.setTimeout(() => settle(false), SCREEN_WAIT_MS);
+  page.requestFullscreen().then(() => settle(true), () => settle(false));
+}
+var SCREEN_WAIT_MS = 800;
+var IDLE_MS = 2500;
+var USES_KEYS = "button, a, summary, [role=button], [role=slider], [role=checkbox], [role=switch], [role=radio], [role=tab], [role=option]";
+function Story(block) {
+  const [picked, setPicked] = useStoredValue({
+    door: "identity",
+    field: ".theme",
+    initial: () => null,
+    revive: (saved) => themeOf(saved) ?? null,
+    stored: (value) => value
+  });
+  return /* @__PURE__ */ jsx62(Deck, { ...block, theme: picked ?? firstTheme(block), pickTheme: (theme) => setPicked(theme, true) });
+}
+function Deck({ title, slides, transition, draw, theme, pickTheme, showing, onLeave }) {
+  const root = useRef18(null);
+  const screen = useRef18(null);
+  const track = useRef18(null);
+  const stack2 = useRef18(null);
+  const [at2, setAt] = useState28(showing?.startAt ?? 0);
+  const [arrival, setArrival] = useState28({ how: "forward", left: null });
+  const [out, setOut] = useState28(ALL);
+  const [stage, setStage] = useState28({ shape: "wide", width: 0, height: 0 });
+  const [shown, setShown] = useState28(null);
+  const [closed, setClosed] = useState28(0);
+  const [playing, setPlaying] = useState28(false);
+  const [idle, setIdle] = useState28(false);
+  const layer = useRef18(0);
+  const pressedUnderALayer = useRef18(false);
+  const pageTookTheKey = useRef18(false);
+  const filled = useRef18(showing?.filled ?? false);
+  const count2 = slides.length;
+  const resting = Math.min(at2, count2 - 1);
+  const fullScreen = showing !== void 0;
+  const layouts = slides.map((slide, i) => layoutOf(slide, i, count2));
+  const points = pointsOf2(slides[resting]).length;
+  const pointsOut = Math.min(out, points);
+  const restingNow = useRef18(resting);
+  restingNow.current = resting;
+  const leaveNow = useRef18(leave);
+  leaveNow.current = leave;
+  const startAt = showing?.startAt;
+  useLayoutEffect12(() => {
+    const box = screen.current;
+    if (startAt === void 0 || !box) return;
+    if (typeof box.showModal === "function") {
+      if (!box.open) box.showModal();
+    } else {
+      box.setAttribute("open", "");
+    }
+    const el = track.current;
+    if (el) {
+      el.scrollLeft = startAt * el.clientWidth;
+      el.focus({ preventScroll: true });
+    }
+    const mine = pushLayer();
+    layer.current = mine;
+    const keepOpenUnderALayer = (event) => {
+      if (event.key === "Escape" && !isTopLayer(mine)) event.preventDefault();
+    };
+    const noteWhatItMeets = () => {
+      pressedUnderALayer.current = !isTopLayer(mine);
+    };
+    window.addEventListener("keydown", keepOpenUnderALayer, true);
+    window.addEventListener("pointerdown", noteWhatItMeets, true);
+    return () => {
+      window.removeEventListener("keydown", keepOpenUnderALayer, true);
+      window.removeEventListener("pointerdown", noteWhatItMeets, true);
+      popLayer(mine);
+      if (typeof box.close === "function" && box.open) box.close();
+    };
+  }, [startAt]);
+  useEffect9(() => {
+    if (startAt === void 0) return;
+    let videoHadIt = false;
+    const changed = () => {
+      const box = screen.current;
+      const onVideo = document.fullscreenElement !== null && box?.contains(document.fullscreenElement) === true;
+      const afterVideo = videoHadIt;
+      videoHadIt = onVideo;
+      if (onVideo) return;
+      if (!document.fullscreenElement) {
+        const was = filled.current;
+        filled.current = false;
+        if (was && !afterVideo && isTopLayer(layer.current) && !box?.querySelector("[aria-expanded=true][aria-controls]")) leaveNow.current();
+      } else if (!filled.current && box?.open && typeof box.showModal === "function") {
+        filled.current = true;
+        box.close();
+        box.showModal();
+        track.current?.focus({ preventScroll: true });
+      }
+    };
+    document.addEventListener("fullscreenchange", changed);
+    return () => {
+      document.removeEventListener("fullscreenchange", changed);
+      if (filled.current && document.fullscreenElement) document.exitFullscreen().catch(() => {
+      });
+    };
+  }, [startAt]);
+  useEffect9(() => {
+    const box = screen.current;
+    if (startAt === void 0 || !box) return;
+    let timer = 0;
+    const wake = () => {
+      setIdle(false);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setIdle(true), IDLE_MS);
+    };
+    wake();
+    box.addEventListener("pointermove", wake);
+    box.addEventListener("pointerdown", wake);
+    return () => {
+      window.clearTimeout(timer);
+      box.removeEventListener("pointermove", wake);
+      box.removeEventListener("pointerdown", wake);
+    };
+  }, [startAt]);
+  useLayoutEffect12(() => {
+    const el = track.current;
+    const card = el?.parentElement;
+    if (!el || !card) return;
+    const measure = () => {
+      const room = card.clientWidth;
+      if (room <= 0) return;
+      let shape = "wide";
+      if (room < TALL_UNDER) shape = "tall";
+      card.dataset.shape = shape;
+      const width = el.clientWidth, height = el.clientHeight;
+      setStage((before) => {
+        if (before.shape === shape && before.width === width && before.height === height) return before;
+        return { shape, width, height };
+      });
+      el.scrollLeft = restingNow.current * width;
+    };
+    measure();
+    if (typeof ResizeObserver !== "function") return;
+    const watch = new ResizeObserver(measure);
+    watch.observe(card);
+    return () => watch.disconnect();
+  }, []);
+  useEffect9(() => {
+    const el = track.current;
+    if (!el) return;
+    let timer = 0;
+    const settle = () => {
+      const to = slideAt(el.scrollLeft, el.clientWidth, count2);
+      if (to === restingNow.current) return;
+      setArrival({ how: "swipe", left: null });
+      setOut(ALL);
+      setAt(to);
+    };
+    const onScroll = () => {
+      if (stack2.current) showSlides(stack2.current, progressOf(el.scrollLeft, el.clientWidth, 0));
+      window.clearTimeout(timer);
+      timer = window.setTimeout(settle, REST_MS2);
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      window.clearTimeout(timer);
+    };
+  }, [count2]);
+  useLayoutEffect12(() => {
+    const el = track.current;
+    if (!el || !stack2.current) return;
+    showSlides(stack2.current, progressOf(el.scrollLeft, el.clientWidth, resting));
+  }, [count2, resting]);
+  function go(index, how = "jump") {
+    const to = Math.max(0, Math.min(count2 - 1, index));
+    if (to !== resting) setArrival({ how, left: resting });
+    if (how === "forward" && fullScreen) setOut(1);
+    else setOut(ALL);
+    setAt(to);
+    const el = track.current;
+    if (!el) return;
+    const focused = document.activeElement;
+    if (to !== resting && focused && focused !== el && el.contains(focused)) el.focus({ preventScroll: true });
+    el.scrollLeft = to * el.clientWidth;
+  }
+  function next() {
+    if (fullScreen && pointsOut < points) setOut(pointsOut + 1);
+    else if (resting < count2 - 1) go(resting + 1, "forward");
+  }
+  function previous() {
+    if (fullScreen && points > 1 && pointsOut > 1) setOut(pointsOut - 1);
+    else if (resting > 0) go(resting - 1, "back");
+  }
+  let wait = stayMs(slides[resting]);
+  if (pointsOut < points) wait = pointMs(pointsOf2(slides[resting])[pointsOut - 1]);
+  useEffect9(() => {
+    if (!playing) return;
+    let timer = window.setTimeout(moveOn, wait);
+    function moveOn() {
+      const onVideo = stack2.current?.querySelector('.hb-video[data-playing="true"]:not([data-ended="true"])');
+      if (document.hidden || onVideo || !isTopLayer(layer.current)) timer = window.setTimeout(moveOn, 1e3);
+      else if (resting >= count2 - 1 && pointsOut >= points) setPlaying(false);
+      else next();
+    }
+    return () => window.clearTimeout(timer);
+  }, [playing, resting, count2, wait, pointsOut, points]);
+  function onKey(event) {
+    if (event.defaultPrevented && !pageTookTheKey.current) return;
+    const target = event.target;
+    if (usesArrowKeys(target)) return;
+    if (event.key === "ArrowRight") next();
+    else if (event.key === "ArrowLeft") previous();
+    else if (!fullScreen) return;
+    else if (event.key === "PageDown") next();
+    else if (event.key === "PageUp") previous();
+    else if (event.key === "Home" && !target.closest(USES_KEYS)) go(0);
+    else if (event.key === "End" && !target.closest(USES_KEYS)) go(count2 - 1);
+    else if ((event.key === " " || event.key === "Enter") && !target.closest(USES_KEYS)) {
+      if (event.shiftKey) previous();
+      else next();
+    } else return;
+    event.preventDefault();
+  }
+  function onTap(event) {
+    if (!fullScreen || event.defaultPrevented) return;
+    if (pressedUnderALayer.current && isTopLayer(layer.current)) return;
+    const target = event.target;
+    if (target.closest("button, a, input, select, textarea, summary, .hb-story-block")) return;
+    if (window.getSelection()?.toString()) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    if (event.clientX - box.left < box.width / 3) previous();
+    else next();
+  }
+  function present() {
+    const el = root.current;
+    if (!el) return;
+    const ground = groundOf(backgroundsAbove(el.parentElement ?? el), getComputedStyle(el.parentElement ?? el).color);
+    fillTheScreen((whole2) => setShown({ startAt: resting, ground, filled: whole2 }));
+  }
+  function leftFullScreen(leftOn) {
+    setShown(null);
+    setClosed(closed + 1);
+    go(leftOn);
+    root.current?.scrollIntoView?.({ block: "nearest" });
+  }
+  function leave() {
+    onLeave?.(resting);
+  }
+  const stopPlaying = useCallback5(() => setPlaying(false), []);
+  function playOrPause() {
+    if (!playing && resting >= count2 - 1) go(0);
+    setPlaying(!playing);
+  }
+  const name = title ?? "Story";
+  let sections = 0;
+  const slideViews = slides.map((slide, i) => {
+    if (layouts[i] === "section") sections += 1;
+    const on = i === resting && shown === null;
+    let pointsHere = ALL;
+    if (on && fullScreen) pointsHere = pointsOut;
+    return /* @__PURE__ */ jsx62(
+      Slide,
+      {
+        slide,
+        on,
+        index: i,
+        count: count2,
+        deckTitle: title,
+        layout: layouts[i],
+        section: sections,
+        stage,
+        out: pointsHere,
+        steps: fullScreen,
+        arrival: on ? arrival.how : void 0,
+        leaving: arrival.left === i && i !== resting,
+        theme,
+        draw
+      },
+      `${i}-${closed}`
+    );
+  });
+  const flooded = isFlooded(theme, layouts[resting]);
+  let className = "hb-story";
+  if (fullScreen) className = "hb-story hb-story-showing";
+  let cardClass = "hb-story-card";
+  if (theme === "ink" || flooded) cardClass = "hb-story-card dark";
+  let trackKeys = onKey;
+  if (fullScreen) trackKeys = void 0;
+  const opensWithItsTitle = slides[0].cover || layouts[0] === "title";
+  let said = `Slide ${resting + 1} of ${count2}: ${slides[resting].title}`;
+  if (fullScreen && points > 1) said += `, point ${pointsOut} of ${points}`;
+  const story = /* @__PURE__ */ jsxs54("div", { className, "data-at": resting, "data-playing": playing, "data-deck": theme, "data-flood": flooded, "data-idle": fullScreen && idle, ref: root, children: [
+    title && !fullScreen && !opensWithItsTitle && /* @__PURE__ */ jsx62("div", { className: "hb-card-title", children: title }),
+    /* @__PURE__ */ jsxs54("div", { className: cardClass, role: "group", "aria-roledescription": "story", "aria-label": name, children: [
+      /* @__PURE__ */ jsxs54("div", { className: "hb-story-progress", children: [
+        slides.map((slide, i) => {
+          let piece = "hb-story-seg";
+          if (i < resting || i === resting && !playing) piece = "hb-story-seg hb-story-seg-done";
+          if (i === resting && playing) piece = "hb-story-seg hb-story-seg-filling";
+          return /* @__PURE__ */ jsx62(
+            "button",
+            {
+              type: "button",
+              className: piece,
+              style: { "--hb-story-stay": `${playMs(slides[resting])}ms` },
+              "aria-label": `Slide ${i + 1} of ${count2}: ${slide.title}`,
+              "aria-current": i === resting,
+              onClick: () => go(i)
+            },
+            i
+          );
+        }),
+        fullScreen && /* @__PURE__ */ jsx62("button", { type: "button", className: "hb-story-arrow hb-story-close", "aria-label": "Close", onClick: leave, children: /* @__PURE__ */ jsx62(Cross, {}) })
+      ] }),
+      /* @__PURE__ */ jsxs54(
+        "div",
+        {
+          className: "hb-story-track",
+          ref: track,
+          role: "group",
+          tabIndex: 0,
+          onKeyDown: trackKeys,
+          onClick: onTap,
+          "data-transition": transition ?? "slide",
+          style: { "--hb-story-count": count2, "--hb-story-u": `${unitOf3(stage.width, stage.shape)}px` },
+          "aria-label": `${name}. The arrow keys move between slides.`,
+          children: [
+            /* @__PURE__ */ jsx62(VideoStarts.Provider, { value: stopPlaying, children: /* @__PURE__ */ jsx62("div", { className: "hb-story-stack", ref: stack2, children: slideViews }) }),
+            slides.map((_, i) => /* @__PURE__ */ jsx62("div", { className: "hb-story-pane", style: { gridColumn: i + 1 }, "aria-hidden": "true" }, i))
+          ]
+        }
+      ),
+      /* @__PURE__ */ jsx62("span", { className: "hb-story-live", "aria-live": "polite", children: said }),
+      /* @__PURE__ */ jsxs54("div", { className: "hb-story-nav", children: [
+        /* @__PURE__ */ jsxs54("span", { className: "hb-story-count", "aria-hidden": "true", children: [
+          resting + 1,
+          " of ",
+          count2
+        ] }),
+        /* @__PURE__ */ jsx62(ThemePicker, { theme, pick: pickTheme }),
+        !fullScreen && /* @__PURE__ */ jsxs54("button", { type: "button", className: "hb-story-present", onClick: present, children: [
+          /* @__PURE__ */ jsx62(Corners, {}),
+          "Present"
+        ] }),
+        fullScreen && /* @__PURE__ */ jsx62("button", { type: "button", className: "hb-story-present", "aria-pressed": playing, onClick: playOrPause, children: playing ? "Pause" : "Play" }),
+        /* @__PURE__ */ jsx62("button", { type: "button", className: "hb-story-arrow", "aria-label": "Previous slide", disabled: resting === 0 && (!fullScreen || pointsOut <= 1), onClick: previous, children: /* @__PURE__ */ jsx62(Chevron, { back: true }) }),
+        /* @__PURE__ */ jsx62("button", { type: "button", className: "hb-story-arrow", "aria-label": "Next slide", disabled: resting === count2 - 1 && pointsOut >= points, onClick: next, children: /* @__PURE__ */ jsx62(Chevron, {}) })
+      ] })
+    ] }),
+    shown && /* @__PURE__ */ jsx62(
+      Deck,
+      {
+        title,
+        type: "story",
+        slides,
+        transition,
+        draw,
+        theme,
+        pickTheme,
+        showing: shown,
+        onLeave: leftFullScreen
+      }
+    )
+  ] });
+  if (!showing) return story;
+  return /* @__PURE__ */ jsx62(InfoBoard, { boardRef: screen, children: /* @__PURE__ */ jsxs54(
+    "dialog",
+    {
+      className: "hb-story-show",
+      ref: screen,
+      tabIndex: -1,
+      "aria-label": name,
+      "data-overlay-surface": "",
+      style: { "--hb-story-ground": showing.ground },
+      onKeyDownCapture: (event) => {
+        const plain2 = !event.ctrlKey && !event.metaKey && !event.altKey;
+        pageTookTheKey.current = event.defaultPrevented && plain2 && (event.key === "PageDown" || event.key === "PageUp");
+      },
+      onKeyDown: (event) => {
+        if (!event.target.closest("[role=dialog]")) onKey(event);
+      },
+      onCancel: (event) => {
+        event.preventDefault();
+        if (screen.current?.contains(document.fullscreenElement)) document.exitFullscreen().catch(() => {
+        });
+        else leave();
+      },
+      onClose: (event) => {
+        if (!event.currentTarget.open) leave();
+      },
+      children: [
+        /* @__PURE__ */ jsx62(DetailsOfThisSlide, { at: resting }),
+        story,
+        /* @__PURE__ */ jsx62(BoardInfoPanel, {}),
+        /* @__PURE__ */ jsx62(BoardInfoSheet, {})
+      ]
+    }
+  ) });
+}
+function DetailsOfThisSlide({ at: at2 }) {
+  const { close } = useInfoBoard();
+  useEffect9(() => close(), [at2, close]);
+  return null;
+}
+function Cross() {
+  return /* @__PURE__ */ jsx62(
+    "svg",
+    {
+      width: "16",
+      height: "16",
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: "currentColor",
+      strokeWidth: "2",
+      strokeLinecap: "round",
+      "aria-hidden": "true",
+      children: /* @__PURE__ */ jsx62("path", { d: "M6 6l12 12M18 6 6 18" })
+    }
+  );
+}
+function Corners() {
+  return /* @__PURE__ */ jsx62(
+    "svg",
+    {
+      width: "14",
+      height: "14",
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: "currentColor",
+      strokeWidth: "2",
+      strokeLinecap: "round",
+      strokeLinejoin: "round",
+      "aria-hidden": "true",
+      children: /* @__PURE__ */ jsx62("path", { d: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" })
+    }
+  );
+}
+function Chevron({ back = false }) {
+  let path = "m9 5 7 7-7 7";
+  if (back) path = "m15 5-7 7 7 7";
+  return /* @__PURE__ */ jsx62(
+    "svg",
+    {
+      width: "16",
+      height: "16",
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: "currentColor",
+      strokeWidth: "2",
+      strokeLinecap: "round",
+      strokeLinejoin: "round",
+      "aria-hidden": "true",
+      children: /* @__PURE__ */ jsx62("path", { d: path })
+    }
+  );
+}
+function contentBottom(body) {
+  let bottom = 0;
+  for (const part2 of body.querySelectorAll(":scope > *, :scope > .hb-story-blocks > *")) {
+    if (part2.classList.contains("hb-story-blocks")) continue;
+    bottom = Math.max(bottom, part2.offsetTop + part2.offsetHeight);
+  }
+  return bottom;
+}
+function Slide({ slide, on, index, count: count2, deckTitle, layout, section, stage, out, steps, arrival, leaving, theme, draw }) {
+  const body = useRef18(null);
+  const [fit, setFit] = useState28("fits");
+  const dense = fit !== "fits";
+  const [resized, setResized] = useState28(0);
+  useEffect9(() => {
+    setFit("fits");
+  }, [stage.width, stage.height, theme]);
+  useEffect9(() => {
+    const el = body.current;
+    if (!on || !el || typeof ResizeObserver !== "function") return;
+    const watch = new ResizeObserver(() => setResized((times) => times + 1));
+    for (const part2 of el.querySelectorAll(":scope > *, :scope > .hb-story-blocks > *")) watch.observe(part2);
+    return () => watch.disconnect();
+  }, [on, slide]);
+  useEffect9(() => {
+    if (fit === "scrolls" || stage.width === 0) return;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        const el = body.current;
+        if (!el) return;
+        const tooTall = contentBottom(el) > el.clientHeight + 2;
+        if (fit === "fits" && (tooTall || el.scrollWidth > el.clientWidth + 2)) setFit("dense");
+        else if (fit === "dense" && tooTall) setFit("scrolls");
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [fit, on, stage.width, stage.height, theme, resized]);
+  const points = pointsOf2(slide);
+  const beside = isBeside(slide);
+  const words = slide.text && /* @__PURE__ */ jsx62("p", { className: "hb-story-text", children: /* @__PURE__ */ jsx62(InlineText, { text: slide.text }) });
+  const button = slide.button && /* @__PURE__ */ jsx62(SlideButton, { button: slide.button, on });
+  let inside2;
+  if (layout === "number" && slide.picture?.kind === "figure") {
+    const { value, unit, label: label2 } = slide.picture;
+    const size = { "--hb-story-size": figureUnits(formatWithUnit(value, unit), stage.shape) };
+    inside2 = /* @__PURE__ */ jsxs54(Fragment22, { children: [
+      /* @__PURE__ */ jsx62("h3", { className: "hb-story-title", children: slide.title }),
+      /* @__PURE__ */ jsxs54("div", { className: "hb-story-figure", style: size, children: [
+        /* @__PURE__ */ jsx62("span", { className: "hb-story-figure-number", children: /* @__PURE__ */ jsx62(Counting, { to: value, unit, on }) }),
+        /* @__PURE__ */ jsx62("span", { className: "hb-story-figure-rule", "aria-hidden": "true" }),
+        label2 && /* @__PURE__ */ jsx62("span", { className: "hb-story-figure-label", children: label2 })
+      ] }),
+      words,
+      button
+    ] });
+  } else if (layout === "title" || layout === "section" || layout === "statement") {
+    inside2 = /* @__PURE__ */ jsxs54("div", { className: "hb-story-words", children: [
+      slide.picture?.kind === "icon" && /* @__PURE__ */ jsx62(IconPicture, { icon: slide.picture.icon }),
+      layout === "section" && /* @__PURE__ */ jsx62("span", { className: "hb-story-section", "aria-hidden": "true", children: String(section).padStart(2, "0") }),
+      layout === "title" && slide.picture?.kind !== "icon" && /* @__PURE__ */ jsx62("span", { className: "hb-story-words-rule", "aria-hidden": "true" }),
+      /* @__PURE__ */ jsx62("h3", { className: "hb-story-title", children: slide.title }),
+      words,
+      slide.by && /* @__PURE__ */ jsx62("p", { className: "hb-story-by", children: slide.by }),
+      button
+    ] });
+  } else if (layout === "points") {
+    inside2 = /* @__PURE__ */ jsxs54(Fragment22, { children: [
+      /* @__PURE__ */ jsx62("h3", { className: "hb-story-title", children: slide.title }),
+      words,
+      /* @__PURE__ */ jsx62(Points, { points, out, steps }),
+      button
+    ] });
+  } else {
+    const room = roomOf(stage.height, stage.shape, beside || layout === "compare", slide.children?.length ?? 1, dense);
+    const blocks = fittedTo(stage.shape, slide.children ?? []);
+    const drawn2 = draw(blocks);
+    inside2 = /* @__PURE__ */ jsxs54(Fragment22, { children: [
+      /* @__PURE__ */ jsxs54("div", { className: "hb-story-words", children: [
+        /* @__PURE__ */ jsx62("h3", { className: "hb-story-title", children: slide.title }),
+        words,
+        slide.points && /* @__PURE__ */ jsx62(Points, { points: slide.points, out, steps }),
+        beside && button
+      ] }),
+      /* @__PURE__ */ jsx62("div", { className: "hb-story-blocks", children: /* @__PURE__ */ jsx62(SlideOn.Provider, { value: on, children: /* @__PURE__ */ jsxs54(SlideRoom.Provider, { value: stage.height > 0 ? room : null, children: [
+        drawn2.map((block, i) => /* @__PURE__ */ jsx62(
+          "div",
+          {
+            className: "hb-story-block",
+            "data-kind": blocks[i].type,
+            "data-timeline": timelineSet(blocks[i]),
+            style: { "--hb-px": `${pixelOf(blocks[i], unitOf3(stage.width, stage.shape), stage.shape, dense)}px` },
+            children: block
+          },
+          i
+        )),
+        !slide.children && slide.picture && /* @__PURE__ */ jsx62("div", { className: "hb-story-stage", "data-kind": slide.picture.kind, children: /* @__PURE__ */ jsx62(Picture2, { picture: slide.picture, on }) })
+      ] }) }) }),
+      !beside && button
+    ] });
+  }
+  return /* @__PURE__ */ jsxs54(
+    "section",
+    {
+      className: "hb-story-slide",
+      "data-on": on,
+      "data-layout": layout,
+      "data-beside": layout === "visual" && beside,
+      "data-dense": dense,
+      "data-scrolls": fit === "scrolls",
+      "data-arrival": arrival,
+      "data-leaving": leaving,
+      "aria-hidden": !on,
+      inert: !on,
+      "aria-label": `Slide ${index + 1} of ${count2}`,
+      children: [
+        /* @__PURE__ */ jsx62("div", { className: "hb-story-body", ref: body, children: inside2 }),
+        layout !== "title" && /* @__PURE__ */ jsxs54("div", { className: "hb-story-footer", "aria-hidden": "true", children: [
+          /* @__PURE__ */ jsx62("span", { children: deckTitle }),
+          /* @__PURE__ */ jsx62("span", { children: index + 1 })
+        ] })
+      ]
+    }
+  );
+}
+function Points({ points, out, steps }) {
+  return /* @__PURE__ */ jsx62("ul", { className: "hb-story-points", "data-many": points.length > 4, "data-steps": steps, children: points.map((point, i) => /* @__PURE__ */ jsxs54("li", { className: "hb-story-point", "data-out": i < out, style: place(i), children: [
+    /* @__PURE__ */ jsx62("span", { className: "hb-story-point-head", children: /* @__PURE__ */ jsx62(InlineText, { text: point.head }) }),
+    point.detail && /* @__PURE__ */ jsx62("span", { className: "hb-story-point-detail", children: /* @__PURE__ */ jsx62(InlineText, { text: point.detail }) })
+  ] }, i)) });
+}
+function SlideButton({ button, on }) {
+  const { send } = useContext38(BlockActions);
+  const { chatActions } = useContext38(RenderCapabilities);
+  let focus = -1;
+  if (on) focus = 0;
+  return /* @__PURE__ */ jsx62("div", { className: "hb-story-foot", children: /* @__PURE__ */ jsx62(
+    "button",
+    {
+      type: "button",
+      className: "hb-pill hb-pill-solid",
+      tabIndex: focus,
+      title: chatActions ? button.run : "No chat here.",
+      disabled: !chatActions,
+      onClick: chatActions ? () => send(button.run) : void 0,
+      children: button.label
+    }
+  ) });
+}
+function Picture2({ picture, on }) {
+  if (picture.kind === "bars") return /* @__PURE__ */ jsx62(BarsPicture, { items: picture.items, unit: picture.unit, highlight: picture.highlight, on });
+  if (picture.kind === "line") return /* @__PURE__ */ jsx62(LinePicture, { data: picture.data, x: picture.x, unit: picture.unit, highlight: picture.highlight });
+  if (picture.kind === "flow") return /* @__PURE__ */ jsx62(FlowPicture, { stops: picture.stops });
+  if (picture.kind === "photo") return /* @__PURE__ */ jsx62(PhotoPicture, { image: picture.image, caption: picture.caption });
+  return null;
+}
+function Counting({ to, unit, on, lasts = 900 }) {
+  const [counted, setCounted] = useState28(0);
+  const still = lessMotion();
+  useLayoutEffect12(() => {
+    if (!on || still) return;
+    setCounted(0);
+    const began = performance.now();
+    let frame = 0;
+    const step = (now) => {
+      const elapsed = now - began;
+      setCounted(countAt(to, elapsed, lasts));
+      if (elapsed < lasts) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(frame);
+      setCounted(to);
+    };
+  }, [on, to, lasts, still]);
+  let shown = counted;
+  if (still) shown = to;
+  return /* @__PURE__ */ jsx62("span", { className: "hb-story-count-up", role: "img", "aria-label": formatWithUnit(to, unit), children: /* @__PURE__ */ jsx62("span", { "aria-hidden": "true", children: formatWithUnit(shown, unit) }) });
+}
+function BarsPicture({ items, unit, highlight, on }) {
+  const largest = Math.max(...items.map((bar) => bar.value));
+  const stacked = barsStacked(items.length);
+  let className = "hb-story-bars hb-story-bars-tight";
+  if (stacked) className = "hb-story-bars";
+  const longest = Math.max(...items.map((bar) => formatWithUnit(bar.value, unit).length));
+  const style = { "--hb-story-value-ch": longest };
+  return /* @__PURE__ */ jsx62("div", { className, style, children: items.map((bar, i) => {
+    const quiet = highlight !== void 0 && highlight !== i;
+    return /* @__PURE__ */ jsxs54("div", { className: quiet ? "hb-story-bar-row hb-story-bar-quiet" : "hb-story-bar-row", style: place(i), children: [
+      /* @__PURE__ */ jsx62("span", { className: "hb-story-bar-label", children: bar.label }),
+      /* @__PURE__ */ jsx62("span", { className: "hb-story-bar-value", children: /* @__PURE__ */ jsx62(Counting, { to: bar.value, unit, on, lasts: 900 + i * 150 }) }),
+      /* @__PURE__ */ jsx62("span", { className: "hb-story-bar-room", children: /* @__PURE__ */ jsx62("span", { className: "hb-story-bar", style: { width: `${barShare(bar.value, largest) * 100}%` } }) })
+    ] }, i);
+  }) });
+}
+function LinePicture({ data, x, unit, highlight }) {
+  const box = LINE_BOX;
+  const points = linePoints(data);
+  const path = points.map((point, i) => `${i === 0 ? "M" : "L"}${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join("");
+  const last = points.length - 1;
+  const area = `${path}L${points[last].x.toFixed(1)} ${box.bottom}L${points[0].x.toFixed(1)} ${box.bottom}Z`;
+  const reached = alongLine(points);
+  const end = points[last];
+  const endLabel = labelBeside(end);
+  const markedPoint = highlight === void 0 ? void 0 : points[highlight];
+  const markedLabel = markedPoint ? labelBeside(markedPoint) : void 0;
+  const landsAt = (index) => ({ animationDelay: `${DRAW_AFTER_MS + reached[index] * DRAW_MS}ms` });
+  const markedBetween = highlight !== void 0 && highlight !== 0 && highlight !== last;
+  const summary = `A line from ${formatWithUnit(data[0], unit)} to ${formatWithUnit(data[last], unit)}.`;
+  return /* @__PURE__ */ jsxs54("svg", { className: "hb-story-line", viewBox: `0 0 ${box.width} ${box.height}`, role: "img", "aria-label": summary, children: [
+    /* @__PURE__ */ jsx62("path", { className: "hb-story-line-area", d: area }),
+    /* @__PURE__ */ jsx62("line", { className: "hb-story-line-axis", x1: box.left, y1: box.bottom, x2: box.right, y2: box.bottom }),
+    /* @__PURE__ */ jsx62("path", { className: "hb-story-line-path", pathLength: 1, d: path }),
+    endValueShows(points, highlight) && /* @__PURE__ */ jsxs54("g", { className: "hb-story-line-landing", style: landsAt(last), children: [
+      /* @__PURE__ */ jsx62("circle", { className: "hb-story-line-end", cx: end.x, cy: end.y, r: "3.5" }),
+      /* @__PURE__ */ jsx62("text", { className: "hb-story-line-value", x: endLabel.x, y: endLabel.y, textAnchor: endLabel.anchor, children: formatWithUnit(data[last], unit) })
+    ] }),
+    markedPoint && markedLabel && highlight !== void 0 && /* @__PURE__ */ jsxs54("g", { className: "hb-story-line-landing", style: landsAt(highlight), children: [
+      /* @__PURE__ */ jsx62("line", { className: "hb-story-line-drop", x1: markedPoint.x, y1: markedPoint.y, x2: markedPoint.x, y2: box.bottom }),
+      /* @__PURE__ */ jsx62("circle", { className: "hb-story-line-mark", cx: markedPoint.x, cy: markedPoint.y, r: "5" }),
+      /* @__PURE__ */ jsx62("text", { className: "hb-story-line-value hb-story-line-value-marked", x: markedLabel.x, y: markedLabel.y, textAnchor: markedLabel.anchor, children: formatWithUnit(data[highlight], unit) }),
+      x && markedBetween && /* @__PURE__ */ jsx62("text", { className: "hb-story-line-tick hb-story-line-tick-marked", x: markedPoint.x, y: box.bottom + 18, textAnchor: "middle", children: x[highlight] })
+    ] }),
+    x && /* @__PURE__ */ jsx62("text", { className: "hb-story-line-tick", x: box.left, y: box.bottom + 18, textAnchor: "start", children: x[0] }),
+    x && /* @__PURE__ */ jsx62("text", { className: "hb-story-line-tick", x: box.right, y: box.bottom + 18, textAnchor: "end", children: x[last] })
+  ] });
+}
+function FlowPicture({ stops }) {
+  const style = { "--hb-story-n": stops.length };
+  return /* @__PURE__ */ jsxs54("div", { className: "hb-story-flow", style, role: "img", "aria-label": stops.map((stop) => stop.label).join(", then "), children: [
+    /* @__PURE__ */ jsx62("span", { className: "hb-story-flow-rail", "aria-hidden": "true" }),
+    /* @__PURE__ */ jsx62("span", { className: "hb-story-flow-dot", "aria-hidden": "true" }),
+    stops.map((stop, i) => /* @__PURE__ */ jsxs54("div", { className: "hb-story-stop", style: place(i), "aria-hidden": "true", children: [
+      /* @__PURE__ */ jsx62("span", { className: "hb-story-node", children: stop.icon ? /* @__PURE__ */ jsx62(Icon, { name: stop.icon, size: 18, stroke: 1.8 }) : i + 1 }),
+      /* @__PURE__ */ jsx62("span", { className: "hb-story-stop-label", children: stop.label })
+    ] }, i))
+  ] });
+}
+function PhotoPicture({ image, caption: caption2 }) {
+  const remoteImages = useRemoteImages();
+  const [failed, setFailed] = useState28(false);
+  if (!remoteImages || failed) {
+    return /* @__PURE__ */ jsxs54("div", { className: "hb-story-nophoto", role: "note", children: [
+      /* @__PURE__ */ jsx62(Icon, { name: "photo", size: 22, stroke: 1.6 }),
+      /* @__PURE__ */ jsx62("span", { children: caption2 ?? (remoteImages ? "Photo unavailable" : "Photos hidden") })
+    ] });
+  }
+  return /* @__PURE__ */ jsxs54("figure", { className: "hb-story-photo", children: [
+    /* @__PURE__ */ jsx62("img", { src: image, alt: caption2 ?? "", loading: "lazy", referrerPolicy: "no-referrer", onError: () => setFailed(true) }),
+    caption2 && /* @__PURE__ */ jsx62("figcaption", { children: caption2 })
+  ] });
+}
+function IconPicture({ icon: icon2 }) {
+  return /* @__PURE__ */ jsx62("div", { className: "hb-story-icon", "aria-hidden": "true", children: /* @__PURE__ */ jsx62(Icon, { name: icon2, size: 64, stroke: 1.1 }) });
+}
+
+// src/blocks/story/read.ts
+var TITLE_MAX3 = 70;
+var TEXT_MAX2 = 180;
+var SLIDES_MIN = 2;
+var SLIDES_MAX = 12;
+var POINTS_MAX2 = 6;
+var POINT_MAX = 110;
+var BARS_MIN = 2;
+var BARS_MAX = 6;
+var LINE_MIN = 3;
+var LINE_MAX = 24;
+var STOPS_MIN = 2;
+var STOPS_MAX = 5;
+var CHILDREN_MAX = 2;
+var STORY_TITLE_MAX = 80;
+var KINDS3 = ["figure", "bars", "line", "flow", "photo", "icon"];
+var NUMBER_MAX = 1e15;
+var TICK_MAX = 16;
+function plainNumber(v) {
+  const value = num(v);
+  if (value === null || Math.abs(value) > NUMBER_MAX) return null;
+  return value;
+}
+function lineNumbers(slide) {
+  const points = firstList([slide.points]);
+  const areNumbers = points !== void 0 && points.some((point) => typeof point === "number");
+  return firstList([slide.data, areNumbers ? points : void 0, slide.values]);
+}
+function kindOf2(slide) {
+  const named2 = firstText([slide.kind, slide.show, slide.picture, slide.visual], 20);
+  if (named2) return named2.toLowerCase();
+  if (plainNumber(slide.value) !== null) return "figure";
+  if (firstList([slide.items, slide.bars])) return "bars";
+  if (lineNumbers(slide)) return "line";
+  if (firstList([slide.stops, slide.nodes])) return "flow";
+  if (slide.image !== void 0 && slide.image !== null) return "photo";
+  if (str(slide.icon)) return "icon";
+  return void 0;
+}
+function placeOf(highlight, labels2) {
+  const wanted = textOrNumber(highlight, 40);
+  if (wanted === void 0) return void 0;
+  const place3 = labels2.findIndex((label2) => label2.toLowerCase() === wanted.toLowerCase());
+  if (place3 < 0) return void 0;
+  return place3;
+}
+function readBars(slide, here) {
+  const bars2 = [];
+  const written = firstList([slide.items, slide.bars]) ?? [];
+  for (const item of written) {
+    const label2 = firstText([item?.label, item?.name], 40);
+    const value = plainNumber(item?.value);
+    if (label2 && value !== null && value >= 0) bars2.push({ label: label2, value });
+  }
+  if (bars2.length < BARS_MIN) {
+    here.drop("bars needs at least 2 items with a label and a value of 0 or more");
+    return void 0;
+  }
+  const items = keepFirst(bars2, BARS_MAX, here, "bars");
+  const highlight = placeOf(slide.highlight, items.map((bar) => bar.label));
+  return clean({ kind: "bars", items, unit: str(slide.unit, 12), highlight });
+}
+function readLine(slide, here) {
+  const written = lineNumbers(slide) ?? [];
+  const allNumbers = written.every((value) => plainNumber(value) !== null);
+  if (!allNumbers || written.length < LINE_MIN) {
+    here.drop("line needs data: at least 3 numbers");
+    return void 0;
+  }
+  const data = keepFirst(written, LINE_MAX, here, "points");
+  let x;
+  let highlight;
+  if (Array.isArray(slide.x) && slide.x.length === written.length) {
+    const labels2 = slide.x.slice(0, data.length).map((label2) => textOrNumber(label2, 40) ?? "");
+    highlight = placeOf(slide.highlight, labels2);
+    x = labels2.map((label2) => cutAtWord(label2, TICK_MAX));
+  }
+  return clean({ kind: "line", data, x, unit: str(slide.unit, 12), highlight });
+}
+function readFlow(slide, here) {
+  const stops = [];
+  const written = firstList([slide.stops, slide.nodes]) ?? [];
+  for (const stop of written) {
+    const label2 = firstText([stop, stop?.label, stop?.name], 22);
+    if (label2) stops.push(clean({ label: label2, icon: icon(stop?.icon) }));
+  }
+  if (stops.length < STOPS_MIN) {
+    here.drop("flow needs at least 2 stops");
+    return void 0;
+  }
+  return { kind: "flow", stops: keepFirst(stops, STOPS_MAX, here, "stops") };
+}
+function readPicture(slide, here) {
+  const kind = kindOf2(slide);
+  if (kind === void 0) return void 0;
+  if (kind === "figure") {
+    const value = plainNumber(slide.value);
+    if (value === null) {
+      here.drop("figure needs value: a number");
+      return void 0;
+    }
+    return clean({ kind: "figure", value, unit: str(slide.unit, 12), label: str(slide.label, 60) });
+  }
+  if (kind === "bars") return readBars(slide, here);
+  if (kind === "line") return readLine(slide, here);
+  if (kind === "flow") return readFlow(slide, here);
+  if (kind === "photo") {
+    const image = https(slide.image);
+    if (!image) {
+      here.drop("photo needs an https image");
+      return void 0;
+    }
+    return clean({ kind: "photo", image, caption: str(slide.caption, 80) });
+  }
+  if (kind === "icon") {
+    const name = icon(slide.icon);
+    if (!name) {
+      here.drop("icon needs one of the icon names");
+      return void 0;
+    }
+    return { kind: "icon", icon: name };
+  }
+  here.drop(`no picture of kind "${kind}": it is one of ${KINDS3.join(", ")}`);
+  return void 0;
+}
+function readButton3(raw, here) {
+  if (raw === void 0 || raw === null) return void 0;
+  const label2 = firstText([raw.label, raw.text], 40);
+  const run = firstText([raw.run, raw.ask, raw.message], 300);
+  if (!label2 || !run) {
+    here.drop("button needs a label and a run message");
+    return void 0;
+  }
+  if (actsBeforeTheModel(run)) {
+    here.drop(NO_SEND);
+    return void 0;
+  }
+  return { label: label2, run };
+}
+function holdsAStory(block) {
+  if (block.type === "story") return true;
+  const children = block.children;
+  if (!Array.isArray(children)) return false;
+  return children.some((child) => holdsAStory(child));
+}
+function readChildren(slide, here, depth, readChild) {
+  const written = firstList([slide.children, slide.blocks]) ?? [];
+  const blocks = [];
+  written.forEach((child, i) => {
+    const at2 = here.at("children").at(i);
+    for (const block of readChild(child, at2, depth + 1)) {
+      if (holdsAStory(block)) at2.drop("a story can't sit inside a story");
+      else blocks.push(block);
+    }
+  });
+  return keepFirst(blocks, CHILDREN_MAX, here, "children");
+}
+function readPoint(raw) {
+  const line = firstWords([raw, raw?.title, raw?.label, raw?.head, raw?.text], POINT_MAX);
+  if (!line) return null;
+  if (typeof raw !== "string") {
+    const detail = firstWords([raw.detail, raw.subtitle, raw.text], POINT_MAX);
+    if (detail && detail !== line) return { head: line, detail };
+    return { head: line };
+  }
+  const parts2 = /^(.{2,48}?):\s+(\S.*)$/.exec(line);
+  if (parts2) return { head: parts2[1], detail: parts2[2] };
+  return { head: line };
+}
+function readPoints2(slide, here) {
+  const points = [];
+  for (const raw of firstList([slide.points, slide.bullets]) ?? []) {
+    const point = readPoint(raw);
+    if (point) points.push(point);
+  }
+  if (points.length === 0) return void 0;
+  return keepFirst(points, POINTS_MAX2, here, "points");
+}
+function coverOf(title, by) {
+  const halves = /^(.{3,}?)(?:\s+[—–·|]\s+|:\s+)(.{3,})$/.exec(title);
+  if (halves) return clean({ title: halves[1], text: halves[2], by, cover: true });
+  return clean({ title, by, cover: true });
+}
+function readTransition(value) {
+  const named2 = str(value, 10)?.toLowerCase();
+  if (named2 === "fade" || named2 === "zoom") return named2;
+  return void 0;
+}
+function readStory(raw, here, depth, readChild) {
+  const written = firstList([raw.slides, raw.items, raw.cards]) ?? [];
+  const slides = [];
+  written.forEach((slide, i) => {
+    const at2 = here.at("slides").at(i);
+    const title2 = firstWords([slide?.title, slide?.headline, slide?.heading], TITLE_MAX3);
+    if (!title2) {
+      at2.drop("slide needs a title");
+      return;
+    }
+    const text = firstWords([slide.text, slide.body], TEXT_MAX2);
+    const points = readPoints2(slide, at2);
+    const layout = layoutNamed(slide.layout);
+    const children = readChildren(slide, at2, depth, readChild);
+    if (children.length) {
+      slides.push(clean({ title: title2, text, layout, points, children, button: readButton3(slide.button, at2.at("button")) }));
+      return;
+    }
+    const picture = readPicture(slide, at2);
+    slides.push(clean({ title: title2, text, layout, points, picture, button: readButton3(slide.button, at2.at("button")) }));
+  });
+  if (slides.length < SLIDES_MIN) return here.drop("story needs at least 2 slides");
+  const kept = keepFirst(slides, SLIDES_MAX, here, "slides");
+  const title = str(raw.title, STORY_TITLE_MAX);
+  const by = str(raw.by, 60);
+  if (isWordsOnly(kept[0])) kept[0] = clean({ ...kept[0], by });
+  else if (title) kept.unshift(coverOf(title, by));
+  return clean({
+    type: "story",
+    title,
+    theme: themeOf(raw.theme),
+    transition: readTransition(raw.transition),
+    slides: kept
+  });
+}
+
+// src/blocks/motion/Motion.tsx
+import { useContext as useContext39, useEffect as useEffect10, useRef as useRef19, useState as useState29 } from "react";
+
+// src/blocks/motion/play.ts
+function frameMs(count2) {
+  const each = 8e3 / Math.max(1, count2 - 1);
+  return Math.max(450, Math.min(1600, Math.round(each)));
+}
+function between2(from, to, share) {
+  return from + (to - from) * share;
+}
+function gently(share) {
+  if (share < 0.5) return 2 * share * share;
+  return 1 - 2 * (1 - share) * (1 - share);
+}
+function framesAt(moment, count2) {
+  const last = Math.max(0, count2 - 1);
+  const at2 = Math.max(0, Math.min(last, moment));
+  const from = Math.floor(at2);
+  const to = Math.min(last, from + 1);
+  return { from, to, share: at2 - from };
+}
+function frameNear(moment, count2) {
+  return Math.max(0, Math.min(count2 - 1, Math.round(moment)));
+}
+function frameAtX(x, first, last, count2) {
+  if (count2 < 2 || last <= first) return 0;
+  const along2 = (x - first) / (last - first);
+  return frameNear(along2 * (count2 - 1), count2);
+}
+function barOpened(tapped, moment) {
+  if (tapped === null) return null;
+  if (Math.abs(moment - tapped.when) > 1e-3) return null;
+  return tapped.frame;
+}
+function readingAt(from, to, share) {
+  if (from !== null && to !== null) return { value: between2(from, to, share), shown: 1 };
+  if (from !== null) return { value: from, shown: 1 - share };
+  if (to !== null) return { value: to, shown: share };
+  return null;
+}
+function placesOf(values) {
+  const order = values.map((_, i) => i).sort((a, b) => {
+    const left = values[a], right = values[b];
+    if (left === null && right === null) return a - b;
+    if (left === null) return 1;
+    if (right === null) return -1;
+    return right - left || a - b;
+  });
+  const places = [];
+  order.forEach((item, place3) => {
+    places[item] = place3;
+  });
+  return places;
+}
+function decimalsFor(values) {
+  let most = 0;
+  for (const value of values) {
+    const written = String(value);
+    const point = written.indexOf(".");
+    if (point >= 0 && !written.includes("e")) most = Math.max(most, written.length - point - 1);
+  }
+  return Math.min(2, most);
+}
+function rounded(value, decimals2) {
+  const round3 = Number(value.toFixed(decimals2));
+  if (round3 === 0) return 0;
+  return round3;
+}
+function logSteps(lowest, highest) {
+  const steps = [];
+  for (let power = Math.floor(Math.log10(lowest)); power <= Math.ceil(Math.log10(highest)); power++) {
+    for (const times of [1, 2, 5]) steps.push(Number((times * 10 ** power).toPrecision(1)));
+  }
+  return steps;
+}
+function firstDigit(value) {
+  return Number(value.toExponential(0)[0]);
+}
+function scaleOf(values, log) {
+  if (!values.length) return { low: 0, high: 1, ticks: [0, 1], log: false };
+  const lowest = Math.min(...values), highest = Math.max(...values);
+  if (log && lowest > 0) {
+    const steps = logSteps(lowest, highest);
+    const low = Math.max(...steps.filter((step) => step <= lowest));
+    const high = Math.min(...steps.filter((step) => step >= highest && step > low));
+    let ticks2 = steps.filter((step) => step >= low && step <= high);
+    if (ticks2.length > 6) ticks2 = ticks2.filter((step) => firstDigit(step) !== 2);
+    if (ticks2.length > 6) ticks2 = ticks2.filter((step) => firstDigit(step) === 1);
+    if (ticks2.length > 6) {
+      const every = Math.ceil(ticks2.length / 6);
+      ticks2 = ticks2.filter((_, i) => i % every === 0);
+    }
+    return { low, high, ticks: ticks2, log: true };
+  }
+  const ticks = niceTicks(lowest, highest, 4);
+  return { low: ticks[0], high: ticks[ticks.length - 1], ticks, log: false };
+}
+function along(scale, value) {
+  if (scale.log) return (Math.log10(value) - Math.log10(scale.low)) / (Math.log10(scale.high) - Math.log10(scale.low));
+  return (value - scale.low) / (scale.high - scale.low);
+}
+function radiusOf(size, largest, biggest) {
+  if (size === void 0 || largest <= 0) return 8;
+  return Math.max(4, biggest * Math.sqrt(size / largest));
+}
+function bubbleAt(from, to, share, place3) {
+  if (from === null && to === null) return null;
+  if (from === null || to === null) {
+    const only = from ?? to;
+    let shown = share;
+    if (from !== null) shown = 1 - share;
+    return { ...place3(only), x: only.x, y: only.y, size: only.size, shown };
+  }
+  const start = place3(from), end = place3(to);
+  let size;
+  if (from.size !== void 0 && to.size !== void 0) size = between2(from.size, to.size, share);
+  return {
+    cx: between2(start.cx, end.cx, share),
+    cy: between2(start.cy, end.cy, share),
+    x: between2(from.x, to.x, share),
+    y: between2(from.y, to.y, share),
+    size,
+    shown: 1
+  };
+}
+function lineSoFar(values, moment, place3) {
+  const { from, to, share } = framesAt(moment, values.length);
+  const runs = [];
+  let run = [];
+  for (let i = 0; i <= from; i++) {
+    const value = values[i];
+    if (value === null) {
+      if (run.length) runs.push(run);
+      run = [];
+      continue;
+    }
+    run.push(place3(i, value));
+  }
+  const here = values[from], next = values[to];
+  if (share > 0 && here !== null && next !== null) run.push(place3(from + share, between2(here, next, share)));
+  if (run.length) runs.push(run);
+  return runs;
+}
+function headAt(values, moment) {
+  const { from, to, share } = framesAt(moment, values.length);
+  const reading = readingAt(values[from], values[to], share);
+  if (!reading) return null;
+  let at2 = from + share;
+  if (values[to] === null) at2 = from;
+  else if (values[from] === null) at2 = to;
+  return { at: at2, value: reading.value, shown: reading.shown };
+}
+function labelsToWrite(count2, room) {
+  const every = Math.max(1, Math.ceil(count2 / Math.max(1, room)));
+  const written = [];
+  for (let i = 0; i < count2; i += every) written.push(i);
+  return written;
+}
+function sharesOf(values) {
+  let total = 0;
+  for (const value of values) total += value;
+  if (total <= 0) return values.map(() => 0);
+  return values.map((value) => value / total);
+}
+function valuesBetween(from, to, share) {
+  return from.map((value, i) => between2(value ?? 0, to[i] ?? 0, share));
+}
+var WHOLE_RING = 0.99;
+function onCircle(cx, cy, radius, turn) {
+  const angle = turn * 2 * Math.PI;
+  return { x: cx + radius * Math.sin(angle), y: cy - radius * Math.cos(angle) };
+}
+function slicePath2(cx, cy, outer, inner, from, to) {
+  if (to - from <= 0) return "";
+  if (to - from >= WHOLE_RING) {
+    const middle = from + (to - from) / 2;
+    return slicePath2(cx, cy, outer, inner, from, middle) + slicePath2(cx, cy, outer, inner, middle, to);
+  }
+  const at2 = (radius, turn) => {
+    const point = onCircle(cx, cy, radius, turn);
+    return `${point.x.toFixed(1)} ${point.y.toFixed(1)}`;
+  };
+  let long = 0;
+  if (to - from > 0.5) long = 1;
+  return `M${at2(outer, from)}A${outer} ${outer} 0 ${long} 1 ${at2(outer, to)}L${at2(inner, to)}A${inner} ${inner} 0 ${long} 0 ${at2(inner, from)}Z`;
+}
+function stackOf(values) {
+  let top = 0;
+  return values.map((value) => {
+    const from = top;
+    top += value ?? 0;
+    return { from, to: top };
+  });
+}
+function totalOf(values) {
+  let total = 0;
+  for (const value of values) total += value ?? 0;
+  return total;
+}
+function barsStanding(moment, count2) {
+  const { from, to, share } = framesAt(moment, count2);
+  const standing = [];
+  for (let i = 0; i < count2; i++) {
+    if (i <= from) standing.push(1);
+    else if (i === to) standing.push(gently(share));
+    else standing.push(0);
+  }
+  return standing;
+}
+function unitIsAWord(unit) {
+  if (!unit) return false;
+  return unit.length > 2 && /^[\p{L}\s]+$/u.test(unit);
+}
+
+// src/blocks/motion/Motion.tsx
+import { Fragment as Fragment23, jsx as jsx63, jsxs as jsxs55 } from "react/jsx-runtime";
+var START_AFTER_MS = 500;
+var RACE_ROWS = 8;
+var ROW_PX = 30;
+var ROW_PX_MOST = 60;
+var UNIT_LINE_PX = 20;
+function colourOf2(item) {
+  return `var(--hb-chart-${item % 8 + 1})`;
+}
+function useFilm(count2) {
+  const last = count2 - 1;
+  const [moment, setMoment] = useState29(0);
+  const [playing, setPlaying] = useState29(false);
+  const clock = useRef19(0);
+  useEffect10(() => {
+    if (!playing) return;
+    const each = frameMs(count2);
+    const steps = lessMotion();
+    let before = performance.now();
+    let frame = 0;
+    const tick = (now) => {
+      clock.current = Math.min(last, clock.current + (now - before) / each);
+      before = now;
+      let shown2 = clock.current;
+      if (steps) shown2 = Math.floor(clock.current);
+      setMoment(shown2);
+      if (clock.current >= last) {
+        setPlaying(false);
+        return;
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [playing, count2, last]);
+  function seek(to) {
+    const at2 = Math.max(0, Math.min(last, to));
+    clock.current = at2;
+    setMoment(at2);
+    setPlaying(false);
+  }
+  function play2() {
+    if (clock.current >= last) {
+      clock.current = 0;
+      setMoment(0);
+    }
+    setPlaying(true);
+  }
+  function fromTheStart() {
+    clock.current = 0;
+    setMoment(0);
+    setPlaying(true);
+  }
+  const shown = Math.min(moment, last);
+  return { moment: shown, playing, play: play2, pause: () => setPlaying(false), seek, fromTheStart };
+}
+function Motion(block) {
+  const box = useRef19(null);
+  const count2 = block.frames.length;
+  const film = useFilm(count2);
+  const onSlide = useContext39(SlideOn);
+  const { fromTheStart, pause } = film;
+  const touched = useRef19(false);
+  const startUntouched = () => {
+    if (!touched.current) fromTheStart();
+  };
+  const seekByHand = (to) => {
+    touched.current = true;
+    film.seek(to);
+  };
+  const playByHand = () => {
+    touched.current = true;
+    if (film.playing) film.pause();
+    else film.play();
+  };
+  useEffect10(() => {
+    if (onSlide === null || lessMotion()) return;
+    if (!onSlide) {
+      const stop = window.setTimeout(pause, 0);
+      return () => window.clearTimeout(stop);
+    }
+    touched.current = false;
+    const start = window.setTimeout(startUntouched, START_AFTER_MS);
+    return () => window.clearTimeout(start);
+  }, [onSlide]);
+  useEffect10(() => {
+    const el = box.current;
+    if (onSlide !== null || !el || lessMotion() || typeof IntersectionObserver === "undefined") return;
+    let start = 0;
+    const watcher = new IntersectionObserver((entries2) => {
+      if (!entries2.some((entry2) => entry2.isIntersecting)) return;
+      watcher.disconnect();
+      start = window.setTimeout(startUntouched, START_AFTER_MS);
+    }, { threshold: 0.6 });
+    watcher.observe(el);
+    return () => {
+      watcher.disconnect();
+      window.clearTimeout(start);
+    };
+  }, [onSlide]);
+  const now = block.frames[frameNear(film.moment, count2)].label;
+  const last = count2 - 1;
+  function onKey(event) {
+    const at2 = frameNear(film.moment, count2);
+    if (event.key === "ArrowRight" || event.key === "ArrowUp") seekByHand(at2 + 1);
+    else if (event.key === "ArrowLeft" || event.key === "ArrowDown") seekByHand(at2 - 1);
+    else if (event.key === "Home") seekByHand(0);
+    else if (event.key === "End") seekByHand(last);
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  let playLabel = "Play";
+  if (film.playing) playLabel = "Pause";
+  else if (film.moment >= last) playLabel = "Play again";
+  return /* @__PURE__ */ jsxs55("figure", { className: "hb-card hb-motion", ref: box, "data-kind": block.kind, children: [
+    block.title && /* @__PURE__ */ jsx63("div", { className: "hb-card-title", children: block.title }),
+    block.kind === "lines" && /* @__PURE__ */ jsx63(Lines, { block, moment: film.moment, now, onSeek: seekByHand }),
+    block.kind === "race" && /* @__PURE__ */ jsx63(Race, { block, moment: film.moment, now }),
+    block.kind === "bubbles" && /* @__PURE__ */ jsx63(Bubbles, { block, moment: film.moment, now, playing: film.playing }),
+    block.kind === "donut" && /* @__PURE__ */ jsx63(Donut, { block, moment: film.moment, now }),
+    block.kind === "stack" && /* @__PURE__ */ jsx63(Stack, { block, moment: film.moment, now, onSeek: seekByHand }),
+    /* @__PURE__ */ jsxs55("div", { className: "hb-motion-player", children: [
+      /* @__PURE__ */ jsx63("button", { type: "button", className: "hb-motion-play", "aria-label": playLabel, onClick: playByHand, children: /* @__PURE__ */ jsx63(PlayIcon, { playing: film.playing }) }),
+      /* @__PURE__ */ jsx63(
+        "input",
+        {
+          type: "range",
+          className: "hb-motion-time",
+          min: 0,
+          max: last,
+          step: 0.01,
+          value: film.moment,
+          "aria-label": "Time",
+          "aria-valuetext": now,
+          onChange: (event) => seekByHand(Number(event.target.value)),
+          onKeyDown: onKey,
+          style: { "--hb-motion-done": `${film.moment / Math.max(1, last) * 100}%` }
+        }
+      ),
+      /* @__PURE__ */ jsx63("span", { className: "hb-motion-now", "aria-hidden": "true", children: now })
+    ] })
+  ] });
+}
+function PlayIcon({ playing }) {
+  let path = "M8 5.5v13l11-6.5z";
+  if (playing) path = "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z";
+  return /* @__PURE__ */ jsx63("svg", { width: "16", height: "16", viewBox: "0 0 24 24", fill: "currentColor", "aria-hidden": "true", children: /* @__PURE__ */ jsx63("path", { d: path }) });
+}
+function useLabelPx() {
+  return useContext39(SlideRoom) === null ? 11 : 14;
+}
+function onASlide(room, share) {
+  return room === null ? 1 : share;
+}
+function useFilmHeight(width, least, most, share) {
+  const room = useContext39(SlideRoom);
+  if (room !== null) return room;
+  return Math.round(Math.max(least, Math.min(most, width * share)));
+}
+function Race({ block, moment, now }) {
+  const { items, frames, unit } = block;
+  const { from, to, share } = framesAt(moment, frames.length);
+  const placesFrom = placesOf(frames[from].values), placesTo = placesOf(frames[to].values);
+  const decimals2 = decimalsFor(frames.flatMap((frame) => frame.values.filter((value) => value !== null)));
+  const rows = items.map((name, i) => {
+    const reading = readingAt(frames[from].values[i], frames[to].values[i], share);
+    const place3 = between2(placesFrom[i], placesTo[i], gently(share));
+    return { name, i, reading, place: place3 };
+  });
+  const longest = Math.max(1e-9, ...rows.map((row) => row.reading?.value ?? 0));
+  const shownRows = Math.min(items.length, RACE_ROWS);
+  const room = useContext39(SlideRoom);
+  let rowPx = ROW_PX;
+  if (room !== null) rowPx = Math.round(Math.max(ROW_PX, Math.min(ROW_PX_MOST, room / shownRows)));
+  const longestName = Math.max(...items.map((name) => name.length));
+  let unitOnRows = unit;
+  if (unitIsAWord(unit)) unitOnRows = void 0;
+  const written = (value) => formatWithUnit(rounded(value, decimals2), unitOnRows);
+  const widest2 = Math.max(...frames.flatMap((frame) => frame.values.map((value) => written(value ?? 0).length)));
+  let top = 0;
+  if (unitOnRows === void 0 && unit) top = UNIT_LINE_PX;
+  const style = {
+    height: top + shownRows * rowPx,
+    "--hb-motion-row": `${rowPx}px`,
+    "--hb-motion-name-ch": Math.min(14, longestName),
+    "--hb-motion-value-ch": widest2
+  };
+  const said = rows.filter((row) => row.reading && row.reading.shown > 0).sort((a, b) => a.place - b.place).map((row) => `${row.name} ${formatWithUnit(rounded(row.reading.value, decimals2), unit)}`).join(", ");
+  return /* @__PURE__ */ jsxs55("div", { className: "hb-motion-race", style, role: "img", "aria-label": `${now}: ${said}`, children: [
+    /* @__PURE__ */ jsx63("span", { className: "hb-motion-stamp", "aria-hidden": "true", children: now }),
+    unitOnRows === void 0 && unit && /* @__PURE__ */ jsx63("span", { className: "hb-motion-unit", "aria-hidden": "true", children: unit }),
+    rows.map((row) => {
+      const value = row.reading?.value ?? 0;
+      const rowStyle = { transform: `translateY(${top + row.place * rowPx}px)`, opacity: row.reading?.shown ?? 0 };
+      return /* @__PURE__ */ jsxs55("div", { className: "hb-motion-row", style: rowStyle, children: [
+        /* @__PURE__ */ jsx63("span", { className: "hb-motion-name", children: row.name }),
+        /* @__PURE__ */ jsxs55("span", { className: "hb-motion-track", style: { "--hb-motion-share": value / longest }, children: [
+          /* @__PURE__ */ jsx63("span", { className: "hb-motion-bar", style: { background: colourOf2(row.i) } }),
+          /* @__PURE__ */ jsx63("span", { className: "hb-motion-value", children: written(value) })
+        ] })
+      ] }, row.i);
+    })
+  ] });
+}
+function usePick(count2) {
+  const [tapped, setTapped] = useState29(null);
+  let picked = null;
+  if (tapped !== null && tapped < count2 && count2 > 1) picked = tapped;
+  const toggle = (item) => setTapped(picked === item ? null : item);
+  const seen = (item) => {
+    if (picked !== null && picked !== item) return 0.25;
+    return 1;
+  };
+  return { picked, toggle, seen };
+}
+function Legend({ names, values, widest: widest2, picked, seen, onPick }) {
+  return /* @__PURE__ */ jsx63("div", { className: "hb-motion-legend", style: { "--hb-motion-value-ch": widest2 }, children: names.map((name, i) => /* @__PURE__ */ jsxs55(
+    "button",
+    {
+      type: "button",
+      className: "hb-motion-key",
+      "aria-pressed": picked === i,
+      disabled: names.length < 2,
+      style: { opacity: seen(i) },
+      onClick: () => onPick(i),
+      children: [
+        /* @__PURE__ */ jsx63("span", { className: "hb-motion-key-mark", style: { background: colourOf2(i) }, "aria-hidden": "true" }),
+        /* @__PURE__ */ jsx63("span", { className: "hb-motion-key-name", children: name }),
+        /* @__PURE__ */ jsx63("span", { className: "hb-motion-key-value", children: values[i] })
+      ]
+    },
+    i
+  )) });
+}
+function Lines({ block, moment, now, onSeek }) {
+  const box = useRef19(null);
+  const width = useWidth(box);
+  const { items, frames, unit } = block;
+  const { picked, toggle, seen } = usePick(items.length);
+  const count2 = frames.length;
+  const height = useFilmHeight(width, 200, 300, 0.56);
+  const all = frames.flatMap((frame) => frame.values.filter((value) => value !== null));
+  const scale = scaleOf(all, false);
+  const decimals2 = decimalsFor(all);
+  const plot = { left: 46, right: width - 16, top: 18, bottom: height - 26 };
+  const first = plot.left + 8, last = plot.right - 8;
+  const place3 = (at2, value) => ({
+    x: between2(first, last, at2 / (count2 - 1)),
+    y: between2(plot.bottom, plot.top, along(scale, value))
+  });
+  let unitWithValues = unit;
+  let unitOverAxis;
+  if (unitIsAWord(unit)) {
+    unitWithValues = void 0;
+    unitOverAxis = unit;
+  }
+  const written = (value) => formatWithUnit(rounded(value, decimals2), unitWithValues);
+  const widest2 = Math.max(1, ...all.map((value) => written(value).length));
+  const lines = items.map((name, i) => {
+    const values = frames.map((frame) => frame.values[i]);
+    return { name, i, runs: lineSoFar(values, moment, place3), head: headAt(values, moment) };
+  });
+  const labelPx = useLabelPx();
+  const longestLabel = Math.max(...frames.map((frame) => textWidth(frame.label, labelPx)));
+  const room = Math.floor((last - first) / (longestLabel + 14)) + 1;
+  const labelled = labelsToWrite(count2, room);
+  const nowX = place3(Math.min(moment, count2 - 1), 0).x;
+  const zeroInside = scale.low < 0 && scale.high > 0;
+  const onTopLast = [...lines].sort((a, b) => Number(a.i === picked) - Number(b.i === picked));
+  const beside = lines.map((line) => {
+    if (line.head && line.head.shown > 0) return written(line.head.value);
+    return "";
+  });
+  const said = lines.filter((line) => line.head && line.head.shown > 0).map((line) => `${line.name} ${formatWithUnit(rounded(line.head.value, decimals2), unit)}`).join(", ");
+  function seekTo(event) {
+    const drawing = event.currentTarget.ownerSVGElement;
+    if (!drawing) return;
+    const x = event.clientX - drawing.getBoundingClientRect().left;
+    onSeek(frameAtX(x, first, last, count2));
+  }
+  return /* @__PURE__ */ jsxs55("div", { className: "hb-motion-lines", ref: box, children: [
+    /* @__PURE__ */ jsx63(Legend, { names: items, values: beside, widest: widest2, picked, seen, onPick: toggle }),
+    /* @__PURE__ */ jsxs55("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${now}: ${said}`, children: [
+      /* @__PURE__ */ jsx63("text", { className: "hb-motion-stamp", x: plot.right - 4, y: plot.bottom - 10, textAnchor: "end", fontSize: Math.min(72, height * 0.3), "aria-hidden": "true", children: now }),
+      scale.ticks.map((tick) => {
+        const at2 = place3(0, tick).y;
+        let line = "hb-motion-grid";
+        if (tick === 0 && zeroInside) line = "hb-motion-axis";
+        return /* @__PURE__ */ jsxs55("g", { "aria-hidden": "true", children: [
+          /* @__PURE__ */ jsx63("line", { className: line, x1: plot.left, x2: plot.right, y1: at2, y2: at2 }),
+          /* @__PURE__ */ jsx63("text", { className: "hb-motion-tick", x: plot.left - 6, y: at2 + 4, textAnchor: "end", children: formatCompact(tick) })
+        ] }, tick);
+      }),
+      unitOverAxis && /* @__PURE__ */ jsx63("text", { className: "hb-motion-axis-name", x: plot.left, y: plot.top - 7, "aria-hidden": "true", children: unitOverAxis }),
+      labelled.map((i) => /* @__PURE__ */ jsx63("text", { className: "hb-motion-tick", x: place3(i, 0).x, y: plot.bottom + 16, textAnchor: "middle", "aria-hidden": "true", children: frames[i].label }, i)),
+      /* @__PURE__ */ jsx63("line", { className: "hb-motion-nowline", x1: nowX, x2: nowX, y1: plot.top, y2: plot.bottom, "aria-hidden": "true" }),
+      onTopLast.map((line) => /* @__PURE__ */ jsxs55("g", { style: { opacity: seen(line.i) }, "aria-hidden": "true", children: [
+        line.runs.map((run, k) => {
+          if (run.length === 1) return /* @__PURE__ */ jsx63("circle", { cx: run[0].x, cy: run[0].y, r: 2, style: { fill: colourOf2(line.i) } }, k);
+          const points = run.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ");
+          return /* @__PURE__ */ jsx63("polyline", { className: "hb-motion-line", points, style: { stroke: colourOf2(line.i) } }, k);
+        }),
+        line.head && /* @__PURE__ */ jsx63(
+          "circle",
+          {
+            className: "hb-motion-head",
+            cx: place3(line.head.at, 0).x,
+            cy: place3(0, line.head.value).y,
+            r: 4.5,
+            style: { fill: colourOf2(line.i), opacity: line.head.shown }
+          }
+        )
+      ] }, line.i)),
+      /* @__PURE__ */ jsx63(
+        "rect",
+        {
+          className: "hb-motion-hit",
+          x: plot.left,
+          width: plot.right - plot.left,
+          y: plot.top,
+          height: plot.bottom - plot.top,
+          onClick: seekTo,
+          "aria-hidden": "true"
+        }
+      )
+    ] })
+  ] });
+}
+function Donut({ block, moment, now }) {
+  const box = useRef19(null);
+  const width = useWidth(box);
+  const { items, frames, unit } = block;
+  const { picked, toggle, seen } = usePick(items.length);
+  const { from, to, share } = framesAt(moment, frames.length);
+  const values = valuesBetween(frames[from].values, frames[to].values, share);
+  const shares = sharesOf(values);
+  const size = Math.min(width, Math.round(useFilmHeight(width, 170, 240, 0.62) * onASlide(useContext39(SlideRoom), 0.88)));
+  const middle = size / 2, outer = size / 2 - 2, inner = outer * 0.64;
+  let turned = 0;
+  const slices = shares.map((part2, i) => {
+    const start = turned;
+    turned += part2;
+    return { i, path: slicePath2(middle, middle, outer, inner, start, turned) };
+  });
+  const percent = (part2) => `${Math.round(part2 * 100)}%`;
+  const at2 = frameNear(moment, frames.length);
+  const beside = shares.map((part2, i) => {
+    if (frames[at2].values[i] === null && Math.round(part2 * 100) === 0) return "";
+    return percent(part2);
+  });
+  const all = frames.flatMap((frame) => frame.values.filter((value) => value !== null));
+  const decimals2 = decimalsFor(all);
+  const whole2 = formatWithUnit(rounded(totalOf(values), decimals2), unit);
+  let pickedValue = "";
+  if (picked !== null) {
+    pickedValue = formatWithUnit(rounded(values[picked], decimals2), unit);
+    if (beside[picked] === "") pickedValue = "\u2013";
+  }
+  const nothing = totalOf(values) <= 0;
+  let said = items.map((name, i) => `${name} ${percent(shares[i])}`).join(", ");
+  if (nothing) said = "nothing to show";
+  return /* @__PURE__ */ jsxs55("div", { className: "hb-motion-donut", ref: box, children: [
+    /* @__PURE__ */ jsx63(Legend, { names: items, values: beside, widest: 4, picked, seen, onPick: toggle }),
+    /* @__PURE__ */ jsxs55("div", { className: "hb-motion-ring", style: { width: size, height: size }, children: [
+      /* @__PURE__ */ jsxs55("svg", { width: size, height: size, viewBox: `0 0 ${size} ${size}`, role: "img", "aria-label": `${now}: ${said}. All together ${whole2}`, children: [
+        nothing && /* @__PURE__ */ jsx63("circle", { className: "hb-motion-track", cx: middle, cy: middle, r: (outer + inner) / 2, strokeWidth: outer - inner, "aria-hidden": "true" }),
+        slices.map((slice) => slice.path && /* @__PURE__ */ jsx63(
+          "path",
+          {
+            className: "hb-motion-slice",
+            d: slice.path,
+            style: { fill: colourOf2(slice.i), opacity: seen(slice.i) },
+            onClick: () => toggle(slice.i)
+          },
+          slice.i
+        ))
+      ] }),
+      /* @__PURE__ */ jsxs55("div", { className: "hb-motion-hub", "aria-hidden": "true", children: [
+        /* @__PURE__ */ jsx63("span", { className: "hb-motion-hub-now", children: now }),
+        picked === null && /* @__PURE__ */ jsx63("span", { className: "hb-motion-hub-whole", children: whole2 }),
+        picked !== null && /* @__PURE__ */ jsxs55(Fragment23, { children: [
+          /* @__PURE__ */ jsx63("span", { className: "hb-motion-hub-picked", children: pickedValue }),
+          /* @__PURE__ */ jsx63("span", { className: "hb-motion-hub-name", children: items[picked] })
+        ] })
+      ] })
+    ] })
+  ] });
+}
+function Stack({ block, moment, now, onSeek }) {
+  const box = useRef19(null);
+  const width = useWidth(box);
+  const { items, frames, unit } = block;
+  const { picked, toggle, seen } = usePick(items.length);
+  const count2 = frames.length;
+  const height = useFilmHeight(width, 200, 300, 0.56);
+  const all = frames.flatMap((frame) => frame.values.filter((value) => value !== null));
+  const decimals2 = decimalsFor(all);
+  const tallest = Math.max(1e-9, ...frames.map((frame) => totalOf(frame.values)));
+  const ticks = niceTicks(0, tallest, 4);
+  const top = ticks[ticks.length - 1];
+  const plot = { left: 46, right: width - 12, top: 24, bottom: height - 26 };
+  const slot = (plot.right - plot.left) / count2;
+  const bar = Math.max(4, Math.min(46, slot * 0.68));
+  const xOf = (frame) => plot.left + slot * (frame + 0.5);
+  const yOf = (value) => between2(plot.bottom, plot.top, value / top);
+  let unitWithValues = unit;
+  let unitOverAxis;
+  if (unitIsAWord(unit)) {
+    unitWithValues = void 0;
+    unitOverAxis = unit;
+  }
+  const written = (value) => formatWithUnit(rounded(value, decimals2), unitWithValues);
+  const widest2 = Math.max(1, ...all.map((value) => written(value).length));
+  const standing = barsStanding(moment, count2);
+  const at2 = frameNear(moment, count2);
+  const beside = frames[at2].values.map((value) => {
+    if (value === null) return "";
+    return written(value);
+  });
+  const labelPx = useLabelPx();
+  const longestLabel = Math.max(...frames.map((frame) => textWidth(frame.label, labelPx)));
+  const room = Math.floor((plot.right - plot.left) / (longestLabel + 10));
+  const labelled = labelsToWrite(count2, room);
+  const total = totalOf(frames[at2].values);
+  const said = items.map((name, i) => `${name} ${formatWithUnit(rounded(frames[at2].values[i] ?? 0, decimals2), unit)}`).join(", ");
+  const [tapped, setTapped] = useState29(null);
+  const opened = barOpened(tapped, moment);
+  useEffect10(() => {
+    if (tapped !== null && barOpened(tapped, moment) === null) setTapped(null);
+  }, [tapped, moment]);
+  function tapBar(frame) {
+    if (opened === frame) {
+      setTapped(null);
+      return;
+    }
+    let when2 = frameNear(moment, count2);
+    if (frame > when2) when2 = frame;
+    onSeek(when2);
+    setTapped({ frame, when: when2 });
+  }
+  let tip = null;
+  if (opened !== null && opened < count2) {
+    const rows = [];
+    for (let i = 0; i < items.length; i++) {
+      const value = frames[opened].values[i];
+      if (value !== null) rows.push({ colour: colourOf2(i), name: items[i], value: formatWithUnit(rounded(value, decimals2), unit) });
+    }
+    const whole2 = totalOf(frames[opened].values);
+    tip = { x: xOf(opened), y: yOf(whole2), title: frames[opened].label, rows };
+    if (rows.length > 1) tip.note = `All together ${formatWithUnit(rounded(whole2, decimals2), unit)}`;
+  }
+  return /* @__PURE__ */ jsxs55("div", { className: "hb-motion-stack", ref: box, children: [
+    /* @__PURE__ */ jsx63(Legend, { names: items, values: beside, widest: widest2, picked, seen, onPick: toggle }),
+    /* @__PURE__ */ jsxs55("div", { className: "hb-motion-plot", children: [
+      /* @__PURE__ */ jsx63(ChartTip, { tip }),
+      /* @__PURE__ */ jsxs55(
+        "svg",
+        {
+          width,
+          height,
+          viewBox: `0 0 ${width} ${height}`,
+          role: "img",
+          "aria-label": `${now}: ${said}. All together ${formatWithUnit(rounded(total, decimals2), unit)}`,
+          children: [
+            /* @__PURE__ */ jsx63("text", { className: "hb-motion-stamp", x: plot.right - 4, y: plot.top + Math.min(72, height * 0.3) * 0.74, textAnchor: "end", fontSize: Math.min(72, height * 0.3), "aria-hidden": "true", children: now }),
+            ticks.map((tick) => /* @__PURE__ */ jsxs55("g", { "aria-hidden": "true", children: [
+              /* @__PURE__ */ jsx63("line", { className: tick === 0 ? "hb-motion-axis" : "hb-motion-grid", x1: plot.left, x2: plot.right, y1: yOf(tick), y2: yOf(tick) }),
+              /* @__PURE__ */ jsx63("text", { className: "hb-motion-tick", x: plot.left - 6, y: yOf(tick) + 4, textAnchor: "end", children: formatCompact(tick) })
+            ] }, tick)),
+            unitOverAxis && /* @__PURE__ */ jsx63("text", { className: "hb-motion-axis-name", x: plot.left, y: plot.top - 10, "aria-hidden": "true", children: unitOverAxis }),
+            labelled.map((i) => /* @__PURE__ */ jsx63("text", { className: "hb-motion-tick", x: xOf(i), y: plot.bottom + 16, textAnchor: "middle", "aria-hidden": "true", children: frames[i].label }, i)),
+            frames.map((frame, f) => {
+              const grown = standing[f];
+              if (grown <= 0) return null;
+              return /* @__PURE__ */ jsx63("g", { "aria-hidden": "true", children: stackOf(frame.values).map((piece, i) => {
+                const high = yOf(piece.to * grown), low = yOf(piece.from * grown);
+                if (low - high <= 0) return null;
+                return /* @__PURE__ */ jsx63("rect", { className: "hb-motion-piece", x: xOf(f) - bar / 2, width: bar, y: high, height: low - high, style: { fill: colourOf2(i), opacity: seen(i) } }, i);
+              }) }, f);
+            }),
+            standing[at2] > 0 && /* @__PURE__ */ jsx63("text", { className: "hb-motion-total", x: xOf(at2), y: yOf(total * standing[at2]) - 6, textAnchor: "middle", "aria-hidden": "true", children: formatCompact(rounded(total, decimals2)) }),
+            frames.map((_, f) => /* @__PURE__ */ jsx63(
+              "rect",
+              {
+                className: "hb-motion-hit",
+                x: plot.left + slot * f,
+                width: slot,
+                y: plot.top,
+                height: plot.bottom - plot.top,
+                onClick: () => tapBar(f),
+                "aria-hidden": "true"
+              },
+              f
+            ))
+          ]
+        }
+      )
+    ] })
+  ] });
+}
+function axisName(axis) {
+  if (axis.label && axis.unit) return `${axis.label} (${axis.unit})`;
+  return axis.label ?? axis.unit ?? "";
+}
+function readingWords(axis, value, decimals2) {
+  const amount = formatWithUnit(rounded(value, decimals2), axis?.unit);
+  if (axis?.label) return `${axis.label} ${amount}`;
+  return amount;
+}
+function Bubbles({ block, moment, now, playing }) {
+  const box = useRef19(null);
+  const width = useWidth(box);
+  const [picked, setPicked] = useState29(null);
+  const { items, frames, x, y, size } = block;
+  const height = useFilmHeight(width, 220, 340, 0.62);
+  const all = frames.flatMap((frame) => frame.values.filter((value) => value !== null));
+  const xScale = scaleOf(all.map((bubble) => bubble.x), x.log === true);
+  const yScale = scaleOf(all.map((bubble) => bubble.y), false);
+  const largest = Math.max(0, ...all.map((bubble) => bubble.size ?? 0));
+  const biggest = Math.max(12, Math.min(30, width / 16));
+  const plot = { left: 46, right: width - 12, top: 14, bottom: height - 34 };
+  const inner = { left: plot.left + biggest, right: plot.right - biggest, top: plot.top + biggest, bottom: plot.bottom - biggest };
+  const place3 = (bubble) => ({
+    cx: between2(inner.left, inner.right, along(xScale, bubble.x)),
+    cy: between2(inner.bottom, inner.top, along(yScale, bubble.y))
+  });
+  const { from, to, share } = framesAt(moment, frames.length);
+  const dots = items.map((name, i) => {
+    const at2 = bubbleAt(frames[from].values[i], frames[to].values[i], share, place3);
+    if (!at2) return null;
+    return { name, i, ...at2, r: radiusOf(at2.size, largest, biggest) };
+  }).filter((dot) => dot !== null);
+  const biggestEver = items.map((_, i) => Math.max(0, ...frames.map((frame) => frame.values[i]?.size ?? 0)));
+  const drawn2 = [...dots].sort((a, b) => biggestEver[b.i] - biggestEver[a.i] || a.i - b.i);
+  const names = [];
+  const pickedFirst = [...drawn2].sort((a, b) => Number(b.i === picked) - Number(a.i === picked));
+  for (const dot of pickedFirst) {
+    const wide = textWidth(dot.name, 11);
+    let left = dot.cx + dot.r + 4;
+    let anchor = "start";
+    if (left + wide > plot.right) {
+      left = dot.cx - dot.r - 4 - wide;
+      anchor = "end";
+    }
+    const taken = names.some((other) => Math.abs(other.y - dot.cy) < 15 && left < other.right + 4 && other.left < left + wide + 4);
+    if (taken && dot.i !== picked) continue;
+    let at2 = left;
+    if (anchor === "end") at2 = left + wide;
+    names.push({ i: dot.i, x: at2, y: dot.cy, anchor, left, right: left + wide });
+  }
+  const follow = dots.find((dot) => dot.i === picked);
+  let path = "";
+  if (follow) {
+    const been = frames.slice(0, from + 1).map((frame) => frame.values[follow.i]).filter((value) => value !== null).map((value) => place3(value));
+    path = [...been, { cx: follow.cx, cy: follow.cy }].map((point) => `${point.cx.toFixed(1)},${point.cy.toFixed(1)}`).join(" ");
+  }
+  const xDecimals = decimalsFor(all.map((bubble) => bubble.x)), yDecimals = decimalsFor(all.map((bubble) => bubble.y));
+  const sizeDecimals = decimalsFor(all.map((bubble) => bubble.size ?? 0));
+  let readout = "Tap a bubble to follow it.";
+  if (follow) {
+    const parts2 = [follow.name, readingWords(x, follow.x, xDecimals), readingWords(y, follow.y, yDecimals)];
+    if (follow.size !== void 0) parts2.push(readingWords(size, follow.size, sizeDecimals));
+    readout = parts2.join(" \xB7 ");
+  }
+  const toggle = (item) => setPicked(picked === item ? null : item);
+  const said = `${block.title ?? "Bubbles"}: ${items.length} items, ${axisName(y)} against ${axisName(x)}, at ${now}`;
+  return /* @__PURE__ */ jsxs55("div", { className: "hb-motion-bubbles", ref: box, children: [
+    /* @__PURE__ */ jsxs55("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "group", "aria-label": said, children: [
+      /* @__PURE__ */ jsx63("text", { className: "hb-motion-stamp", x: plot.right - 8, y: plot.bottom - 12, textAnchor: "end", fontSize: Math.min(76, height * 0.3), "aria-hidden": "true", children: now }),
+      yScale.ticks.map((tick) => {
+        const at2 = between2(inner.bottom, inner.top, along(yScale, tick));
+        return /* @__PURE__ */ jsxs55("g", { "aria-hidden": "true", children: [
+          /* @__PURE__ */ jsx63("line", { className: "hb-motion-grid", x1: plot.left, x2: plot.right, y1: at2, y2: at2 }),
+          /* @__PURE__ */ jsx63("text", { className: "hb-motion-tick", x: plot.left - 6, y: at2 + 4, textAnchor: "end", children: formatCompact(tick) })
+        ] }, tick);
+      }),
+      xScale.ticks.map((tick) => {
+        const at2 = between2(inner.left, inner.right, along(xScale, tick));
+        return /* @__PURE__ */ jsx63("text", { className: "hb-motion-tick", x: at2, y: plot.bottom + 16, textAnchor: "middle", "aria-hidden": "true", children: formatCompact(tick) }, tick);
+      }),
+      /* @__PURE__ */ jsx63("line", { className: "hb-motion-axis", x1: plot.left, x2: plot.right, y1: plot.bottom, y2: plot.bottom, "aria-hidden": "true" }),
+      /* @__PURE__ */ jsx63("text", { className: "hb-motion-axis-name", x: plot.left, y: plot.top - 2, "aria-hidden": "true", children: axisName(y) }),
+      /* @__PURE__ */ jsx63("text", { className: "hb-motion-axis-name", x: plot.right, y: height - 4, textAnchor: "end", "aria-hidden": "true", children: axisName(x) }),
+      path && /* @__PURE__ */ jsx63("polyline", { className: "hb-motion-path", points: path, style: { stroke: colourOf2(follow.i) }, "aria-hidden": "true" }),
+      drawn2.map((dot) => {
+        let opacity = dot.shown;
+        if (picked !== null && picked !== dot.i) opacity = dot.shown * 0.3;
+        return /* @__PURE__ */ jsx63(
+          "circle",
+          {
+            className: "hb-motion-bubble",
+            cx: dot.cx,
+            cy: dot.cy,
+            r: dot.r,
+            style: { fill: colourOf2(dot.i), opacity },
+            role: "button",
+            tabIndex: 0,
+            "aria-pressed": picked === dot.i,
+            "aria-label": `${dot.name}: ${readingWords(x, dot.x, xDecimals)}, ${readingWords(y, dot.y, yDecimals)}`,
+            onClick: () => toggle(dot.i),
+            onKeyDown: (event) => {
+              if (event.key !== "Enter" && event.key !== " ") return;
+              event.preventDefault();
+              toggle(dot.i);
+            }
+          },
+          dot.i
+        );
+      }),
+      names.map((name) => {
+        const dot = dots.find((one) => one.i === name.i);
+        let opacity = dot.shown;
+        if (picked !== null && picked !== name.i) opacity = dot.shown * 0.4;
+        return /* @__PURE__ */ jsx63("text", { className: "hb-motion-label", x: name.x, y: name.y + 4, textAnchor: name.anchor, style: { opacity }, "aria-hidden": "true", children: dot.name }, name.i);
+      })
+    ] }),
+    /* @__PURE__ */ jsx63("p", { className: "hb-motion-readout", "aria-live": playing ? "off" : "polite", children: readout })
+  ] });
+}
+
+// src/blocks/motion/read.ts
+function isNumbersKind(kind) {
+  return kind === "race" || kind === "lines" || kind === "donut" || kind === "stack";
+}
+var FRAMES_MIN = 2;
+var FRAMES_MAX = 40;
+function itemsFor(kind) {
+  if (kind === "lines") return { fewest: 1, most: 8 };
+  if (kind === "donut" || kind === "stack") return { fewest: 2, most: 8 };
+  return { fewest: 2, most: 12 };
+}
+function kindOf3(raw) {
+  const named2 = str(raw.kind, 20);
+  if (named2) return named2.toLowerCase();
+  for (const frame of firstList([raw.frames]) ?? []) {
+    for (const value of firstList([frame?.values]) ?? []) {
+      if (Array.isArray(value)) return "bubbles";
+      if (plainNumber(value) !== null) return "race";
+    }
+  }
+  return void 0;
+}
+function readAxis(raw) {
+  if (typeof raw === "string") return clean({ label: str(raw, 30) });
+  if (!raw || typeof raw !== "object") return {};
+  let log;
+  if (raw.log === true) log = true;
+  return clean({ label: str(raw.label, 30), unit: str(raw.unit, 12), log });
+}
+function readBar2(value) {
+  const read = plainNumber(value);
+  if (read === null || read < 0) return null;
+  return read;
+}
+function readPoint2(value) {
+  return plainNumber(value);
+}
+function readBubble(value, logX) {
+  if (!Array.isArray(value) || value.length < 2) return null;
+  const x = plainNumber(value[0]), y = plainNumber(value[1]);
+  if (x === null || y === null) return null;
+  if (logX && x <= 0) return null;
+  if (value.length < 3) return { x, y };
+  const size = plainNumber(value[2]);
+  if (size === null || size < 0) return { x, y };
+  return { x, y, size };
+}
+function readMotion(raw, here) {
+  const kind = kindOf3(raw);
+  if (kind !== "bubbles" && !isNumbersKind(kind)) return here.drop("motion needs kind: lines, race, bubbles, donut or stack");
+  const written = firstList([raw.items]) ?? [];
+  const names = written.map((name) => str(name, 30));
+  const { fewest, most } = itemsFor(kind);
+  if (names.length < fewest || names.some((name) => !name)) return here.drop(`motion needs items: ${fewest}-${most} names`);
+  const items = keepFirst(names, most, here, "items");
+  const x = readAxis(raw.x);
+  const logX = kind === "bubbles" && x.log === true;
+  const numbers2 = [];
+  const bubbles = [];
+  (firstList([raw.frames]) ?? []).forEach((frame, i) => {
+    const at2 = here.at("frames").at(i);
+    const label2 = textOrNumber(frame?.label, 16);
+    if (!label2) {
+      at2.drop("a frame needs a label");
+      return;
+    }
+    const values = firstList([frame.values]) ?? [];
+    if (values.length < names.length) {
+      at2.drop(`a frame needs ${names.length} values: one per item`);
+      return;
+    }
+    const mine = values.slice(0, items.length);
+    if (kind === "lines") numbers2.push({ label: label2, values: mine.map(readPoint2) });
+    else if (kind !== "bubbles") numbers2.push({ label: label2, values: mine.map(readBar2) });
+    else bubbles.push({ label: label2, values: mine.map((value) => readBubble(value, logX)) });
+  });
+  const title = str(raw.title, 80);
+  if (kind !== "bubbles") {
+    if (numbers2.length < FRAMES_MIN) return here.drop("motion needs at least 2 frames");
+    const frames = keepFirst(numbers2, FRAMES_MAX, here, "frames");
+    return clean({ type: "motion", kind, title, unit: str(raw.unit, 12), items, frames });
+  }
+  if (bubbles.length < FRAMES_MIN) return here.drop("motion needs at least 2 frames");
+  let size;
+  if (raw.size !== void 0 && raw.size !== null) size = readAxis(raw.size);
+  return clean({
+    type: "motion",
+    kind: "bubbles",
+    title,
+    x,
+    y: readAxis(raw.y),
+    size,
+    items,
+    frames: keepFirst(bubbles, FRAMES_MAX, here, "frames")
+  });
+}
+
+// src/blocks/drawing/Drawing.tsx
+import { useLayoutEffect as useLayoutEffect13, useMemo as useMemo12, useRef as useRef20, useState as useState30 } from "react";
+
+// src/blocks/drawing/clean.ts
+var SVG_MAX = 2e4;
+var NEVER = /* @__PURE__ */ new Set(["script", "foreignobject", "image", "iframe", "embed", "object", "audio", "video", "link", "meta"]);
+var MOVERS = /* @__PURE__ */ new Set(["animate", "animatetransform", "animatemotion", "set"]);
+var INK = "hb-ink";
+var SVG_SPACE = "http://www.w3.org/2000/svg";
+function reachesOut(value) {
+  if (/javascript\s*:/i.test(value)) return true;
+  return /url\(\s*['"]?\s*(?!#)/i.test(value);
+}
+function cleanCss(css) {
+  return css.replace(/@import[^;]*;?/gi, "").replace(/url\(\s*['"]?\s*(?!#)[^)]*\)/gi, "none");
+}
+function sizeOf(viewBox) {
+  const parts2 = (viewBox ?? "").trim().split(/[\s,]+/).map(Number);
+  if (parts2.length !== 4 || parts2.some((part2) => !Number.isFinite(part2))) return null;
+  const [, , width, height] = parts2;
+  if (width <= 0 || height <= 0) return null;
+  return { width, height };
+}
+function named(text) {
+  const at2 = text.search(/<svg[\s>/]/i);
+  if (at2 < 0) return text;
+  const after = at2 + "<svg".length;
+  return `${text.slice(0, after)} xmlns="${SVG_SPACE}"${text.slice(after)}`;
+}
+function scrub(el) {
+  for (const attr of Array.from(el.attributes)) {
+    const name = attr.name.toLowerCase();
+    const isLink = name === "href" || name.endsWith(":href");
+    const outsideLink = isLink && !attr.value.trim().startsWith("#");
+    if (name.startsWith("on") || outsideLink || reachesOut(attr.value)) el.removeAttribute(attr.name);
+  }
+}
+function cleanSvg(text, still = false) {
+  if (typeof text !== "string" || typeof DOMParser === "undefined") return null;
+  if (!still && Array.from(text).length > SVG_MAX) return null;
+  let doc = new DOMParser().parseFromString(text.trim(), "image/svg+xml");
+  if (doc.documentElement?.namespaceURI !== SVG_SPACE) doc = new DOMParser().parseFromString(named(text.trim()), "image/svg+xml");
+  const root = doc.documentElement;
+  if (!root || root.localName !== "svg" || doc.getElementsByTagName("parsererror").length) return null;
+  const size = sizeOf(root.getAttribute("viewBox"));
+  if (!size) return null;
+  for (const el of Array.from(root.querySelectorAll("*"))) {
+    const name = el.localName.toLowerCase();
+    if (NEVER.has(name) || still && MOVERS.has(name)) {
+      el.remove();
+      continue;
+    }
+    scrub(el);
+    if (name === "style") el.textContent = cleanCss(el.textContent ?? "");
+  }
+  scrub(root);
+  root.removeAttribute("width");
+  root.removeAttribute("height");
+  root.setAttribute("color", INK);
+  if (!root.getAttribute("font-family")) root.setAttribute("font-family", "system-ui, -apple-system, sans-serif");
+  if (still) {
+    const stop = doc.createElementNS(SVG_SPACE, "style");
+    stop.textContent = "* { animation: none !important; transition: none !important; }";
+    root.appendChild(stop);
+  }
+  return { svg: new XMLSerializer().serializeToString(root), ...size };
+}
+function inked(svg, colour) {
+  if (!/^[a-z0-9#(),.%\s/-]+$/i.test(colour)) return svg;
+  return svg.replace(` color="${INK}"`, ` color="${colour}"`);
+}
+function asImage(svg) {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+// src/blocks/drawing/Drawing.tsx
+import { jsx as jsx64, jsxs as jsxs56 } from "react/jsx-runtime";
+function Drawing({ title, caption: caption2, svg, ratio }) {
+  const box = useRef20(null);
+  const [ink, setInk] = useState30("");
+  const [failed, setFailed] = useState30(false);
+  useLayoutEffect13(() => {
+    const el = box.current;
+    if (!el) return;
+    const read = () => setInk(getComputedStyle(el).color);
+    read();
+    if (typeof window.matchMedia !== "function") return;
+    const scheme = window.matchMedia("(prefers-color-scheme: dark)");
+    scheme.addEventListener("change", read);
+    return () => scheme.removeEventListener("change", read);
+  }, []);
+  const source = useMemo12(() => {
+    let shown = svg;
+    if (lessMotion()) shown = cleanSvg(svg, true)?.svg ?? svg;
+    return asImage(inked(shown, ink));
+  }, [svg, ink]);
+  const said = caption2 ?? title ?? "Drawing";
+  return /* @__PURE__ */ jsxs56(
+    "figure",
+    {
+      className: "hb-drawing",
+      ref: box,
+      onTransitionEnd: (event) => {
+        if (event.propertyName === "color" && event.target === event.currentTarget) setInk(getComputedStyle(event.currentTarget).color);
+      },
+      children: [
+        title && /* @__PURE__ */ jsx64("div", { className: "hb-card-title", children: title }),
+        !failed && /* @__PURE__ */ jsx64(
+          "img",
+          {
+            className: "hb-drawing-picture",
+            src: source,
+            alt: said,
+            style: { aspectRatio: String(ratio) },
+            draggable: false,
+            onError: () => setFailed(true)
+          }
+        ),
+        failed && /* @__PURE__ */ jsx64("p", { className: "hb-drawing-missing", children: "This drawing can't be shown on this page." }),
+        caption2 && /* @__PURE__ */ jsx64("figcaption", { className: "hb-drawing-caption", children: caption2 })
+      ]
+    }
+  );
+}
+
+// src/blocks/notes/Notes.tsx
+import { Fragment as Fragment25, useEffect as useEffect12, useLayoutEffect as useLayoutEffect14, useRef as useRef22, useState as useState32 } from "react";
+
+// src/lib/paperSound.ts
+var LASTS = 0.34;
+var LANDS = 0.7;
+var GRAIN = 4e-3;
+var LOUDNESS = 0.6;
+var LATE_MS = 300;
+var speaker = null;
+var asked = null;
+function rustleOf(context) {
+  const length = Math.floor(context.sampleRate * LASTS);
+  const buffer = context.createBuffer(1, length, context.sampleRate);
+  const samples = buffer.getChannelData(0);
+  const grainLength = Math.max(1, Math.floor(context.sampleRate * GRAIN));
+  let grain = 0.5;
+  let nextGrain = 0.5;
+  for (let i = 0; i < length; i++) {
+    const inGrain = i % grainLength / grainLength;
+    if (inGrain === 0) {
+      grain = nextGrain;
+      nextGrain = 0.25 + 0.75 * Math.random() ** 2;
+    }
+    const through = i / length;
+    const swell = Math.min(1, through / 0.2) * (1 - through) ** 1.5 * (grain + (nextGrain - grain) * inGrain);
+    let pat = 0;
+    if (through > LANDS) pat = 0.4 * Math.min(1, (through - LANDS) / 0.02) * (1 - (through - LANDS) / (1 - LANDS)) ** 4;
+    samples[i] = (Math.random() * 2 - 1) * (swell + pat);
+  }
+  return buffer;
+}
+function mayStartSound() {
+  const activation = navigator.userActivation;
+  if (!activation) return true;
+  return activation.isActive;
+}
+function speakerNow() {
+  if (speaker) return speaker;
+  const Context = window.AudioContext ?? window.webkitAudioContext;
+  if (!Context) return null;
+  const context = new Context();
+  speaker = { context, rustle: rustleOf(context) };
+  const away = () => {
+    if (document.visibilityState !== "hidden") return;
+    document.removeEventListener("visibilitychange", away);
+    speaker = null;
+    context.close().catch(() => {
+    });
+  };
+  document.addEventListener("visibilitychange", away);
+  return speaker;
+}
+function play({ context, rustle }) {
+  const source = context.createBufferSource();
+  source.buffer = rustle;
+  const tone4 = context.createBiquadFilter();
+  tone4.type = "bandpass";
+  tone4.Q.value = 0.6;
+  tone4.frequency.setValueAtTime(1600, context.currentTime);
+  tone4.frequency.linearRampToValueAtTime(3800, context.currentTime + LASTS * LANDS);
+  const volume = context.createGain();
+  volume.gain.value = LOUDNESS;
+  source.connect(tone4).connect(volume).connect(context.destination);
+  source.start();
+}
+function playAsked() {
+  if (asked === null) return;
+  if (performance.now() - asked > LATE_MS) {
+    asked = null;
+    return;
+  }
+  const running = speaker !== null && speaker.context.state === "running";
+  if (!running && !mayStartSound()) return;
+  const now = speakerNow();
+  if (!now) return;
+  if (now.context.state === "running") {
+    asked = null;
+    play(now);
+    return;
+  }
+  now.context.resume().then(() => {
+    if (now.context.state === "running") playAsked();
+  }).catch(() => {
+  });
+}
+function pageRustle() {
+  try {
+    if (typeof window === "undefined") return;
+    asked = performance.now();
+    playAsked();
+  } catch {
+  }
+}
+function fingerLifted() {
+  try {
+    playAsked();
+  } catch {
+  }
+}
+
+// src/blocks/notes/book.ts
+function pageOfOffset(offset, pageWidth) {
+  if (pageWidth <= 0 || offset <= 0) return 0;
+  return Math.floor(offset / pageWidth);
+}
+function afterParagraph(figure, figures, paragraphs) {
+  return Math.max(0, Math.round((figure + 1) * paragraphs / figures) - 1);
+}
+function restingPage(scrolled, pageWidth, pages) {
+  if (pageWidth <= 0) return 0;
+  const nearest = Math.round(scrolled / pageWidth);
+  return Math.max(0, Math.min(pages - 1, nearest));
+}
+var LEAN = 0.3;
+function foldAt(sheet, turned) {
+  const lean = LEAN * (1 - turned) * (1 - turned);
+  const foot = { x: sheet.spine + sheet.width * (1 - turned), y: sheet.height };
+  return { at: foot, along: { x: -Math.sin(lean), y: Math.cos(lean) } };
+}
+function leanOf(fold2) {
+  return Math.atan2(-fold2.along.x, fold2.along.y);
+}
+function pastFold(fold2, point) {
+  return (point.x - fold2.at.x) * fold2.along.y - (point.y - fold2.at.y) * fold2.along.x;
+}
+function mirrored(fold2, point) {
+  const fromX = point.x - fold2.at.x;
+  const fromY = point.y - fold2.at.y;
+  const alongIt = fromX * fold2.along.x + fromY * fold2.along.y;
+  return { x: fold2.at.x + 2 * alongIt * fold2.along.x - fromX, y: fold2.at.y + 2 * alongIt * fold2.along.y - fromY };
+}
+function cutBy(shape, fold2, past) {
+  let sign = -1;
+  if (past) sign = 1;
+  const kept = [];
+  shape.forEach((corner, i) => {
+    const next = shape[(i + 1) % shape.length];
+    const here = sign * pastFold(fold2, corner);
+    const there = sign * pastFold(fold2, next);
+    if (here >= 0) kept.push(corner);
+    if (here > 0 && there < 0 || here < 0 && there > 0) {
+      const share = here / (here - there);
+      kept.push({ x: corner.x + (next.x - corner.x) * share, y: corner.y + (next.y - corner.y) * share });
+    }
+  });
+  return kept;
+}
+function mirrorMatrix(fold2) {
+  const { x: dx, y: dy } = fold2.along;
+  const a = 2 * dx * dx - 1;
+  const b = 2 * dx * dy;
+  const d = 2 * dy * dy - 1;
+  const e = fold2.at.x - (a * fold2.at.x + b * fold2.at.y);
+  const f = fold2.at.y - (b * fold2.at.x + d * fold2.at.y);
+  return [a, b, b, d, e, f];
+}
+function backMatrix(fold2, spine) {
+  const [a, b, c, d, e, f] = mirrorMatrix(fold2);
+  return [-a, -b, c, d, e + a * 2 * spine, f + b * 2 * spine];
+}
+function foldedWidth(folded, fold2) {
+  let widest2 = 0;
+  for (const corner of folded) widest2 = Math.max(widest2, pastFold(fold2, corner));
+  return widest2;
+}
+function fingerWay(across, down) {
+  if (Math.abs(across) < 10 && Math.abs(down) < 10) return "undecided";
+  if (Math.abs(across) > Math.abs(down)) return "sideways";
+  return "updown";
+}
+function liftOf(reach, turned) {
+  const landing2 = (1 - turned) * 6;
+  return Math.max(0, Math.min(1, reach / 70, landing2));
+}
+function dragReach(spread, forward, cardWidth) {
+  if (spread) return cardWidth;
+  if (forward) return 2 * cardWidth;
+  return cardWidth;
+}
+function dragProgress(dragged, reach) {
+  if (reach <= 0) return 0;
+  return Math.max(0, Math.min(1, dragged / reach));
+}
+function turnsOver(dragged) {
+  return dragged >= 80;
+}
+function paced(share) {
+  if (share < 0.5) return 4 * share * share * share;
+  return 1 - Math.pow(-2 * share + 2, 3) / 2;
+}
+function landing(share) {
+  return 1 - Math.pow(1 - share, 3);
+}
+
+// src/blocks/notes/LookPicker.tsx
+import { useEffect as useEffect11, useId as useId9, useRef as useRef21, useState as useState31 } from "react";
+
+// src/blocks/notes/looks.ts
+var LOOKS = ["newspaper", "cloth", "cloth-green", "cloth-blue", "cloth-plum", "magazine", "plain"];
+var FAMILIES = [
+  { family: "newspaper", name: "Newspaper" },
+  { family: "cloth", name: "Cloth book" },
+  { family: "magazine", name: "Magazine" },
+  { family: "plain", name: "Plain" }
+];
+var CLOTHS = [
+  { look: "cloth", name: "Red cloth" },
+  { look: "cloth-green", name: "Green cloth" },
+  { look: "cloth-blue", name: "Blue cloth" },
+  { look: "cloth-plum", name: "Plum cloth" }
+];
+var LOOK_WORDS = {
+  "news": "newspaper",
+  "newsprint": "newspaper",
+  "paper": "newspaper",
+  "book": "cloth",
+  "cloth-book": "cloth",
+  "cloth-red": "cloth",
+  "hardback": "cloth"
+};
+function lookOf(written) {
+  if (typeof written !== "string") return void 0;
+  const word = written.trim().toLowerCase().replace(/[\s_]+/g, "-");
+  if (LOOKS.includes(word)) return word;
+  if (Object.hasOwn(LOOK_WORDS, word)) return LOOK_WORDS[word];
+  return void 0;
+}
+function familyOf(look) {
+  if (look.startsWith("cloth")) return "cloth";
+  return look;
+}
+function halvesOf(title) {
+  const halves = title.split(/\s+[—–]\s+/);
+  if (halves.length === 2 && halves[0] && halves[1]) return halves;
+  return [title];
+}
+function piecesOf(by) {
+  return by.split(/\s*·\s*/).filter(Boolean);
+}
+var TITLE_SIZES = {
+  newspaper: [47, 39, 32, 26],
+  cloth: [40, 34, 29, 25],
+  magazine: [52, 43, 35, 28],
+  plain: [30]
+};
+var LETTER_WIDTH = { newspaper: 0.66, cloth: 0.54, magazine: 0.54, plain: 0.5 };
+var TITLE_LINE = { newspaper: 280, cloth: 210, magazine: 280, plain: 280 };
+var TITLE_LINES = 4;
+function titleSize(title, look) {
+  const family = familyOf(look);
+  const sizes = TITLE_SIZES[family];
+  const longest = Math.max(...title.split(/\s+/).map((word) => word.length));
+  for (const size of sizes) {
+    const perLine = Math.floor(TITLE_LINE[family] / (size * LETTER_WIDTH[family]));
+    if (longest <= perLine && linesOf(title, perLine) <= TITLE_LINES) return size;
+  }
+  return sizes[sizes.length - 1];
+}
+function linesOf(title, perLine) {
+  let lines = 1;
+  let used = 0;
+  for (const word of title.split(/\s+/)) {
+    if (used > 0 && used + 1 + word.length > perLine) {
+      lines += 1;
+      used = word.length;
+    } else {
+      used += word.length + (used > 0 ? 1 : 0);
+    }
+  }
+  return lines;
+}
+var LEAD_MAX = 300;
+
+// src/blocks/notes/LookPicker.tsx
+import { jsx as jsx65, jsxs as jsxs57 } from "react/jsx-runtime";
+function LookPicker({ look, pick }) {
+  const [open, setOpen] = useState31(false);
+  const box = useRef21(null);
+  const button = useRef21(null);
+  const id = useId9();
+  const family = familyOf(look);
+  useEffect11(() => {
+    if (!open) return;
+    const outside = (event) => {
+      if (!box.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [open]);
+  function onKey(event) {
+    if (event.key !== "Escape" || !open) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setOpen(false);
+    button.current?.focus();
+  }
+  return /* @__PURE__ */ jsxs57("div", { className: "hb-notes-looks", ref: box, onKeyDown: onKey, children: [
+    /* @__PURE__ */ jsxs57(
+      "button",
+      {
+        type: "button",
+        className: "hb-notes-look-button",
+        ref: button,
+        "aria-expanded": open,
+        "aria-controls": id,
+        onClick: () => setOpen(!open),
+        children: [
+          /* @__PURE__ */ jsxs57("svg", { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.8", "aria-hidden": "true", children: [
+            /* @__PURE__ */ jsx65("circle", { cx: "12", cy: "12", r: "9" }),
+            /* @__PURE__ */ jsx65("path", { d: "M12 3a9 9 0 0 1 0 18z", fill: "currentColor" })
+          ] }),
+          "Look"
+        ]
+      }
+    ),
+    open && /* @__PURE__ */ jsxs57("div", { className: "hb-notes-look-row", id, role: "group", "aria-label": "Look of this note", children: [
+      /* @__PURE__ */ jsx65("div", { className: "hb-notes-look-choices", children: FAMILIES.map((choice) => /* @__PURE__ */ jsxs57(
+        "button",
+        {
+          type: "button",
+          className: "hb-notes-look-choice",
+          "aria-pressed": choice.family === family,
+          onClick: () => {
+            if (choice.family !== family) pick(choice.family);
+          },
+          children: [
+            /* @__PURE__ */ jsx65("span", { className: "hb-notes-look-swatch", "data-swatch": choice.family, "aria-hidden": "true", children: "Aa" }),
+            choice.name
+          ]
+        },
+        choice.family
+      )) }),
+      family === "cloth" && /* @__PURE__ */ jsx65("div", { className: "hb-notes-look-cloths", children: CLOTHS.map((cloth) => /* @__PURE__ */ jsx65(
+        "button",
+        {
+          type: "button",
+          className: "hb-notes-look-cloth",
+          "data-swatch": cloth.look,
+          "aria-label": cloth.name,
+          "aria-pressed": cloth.look === look,
+          onClick: () => pick(cloth.look)
+        },
+        cloth.look
+      )) })
+    ] })
+  ] });
+}
+
+// src/blocks/notes/Prose.tsx
+import { Fragment as Fragment24, jsx as jsx66 } from "react/jsx-runtime";
+var MARKED = /\*\*(.+?)\*\*|(?<![*\w])\*(?!\s)([^*\n]+?)(?<!\s)\*(?![*\w])/g;
+function Prose({ text }) {
+  const parts2 = [];
+  let last = 0;
+  for (const match of text.matchAll(MARKED)) {
+    if (match.index > last) parts2.push(text.slice(last, match.index));
+    const bold = match[1];
+    if (bold !== void 0) parts2.push(/* @__PURE__ */ jsx66("strong", { children: bold }, match.index));
+    else parts2.push(/* @__PURE__ */ jsx66("em", { children: match[2] }, match.index));
+    last = match.index + match[0].length;
+  }
+  if (last < text.length) parts2.push(text.slice(last));
+  return /* @__PURE__ */ jsx66(Fragment24, { children: parts2 });
+}
+
+// src/blocks/notes/turn.ts
+function pageSizeOf(book) {
+  const used = getComputedStyle(book);
+  let width = parseFloat(used.width);
+  let height = parseFloat(used.height);
+  if (!Number.isFinite(width)) width = book.clientWidth;
+  if (!Number.isFinite(height)) height = book.clientHeight;
+  return { width, height };
+}
+function keptOf(book) {
+  const kept = [];
+  Array.from(book.querySelectorAll("*")).forEach((el, index) => {
+    let canvas = null;
+    if (el instanceof HTMLCanvasElement) canvas = el;
+    if (el.scrollTop !== 0 || el.scrollLeft !== 0 || canvas) kept.push({ index, top: el.scrollTop, left: el.scrollLeft, canvas });
+  });
+  return kept;
+}
+function giveKept(pane, kept) {
+  if (!kept.length) return;
+  const copies = pane.querySelectorAll("*");
+  for (const { index, top, left, canvas } of kept) {
+    const copy = copies[index];
+    if (!copy) continue;
+    copy.scrollTop = top;
+    copy.scrollLeft = left;
+    if (canvas && copy instanceof HTMLCanvasElement && canvas.width > 0 && canvas.height > 0) {
+      copy.getContext("2d")?.drawImage(canvas, 0, 0);
+    }
+  }
+}
+function copyOf(book, into, page, size, kept) {
+  const leaf = document.createElement("div");
+  leaf.className = "hb-notes-leaf";
+  const pane = document.createElement("div");
+  pane.className = "hb-notes-leaf-page";
+  pane.style.width = `${size.width}px`;
+  pane.style.height = `${size.height}px`;
+  for (const child of Array.from(book.children)) pane.appendChild(child.cloneNode(true));
+  for (const player of pane.querySelectorAll("iframe, video")) player.replaceWith(document.createElement("span"));
+  leaf.appendChild(pane);
+  into.appendChild(leaf);
+  pane.scrollLeft = page * size.width;
+  giveKept(pane, kept);
+  return leaf;
+}
+function part(className) {
+  const el = document.createElement("div");
+  el.className = className;
+  return el;
+}
+function cutTo(el, shape) {
+  if (shape.length < 3) {
+    el.style.visibility = "hidden";
+    return;
+  }
+  const corners = shape.map((corner) => `${corner.x.toFixed(2)}px ${corner.y.toFixed(2)}px`).join(", ");
+  el.style.visibility = "visible";
+  el.style.clipPath = `polygon(${corners})`;
+  el.style.setProperty("-webkit-clip-path", `polygon(${corners})`);
+}
+function moveBy(el, matrix) {
+  el.style.transform = `matrix(${matrix.map((n) => n.toFixed(5)).join(", ")})`;
+}
+function layAlong(band, fold2, from, wide, long) {
+  band.style.width = `${wide.toFixed(2)}px`;
+  band.style.height = `${long}px`;
+  const lean = leanOf(fold2).toFixed(5);
+  band.style.transform = `translate(${fold2.at.x.toFixed(2)}px, ${fold2.at.y.toFixed(2)}px) rotate(${lean}rad) translate(${from.toFixed(2)}px, ${-long / 2}px)`;
+}
+function startTurn(book, holder, from, to, spread) {
+  const size = pageSizeOf(book);
+  const kept = keptOf(book);
+  const forward = to > from;
+  const earlier = Math.min(from, to);
+  const later = Math.max(from, to);
+  let sheet = { spine: 0, width: size.width, height: size.height };
+  if (spread) sheet = { spine: size.width / 2, width: size.width / 2, height: size.height };
+  const card = [{ x: 0, y: 0 }, { x: size.width, y: 0 }, { x: size.width, y: size.height }, { x: 0, y: size.height }];
+  const long = 2 * (size.width + size.height);
+  const whole2 = part("hb-notes-turn");
+  holder.appendChild(whole2);
+  const uncovered = part("hb-notes-turn-part");
+  const cast = part("hb-notes-turn-band hb-notes-turn-cast");
+  uncovered.appendChild(cast);
+  whole2.appendChild(uncovered);
+  const lying = copyOf(book, whole2, earlier, size, kept);
+  if (spread) whole2.appendChild(part("hb-notes-turn-spine"));
+  const lifted = part("hb-notes-flap-lift");
+  const flap = part("hb-notes-flap");
+  lifted.appendChild(flap);
+  whole2.appendChild(lifted);
+  let back;
+  if (spread) {
+    back = copyOf(book, flap, later, size, kept);
+  } else {
+    back = copyOf(book, flap, earlier, size, kept);
+    back.classList.add("hb-notes-leaf-through");
+  }
+  back.classList.add("hb-notes-leaf-back");
+  const curl = part("hb-notes-turn-band hb-notes-turn-curl");
+  flap.appendChild(curl);
+  function set(progress) {
+    let turned = progress;
+    if (!forward) turned = 1 - progress;
+    const fold2 = foldAt(sheet, turned);
+    const folded = cutBy(card, fold2, true);
+    const reach = foldedWidth(folded, fold2);
+    cutTo(lying, cutBy(card, fold2, false));
+    cutTo(uncovered, folded);
+    cutTo(flap, folded.map((corner) => mirrored(fold2, corner)));
+    if (spread) moveBy(back, backMatrix(fold2, sheet.spine));
+    else moveBy(back, mirrorMatrix(fold2));
+    layAlong(curl, fold2, -reach, reach, long);
+    layAlong(cast, fold2, 0, Math.min(70, 8 + reach * 0.5), long);
+    whole2.style.setProperty("--hb-notes-lift", liftOf(reach, turned).toFixed(3));
+  }
+  function end() {
+    whole2.remove();
+  }
+  set(0);
+  return { set, end };
+}
+
+// src/blocks/notes/Notes.tsx
+import { Fragment as Fragment26, jsx as jsx67, jsxs as jsxs58 } from "react/jsx-runtime";
+var TURN_MS = 760;
+var FALL_BACK_MS = 260;
+var ONE_PUSH_MS = 180;
+function offsetIn(book, part2, piece) {
+  const pieces2 = part2.getClientRects();
+  if (!pieces2.length) return null;
+  let rect = pieces2[0];
+  if (piece === "last") rect = pieces2[pieces2.length - 1];
+  return rect.left - book.getBoundingClientRect().left + book.scrollLeft;
+}
+function pagesOf(book) {
+  const sections = book.querySelectorAll(".hb-notes-section");
+  const last = sections[sections.length - 1];
+  if (!last) return 1;
+  const end = offsetIn(book, last, "last");
+  if (end === null) return 1;
+  return pageOfOffset(end, pageSizeOf(book).width) + 1;
+}
+function columnsOfChapters(book) {
+  const wide = pageSizeOf(book).width / (isSpread(book) ? 2 : 1);
+  if (!(wide > 0)) return [];
+  const columns = [];
+  book.querySelectorAll(".hb-notes-heading").forEach((heading) => {
+    const start = offsetIn(book, heading, "first");
+    if (start !== null) columns.push(Math.floor(start / wide));
+  });
+  return columns;
+}
+function movesSideways(from, book) {
+  if (from?.closest("input, select, textarea, video")) return true;
+  let el = from;
+  while (el && el !== book) {
+    const scrolls = /(auto|scroll)/.test(getComputedStyle(el).overflowX);
+    if (scrolls && el.scrollWidth > el.clientWidth + 1) return true;
+    el = el.parentElement;
+  }
+  return false;
+}
+function isSpread(book) {
+  return getComputedStyle(book).getPropertyValue("--hb-notes-columns").trim() === "2";
+}
+function Notes({ title, intro, by, cover, look: written, sections, draw, keptLook, onLook, startPage, onPage }) {
+  const [picked, setPicked] = useStoredValue({
+    door: "identity",
+    field: ".look",
+    initial: () => null,
+    revive: (saved) => lookOf(saved) ?? null,
+    stored: (value) => value
+  });
+  const look = keptLook ?? picked ?? written ?? "plain";
+  const family = familyOf(look);
+  const [crowded, setCrowded] = useState32(false);
+  const leadInFront = family === "newspaper" && !cover && !crowded && intro !== void 0 && intro.length <= LEAD_MAX;
+  const tilesInFront = family === "magazine" && !cover && !crowded;
+  const front = useRef22(null);
+  const [starts, setStarts] = useState32([]);
+  const reading = useRef22(null);
+  const book = useRef22(null);
+  const leaves = useRef22(null);
+  const [pages, setPages] = useState32(1);
+  const [at2, setAt] = useState32(0);
+  const turning = useRef22(null);
+  const finger = useRef22(null);
+  const shown = Math.min(at2, pages - 1);
+  const now = useRef22({ shown, pages });
+  const wanted = useRef22(startPage ?? null);
+  function restOn(page) {
+    now.current.shown = page;
+    setAt(page);
+    const playing = document.activeElement?.closest('.hb-video[data-playing="true"]');
+    if (playing && book.current?.contains(playing)) book.current.focus({ preventScroll: true });
+    if (wanted.current === null) onPage?.(page);
+  }
+  function place3(page) {
+    const el = book.current;
+    if (el) el.scrollLeft = page * pageSizeOf(el).width;
+  }
+  useLayoutEffect14(() => {
+    const el = book.current;
+    if (!el) return;
+    const count2 = () => {
+      const page1 = front.current;
+      if (page1 && !crowded && page1.scrollHeight > page1.clientHeight + 1) {
+        reading.current = sectionShown();
+        setCrowded(true);
+      }
+      const found = columnsOfChapters(el);
+      setStarts((before) => before.join() === found.join() ? before : found);
+      const counted = pagesOf(el);
+      now.current.pages = counted;
+      setPages(counted);
+      if (turning.current) return;
+      const page = Math.min(wanted.current ?? now.current.shown, counted - 1);
+      if (page !== now.current.shown) restOn(page);
+      place3(page);
+    };
+    if (reading.current !== null) {
+      const page = pageOfSection(reading.current);
+      reading.current = null;
+      if (page !== null && page !== now.current.shown) restOn(page);
+    }
+    count2();
+    setAt(now.current.shown);
+    if (typeof ResizeObserver === "undefined") return;
+    const watcher = new ResizeObserver(count2);
+    watcher.observe(el);
+    el.querySelectorAll(".hb-notes-front, .hb-notes-cover, .hb-notes-section").forEach((part2) => watcher.observe(part2));
+    return () => watcher.disconnect();
+  }, [sections.length, look, crowded]);
+  function settle() {
+    const under = turning.current;
+    if (!under) return;
+    cancelAnimationFrame(under.frame);
+    under.turn.end();
+    turning.current = null;
+    if (under.heading === 1) {
+      const to = Math.min(under.to, now.current.pages - 1);
+      place3(to);
+      restOn(to);
+    } else {
+      place3(under.from);
+    }
+  }
+  function begin(from, to) {
+    const el = book.current;
+    const holder = leaves.current;
+    if (!el || !holder || turning.current) return null;
+    place3(Math.max(from, to));
+    const turn = startTurn(el, holder, from, to, isSpread(el));
+    const under = { turn, from, to, progress: 0, heading: 1, frame: 0 };
+    turning.current = under;
+    return under;
+  }
+  function run(under, heading, lasts, pace) {
+    under.heading = heading;
+    const started = performance.now();
+    const first = under.progress;
+    const step2 = (time) => {
+      if (turning.current !== under) return;
+      const share = Math.min(1, (time - started) / lasts);
+      under.progress = first + (heading - first) * pace(share);
+      under.turn.set(under.progress);
+      if (share >= 1) settle();
+      else under.frame = requestAnimationFrame(step2);
+    };
+    under.frame = requestAnimationFrame(step2);
+  }
+  function go(page) {
+    settle();
+    const to = Math.max(0, Math.min(now.current.pages - 1, page));
+    const from = now.current.shown;
+    if (to === from) return;
+    wanted.current = null;
+    const el = book.current;
+    pageRustle();
+    if (lessMotion() || !el || pageSizeOf(el).width === 0) {
+      place3(to);
+      restOn(to);
+      return;
+    }
+    const under = begin(from, to);
+    if (under) run(under, 1, TURN_MS, paced);
+  }
+  function pageOfSection(index) {
+    const el = book.current;
+    const heading = el?.querySelectorAll(".hb-notes-heading")[index];
+    if (!el || !heading) return null;
+    const start = offsetIn(el, heading, "first");
+    if (start === null) return null;
+    return pageOfOffset(start, pageSizeOf(el).width);
+  }
+  function sectionShown() {
+    let found = null;
+    sections.forEach((_, i) => {
+      const start = pageOfSection(i);
+      if (start !== null && start <= now.current.shown) found = i;
+    });
+    return found;
+  }
+  function changeLook(next) {
+    settle();
+    wanted.current = null;
+    reading.current = sectionShown();
+    setCrowded(false);
+    if (onLook) onLook(next);
+    else setPicked(next);
+  }
+  function openSection(index) {
+    const el = book.current;
+    const page = pageOfSection(index);
+    if (!el || page === null) return;
+    go(page);
+    el.focus({ preventScroll: true });
+  }
+  function step(by2) {
+    settle();
+    go(now.current.shown + by2);
+  }
+  function moved() {
+    const el = book.current;
+    if (!el || turning.current) return;
+    const width = pageSizeOf(el).width;
+    const page = restingPage(el.scrollLeft, width, now.current.pages);
+    if (Math.abs(el.scrollLeft - page * width) > 1) place3(page);
+    if (page !== now.current.shown) {
+      wanted.current = null;
+      restOn(page);
+    }
+  }
+  function onKey(event) {
+    if (event.defaultPrevented) return;
+    const target = event.target;
+    if (usesArrowKeys(target)) return;
+    if (book.current && movesSideways(target, book.current)) return;
+    if (event.key === "ArrowRight" || event.key === "PageDown") step(1);
+    else if (event.key === "ArrowLeft" || event.key === "PageUp") step(-1);
+    else return;
+    event.preventDefault();
+  }
+  function fingerDown(event) {
+    if (event.pointerType === "mouse" || !event.isPrimary || !book.current) return;
+    if (movesSideways(event.target, book.current)) return;
+    finger.current = { id: event.pointerId, x: event.clientX, y: event.clientY, forward: true, dragging: false, reach: 0, dragged: 0 };
+  }
+  function beginDrag(touch) {
+    if (lessMotion()) return false;
+    settle();
+    let to = now.current.shown - 1;
+    if (touch.forward) to = now.current.shown + 1;
+    if (to < 0 || to > now.current.pages - 1) return false;
+    wanted.current = null;
+    const under = begin(now.current.shown, to);
+    if (!under) return false;
+    under.heading = 0;
+    const el = book.current;
+    if (el) touch.reach = dragReach(isSpread(el), touch.forward, pageSizeOf(el).width);
+    return true;
+  }
+  function fingerMove(event) {
+    const touch = finger.current;
+    const el = book.current;
+    if (!touch || !el || touch.id !== event.pointerId) return;
+    const across = event.clientX - touch.x;
+    if (!touch.dragging) {
+      const way = fingerWay(across, event.clientY - touch.y);
+      if (way === "undecided") return;
+      touch.forward = across < 0;
+      if (way === "updown" || !beginDrag(touch)) {
+        finger.current = null;
+        return;
+      }
+      touch.dragging = true;
+      try {
+        el.setPointerCapture(event.pointerId);
+      } catch {
+      }
+    }
+    const under = turning.current;
+    if (!under) return;
+    touch.dragged = across;
+    if (touch.forward) touch.dragged = -across;
+    under.progress = dragProgress(touch.dragged, touch.reach);
+    under.turn.set(under.progress);
+  }
+  function fingerUp(event) {
+    const touch = finger.current;
+    if (!touch || touch.id !== event.pointerId) return;
+    finger.current = null;
+    const under = turning.current;
+    if (!touch.dragging || !under) return;
+    const over2 = event.type === "pointerup" && turnsOver(touch.dragged);
+    if (over2) {
+      pageRustle();
+      run(under, 1, TURN_MS * (1 - under.progress) * 0.8 + 120, landing);
+    } else {
+      run(under, 0, FALL_BACK_MS, landing);
+    }
+  }
+  useEffect12(() => {
+    const el = book.current;
+    if (!el) return;
+    let lastPush = 0;
+    const onWheel = (event) => {
+      if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+      if (movesSideways(event.target, el)) return;
+      event.preventDefault();
+      const newPush = event.timeStamp - lastPush > ONE_PUSH_MS;
+      lastPush = event.timeStamp;
+      if (!newPush) return;
+      if (event.deltaX > 0) step(1);
+      else step(-1);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+  useEffect12(() => () => {
+    const under = turning.current;
+    if (!under) return;
+    cancelAnimationFrame(under.frame);
+    under.turn.end();
+    turning.current = null;
+  }, []);
+  return /* @__PURE__ */ jsxs58(
+    "article",
+    {
+      className: "hb-card hb-notes",
+      "data-at": shown,
+      "data-look": look,
+      "data-paper": family === "plain" ? void 0 : family,
+      style: { "--hb-notes-head": titleSize(title, look) },
+      onKeyDown: onKey,
+      children: [
+        /* @__PURE__ */ jsxs58(
+          "div",
+          {
+            className: "hb-notes-book",
+            ref: book,
+            tabIndex: 0,
+            role: "group",
+            "aria-label": title,
+            onScroll: moved,
+            onPointerDown: fingerDown,
+            onPointerMove: fingerMove,
+            onPointerUp: fingerUp,
+            onPointerCancel: fingerUp,
+            onTouchEnd: fingerLifted,
+            children: [
+              /* @__PURE__ */ jsx67(Edges, { family, chapters: sections.length, starts, tiles: tilesInFront }),
+              /* @__PURE__ */ jsxs58("div", { className: "hb-notes-flow", children: [
+                /* @__PURE__ */ jsxs58("div", { className: "hb-notes-front", ref: front, children: [
+                  cover && /* @__PURE__ */ jsx67("div", { className: "hb-notes-front-picture", children: draw([cover]) }),
+                  /* @__PURE__ */ jsx67("p", { className: "hb-notes-front-title", "aria-hidden": "true", children: title }),
+                  /* @__PURE__ */ jsx67("span", { className: "hb-notes-front-line", "data-chapters": `${sections.length} chapters`, "aria-hidden": "true" }),
+                  by && /* @__PURE__ */ jsx67("p", { className: "hb-notes-front-by", children: /* @__PURE__ */ jsx67(Pieces, { by }) }),
+                  leadInFront && /* @__PURE__ */ jsx67("p", { className: "hb-notes-lead", children: /* @__PURE__ */ jsx67(Prose, { text: intro }) }),
+                  tilesInFront && /* @__PURE__ */ jsx67("div", { className: "hb-notes-tiles", children: sections.map((section, i) => /* @__PURE__ */ jsx67("button", { type: "button", className: "hb-notes-tile", "data-number": i + 1, onClick: () => openSection(i), children: /* @__PURE__ */ jsx67("span", { children: halvesOf(section.title).at(-1) }) }, i)) })
+                ] }),
+                /* @__PURE__ */ jsxs58("header", { className: "hb-notes-cover", children: [
+                  /* @__PURE__ */ jsx67("h2", { className: "hb-notes-title", children: title }),
+                  intro && !leadInFront && /* @__PURE__ */ jsx67("p", { className: "hb-notes-intro", children: /* @__PURE__ */ jsx67(Prose, { text: intro }) }),
+                  /* @__PURE__ */ jsx67("ol", { className: "hb-notes-contents", children: sections.map((section, i) => /* @__PURE__ */ jsx67("li", { children: /* @__PURE__ */ jsxs58("button", { type: "button", className: "hb-notes-entry", onClick: () => openSection(i), children: [
+                    /* @__PURE__ */ jsx67("span", { className: "hb-notes-number", "aria-hidden": "true", children: i + 1 }),
+                    /* @__PURE__ */ jsx67("span", { children: /* @__PURE__ */ jsx67(Halves, { title: section.title }) })
+                  ] }) }, i)) })
+                ] }),
+                /* @__PURE__ */ jsx67(BookPage.Provider, { value: shown, children: sections.map((section, i) => /* @__PURE__ */ jsx67(Section, { section, number: i + 1, draw }, i)) })
+              ] }),
+              /* @__PURE__ */ jsx67("div", { className: "hb-notes-room", style: { width: `${pages * 100}%` }, "aria-hidden": "true" })
+            ]
+          }
+        ),
+        /* @__PURE__ */ jsx67("div", { className: "hb-notes-leaves", ref: leaves, "aria-hidden": "true", inert: true }),
+        /* @__PURE__ */ jsxs58("span", { className: "hb-notes-live", "aria-live": "polite", children: [
+          "Page ",
+          shown + 1
+        ] }),
+        /* @__PURE__ */ jsxs58("div", { className: "hb-notes-nav", children: [
+          /* @__PURE__ */ jsxs58("span", { className: "hb-notes-count", "aria-hidden": "true", children: [
+            shown + 1,
+            " of ",
+            pages
+          ] }),
+          /* @__PURE__ */ jsx67(LookPicker, { look, pick: changeLook }),
+          /* @__PURE__ */ jsx67("button", { type: "button", className: "hb-notes-arrow", "aria-label": "Previous page", disabled: shown === 0, onClick: () => step(-1), children: /* @__PURE__ */ jsx67(Chevron2, { back: true }) }),
+          /* @__PURE__ */ jsx67("button", { type: "button", className: "hb-notes-arrow", "aria-label": "Next page", disabled: shown === pages - 1, onClick: () => step(1), children: /* @__PURE__ */ jsx67(Chevron2, {}) })
+        ] })
+      ]
+    }
+  );
+}
+function Edges({ family, chapters, starts, tiles }) {
+  if (family === "cloth") return /* @__PURE__ */ jsx67("div", { className: "hb-notes-edge hb-notes-edge-cover", "aria-hidden": "true" });
+  if (family !== "magazine") return null;
+  const right = bandOf(chapters);
+  const left = chapters % 2 === 0 ? bandOf(chapters - 1) : right;
+  return /* @__PURE__ */ jsxs58(Fragment26, { children: [
+    tiles && /* @__PURE__ */ jsx67("div", { className: "hb-notes-edge hb-notes-edge-foot", "aria-hidden": "true", style: { background: `linear-gradient(to right, ${left} 50%, ${right} 50%)` } }),
+    starts.map((column, i) => /* @__PURE__ */ jsx67(
+      "div",
+      {
+        className: "hb-notes-edge hb-notes-edge-head",
+        "aria-hidden": "true",
+        style: { "--hb-notes-column": column, background: bandOf(i + 1) }
+      },
+      i
+    ))
+  ] });
+}
+function bandOf(number) {
+  return `var(--hb-notes-band-${(number - 1) % 6 + 1})`;
+}
+function Halves({ title }) {
+  const halves = halvesOf(title);
+  if (halves.length < 2) return /* @__PURE__ */ jsx67(Fragment26, { children: title });
+  return /* @__PURE__ */ jsxs58(Fragment26, { children: [
+    halves[0],
+    /* @__PURE__ */ jsx67("span", { className: "hb-notes-between", children: " \u2014 " }),
+    /* @__PURE__ */ jsx67("span", { className: "hb-notes-second", children: halves[1] })
+  ] });
+}
+function Pieces({ by }) {
+  return piecesOf(by).map((piece, i) => /* @__PURE__ */ jsxs58("span", { className: "hb-notes-piece", children: [
+    i > 0 && /* @__PURE__ */ jsx67("span", { className: "hb-notes-between", children: " \xB7 " }),
+    piece
+  ] }, i));
+}
+function Chevron2({ back = false }) {
+  let path = "m9 5 7 7-7 7";
+  if (back) path = "m15 5-7 7 7 7";
+  return /* @__PURE__ */ jsx67(
+    "svg",
+    {
+      width: "16",
+      height: "16",
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: "currentColor",
+      strokeWidth: "2",
+      strokeLinecap: "round",
+      strokeLinejoin: "round",
+      "aria-hidden": "true",
+      children: /* @__PURE__ */ jsx67("path", { d: path })
+    }
+  );
+}
+function isPlate(figure) {
+  return figure.type === "image" || figure.type === "motion";
+}
+function Section({ section, number, draw }) {
+  const figures = section.figures ?? [];
+  const plates = figures.filter(isPlate);
+  const inText = figures.filter((figure) => !isPlate(figure));
+  const count2 = section.paragraphs.length;
+  return /* @__PURE__ */ jsxs58("section", { className: "hb-notes-section", children: [
+    /* @__PURE__ */ jsxs58("h3", { className: "hb-notes-heading", "data-number": number, children: [
+      /* @__PURE__ */ jsx67("span", { className: "hb-notes-number", "aria-hidden": "true", children: number }),
+      /* @__PURE__ */ jsx67("span", { className: "hb-notes-heading-title", children: /* @__PURE__ */ jsx67(Halves, { title: section.title }) })
+    ] }),
+    section.paragraphs.map((paragraph, i) => /* @__PURE__ */ jsxs58(Fragment25, { children: [
+      /* @__PURE__ */ jsx67("p", { className: "hb-notes-text", children: /* @__PURE__ */ jsx67(Prose, { text: paragraph }) }),
+      inText.map((figure, j) => afterParagraph(j, inText.length, count2) === i && /* @__PURE__ */ jsx67("div", { className: "hb-notes-figure", "data-kind": figure.type, children: draw([figure]) }, j))
+    ] }, i)),
+    section.rule && /* @__PURE__ */ jsxs58("p", { className: "hb-notes-rule", children: [
+      /* @__PURE__ */ jsx67("span", { className: "hb-notes-rule-name", children: "Remember" }),
+      /* @__PURE__ */ jsx67("span", { className: "hb-notes-rule-text", children: /* @__PURE__ */ jsx67(Prose, { text: section.rule }) })
+    ] }),
+    plates.map((plate, i) => /* @__PURE__ */ jsx67("div", { className: "hb-notes-figure hb-notes-plate", "data-kind": plate.type, children: draw([plate]) }, i))
+  ] });
+}
+
+// src/blocks/notes/read.ts
+var TITLE_MAX4 = 90;
+var INTRO_MAX = 700;
+var BY_MAX = 50;
+var SECTION_TITLE_MAX = 80;
+var TEXT_MAX3 = 1400;
+var RULE_MAX = 260;
+var SECTIONS_MIN = 2;
+var SECTIONS_MAX = 8;
+var PARAGRAPHS_MAX = 6;
+var FIGURES_MAX = 3;
+var MARKS = {
+  ldquo: "\u201C",
+  rdquo: "\u201D",
+  lsquo: "\u2018",
+  rsquo: "\u2019",
+  quot: '"',
+  apos: "'",
+  mdash: "\u2014",
+  ndash: "\u2013",
+  hellip: "\u2026",
+  nbsp: " ",
+  amp: "&",
+  deg: "\xB0",
+  times: "\xD7"
+};
+function withMarks(text) {
+  return text.replace(/&([a-z]+);/g, (written, name) => MARKS[name] ?? written);
+}
+function withoutNumbers(titles) {
+  const bare = [];
+  for (const [i, title] of titles.entries()) {
+    const found = /^(\d+)[.):]\s+(\S.*)$/.exec(title);
+    if (!found || Number(found[1]) !== i + 1) return titles;
+    bare.push(found[2]);
+  }
+  return bare;
+}
+function paragraphsOf(text) {
+  const pieces2 = text.split(/\n\s*\n/);
+  const paragraphs = [];
+  for (const piece of pieces2) {
+    const line = piece.replace(/\s+/g, " ").trim();
+    if (line) paragraphs.push(line);
+  }
+  if (paragraphs.length <= PARAGRAPHS_MAX) return paragraphs;
+  const kept = paragraphs.slice(0, PARAGRAPHS_MAX - 1);
+  kept.push(paragraphs.slice(PARAGRAPHS_MAX - 1).join(" "));
+  return kept;
+}
+function cutProse(text, max) {
+  const whole2 = withMarks(text);
+  const cut2 = cutAtWord(whole2, max);
+  const marks = cut2.split("**").length - 1;
+  if (cut2 === whole2 || marks % 2 === 0) return cut2;
+  const lastMark = cut2.lastIndexOf("**");
+  return cut2.slice(0, lastMark) + cut2.slice(lastMark + 2);
+}
+function titleOf(values, max) {
+  const found = firstTextOrNumber(values, Infinity);
+  if (found === void 0) return void 0;
+  return cutAtWord(withMarks(found), max);
+}
+function ruleOf(written) {
+  const rule = firstWords([written], RULE_MAX);
+  return rule === void 0 ? void 0 : withMarks(rule);
+}
+function isAPageOfItsOwn(block) {
+  if (block.type === "story" || block.type === "notes") return true;
+  const children = block.children;
+  if (!Array.isArray(children)) return false;
+  return children.some((child) => isAPageOfItsOwn(child));
+}
+function readFigures(section, here, depth, readChild) {
+  let written = firstList([section.children, section.blocks]) ?? [];
+  if (!written.length && section.figure && typeof section.figure === "object") written = [section.figure];
+  const blocks = [];
+  written.forEach((child, i) => {
+    const at2 = here.at("children").at(i);
+    for (const block of readChild(child, at2, depth + 1)) {
+      if (isAPageOfItsOwn(block)) at2.drop("a figure can't be a story or notes");
+      else blocks.push(block);
+    }
+  });
+  if (!blocks.length) return void 0;
+  return keepFirst(blocks, FIGURES_MAX, here, "children");
+}
+var PICTURE_KINDS = ["image", "drawing"];
+function readCover(raw, here, depth, readChild) {
+  if (!raw.cover || typeof raw.cover !== "object" || Array.isArray(raw.cover)) return void 0;
+  const at2 = here.at("cover");
+  for (const block of readChild(raw.cover, at2, depth + 1)) {
+    if (PICTURE_KINDS.includes(block.type)) return block;
+    at2.drop("a cover is an image or a drawing");
+  }
+  return void 0;
+}
+function readNotes(raw, here, depth, readChild) {
+  const title = titleOf([raw.title, raw.heading], TITLE_MAX4);
+  if (!title) return here.drop("notes needs a title");
+  const sections = [];
+  (firstList([raw.sections, raw.items]) ?? []).forEach((section, i) => {
+    const at2 = here.at("sections").at(i);
+    const heading = titleOf([section?.title, section?.heading], SECTION_TITLE_MAX);
+    if (!heading) {
+      at2.drop("a section needs a title");
+      return;
+    }
+    const text = firstText([section.text, section.body], Infinity);
+    let paragraphs = [];
+    if (text) paragraphs = paragraphsOf(cutProse(text, TEXT_MAX3));
+    if (!paragraphs.length) {
+      at2.drop("a section needs text");
+      return;
+    }
+    sections.push(clean({
+      title: heading,
+      paragraphs,
+      rule: ruleOf(section.rule),
+      figures: readFigures(section, at2, depth, readChild)
+    }));
+  });
+  if (sections.length < SECTIONS_MIN) return here.drop("notes needs at least 2 sections");
+  const titles = withoutNumbers(sections.map((section) => section.title));
+  sections.forEach((section, i) => {
+    section.title = titles[i];
+  });
+  const intro = firstText([raw.intro, raw.lead], Infinity);
+  let opening;
+  if (intro) opening = cutProse(intro.replace(/\s+/g, " "), INTRO_MAX);
+  const by = firstWords([raw.by, raw.author], BY_MAX);
+  const cover = readCover(raw, here, depth, readChild);
+  const look = lookOf(raw.look);
+  if (raw.look && !look) here.at("look").drop("no such look; left plain");
+  return clean({ type: "notes", title, intro: opening, by, cover, look, sections: keepFirst(sections, SECTIONS_MAX, here, "sections") });
+}
+
+// src/blocks/drawing/read.ts
+function readDrawing(raw, here) {
+  const written = firstText([raw.svg, raw.code, raw.source], Infinity);
+  if (!written) return here.drop("drawing needs svg");
+  const cleaned = cleanSvg(written);
+  if (!cleaned) return here.drop("drawing needs one well-formed <svg> with a viewBox, of at most 20000 characters");
+  const longCaption = str(raw.caption, 2e3);
+  let caption2;
+  if (longCaption) caption2 = cutAtWord(longCaption, 240);
+  return clean({
+    type: "drawing",
+    title: str(raw.title, 80),
+    caption: caption2,
+    svg: cleaned.svg,
+    ratio: cleaned.width / cleaned.height
+  });
+}
+
+// src/blocks/video/Video.tsx
+import { useContext as useContext40, useEffect as useEffect13, useRef as useRef23, useState as useState33 } from "react";
+
+// src/blocks/video/link.ts
+var SITE_NAMES = { youtube: "YouTube", vimeo: "Vimeo", file: "the video" };
+var YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
+var YOUTUBE_HOSTS = ["youtube.com", "m.youtube.com", "music.youtube.com", "youtube-nocookie.com"];
+var YOUTUBE_PATHS = ["embed", "shorts", "live", "v"];
+var FILE = /\.(mp4|m4v|webm|mov|ogv)$/i;
+function secondsOf(written) {
+  const found = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(written ?? "");
+  if (!found || !found[0]) return void 0;
+  const seconds = Number(found[1] ?? 0) * 3600 + Number(found[2] ?? 0) * 60 + Number(found[3] ?? 0);
+  return seconds > 0 ? seconds : void 0;
+}
+function videoAt(written) {
+  if (typeof written !== "string") return null;
+  let url;
+  try {
+    url = new URL(written.trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:") return null;
+  const host2 = url.hostname.toLowerCase().replace(/^www\./, "");
+  const path = url.pathname.split("/").filter(Boolean);
+  const start = secondsOf(url.searchParams.get("t") ?? url.searchParams.get("start"));
+  const from = start === void 0 ? {} : { start };
+  if (host2 === "youtu.be" || YOUTUBE_HOSTS.includes(host2)) {
+    let id = "";
+    if (host2 === "youtu.be") id = path[0] ?? "";
+    else if (path[0] === "watch") id = url.searchParams.get("v") ?? "";
+    else if (YOUTUBE_PATHS.includes(path[0])) id = path[1] ?? "";
+    if (!YOUTUBE_ID.test(id)) return null;
+    const upright = path[0] === "shorts" ? { upright: true } : {};
+    return { site: "youtube", id, page: `https://www.youtube.com/watch?v=${id}`, ...from, ...upright };
+  }
+  if (host2 === "vimeo.com" || host2 === "player.vimeo.com") {
+    const at2 = path.findIndex((piece) => /^\d+$/.test(piece));
+    if (at2 < 0) return null;
+    const key = path[at2 + 1] ?? url.searchParams.get("h") ?? "";
+    const id = path[at2];
+    if (/^[0-9a-f]+$/.test(key)) return { site: "vimeo", id, key, page: `https://vimeo.com/${id}/${key}`, ...from };
+    return { site: "vimeo", id, page: `https://vimeo.com/${id}`, ...from };
+  }
+  if (FILE.test(url.pathname)) return { site: "file", page: url.href, ...from };
+  return null;
+}
+function playerAt(video, start, at2) {
+  if (video.site === "file") return start ? `${video.page.split("#")[0]}#t=${start}` : video.page;
+  if (video.site === "vimeo") {
+    const asked3 = new URLSearchParams({ autoplay: "1", dnt: "1" });
+    if (video.key) asked3.set("h", video.key);
+    return `https://player.vimeo.com/video/${video.id}?${asked3}${start ? `#t=${start}s` : ""}`;
+  }
+  const asked2 = new URLSearchParams({ rel: "0" });
+  if (start) asked2.set("start", String(start));
+  if (at2.host) return `${at2.host}/youtube/${video.id}?${asked2}`;
+  asked2.set("autoplay", "1");
+  asked2.set("playsinline", "1");
+  asked2.set("enablejsapi", "1");
+  if (at2.origin) asked2.set("origin", at2.origin);
+  return `https://www.youtube-nocookie.com/embed/${video.id}?${asked2}`;
+}
+function picturesOf(video, poster) {
+  if (video.site === "youtube") return ["maxresdefault", "hqdefault"].map((size) => `https://i.ytimg.com/vi/${video.id}/${size}.jpg`);
+  if (video.site === "vimeo" && poster) return [poster];
+  return [];
+}
+
+// src/blocks/video/keys.ts
+function keepKeys(frame, takeBack) {
+  let tabbed = false;
+  let timer;
+  const pressed = (event) => {
+    tabbed = event.key === "Tab";
+  };
+  const pointed = () => {
+    tabbed = false;
+  };
+  const left = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (document.activeElement === frame && !tabbed && document.fullscreenElement !== frame) takeBack();
+    });
+  };
+  const filled = () => {
+    if (document.fullscreenElement === frame) frame.focus();
+    else left();
+  };
+  window.addEventListener("keydown", pressed, true);
+  window.addEventListener("pointermove", pointed, true);
+  window.addEventListener("blur", left);
+  document.addEventListener("fullscreenchange", filled);
+  return () => {
+    clearTimeout(timer);
+    window.removeEventListener("keydown", pressed, true);
+    window.removeEventListener("pointermove", pointed, true);
+    window.removeEventListener("blur", left);
+    document.removeEventListener("fullscreenchange", filled);
+  };
+}
+
+// src/blocks/video/listen.ts
+var QUIET_MS = 1e4;
+var ASK_EVERY_MS = 500;
+var ASK_YOUTUBE = JSON.stringify({ event: "listening", id: 1, channel: "widget" });
+function listenFor(frame, tell) {
+  const asking = setInterval(() => frame.contentWindow?.postMessage(ASK_YOUTUBE, "*"), ASK_EVERY_MS);
+  const waiting = setTimeout(() => tell(true), QUIET_MS);
+  function end() {
+    clearInterval(asking);
+    clearTimeout(waiting);
+    window.removeEventListener("message", hear);
+  }
+  function hear(event) {
+    if (event.source === null || event.source !== frame.contentWindow) return;
+    end();
+    tell(false);
+  }
+  window.addEventListener("message", hear);
+  return end;
+}
+
+// src/blocks/video/Video.tsx
+import { jsx as jsx68, jsxs as jsxs59 } from "react/jsx-runtime";
+var NO_PICTURE_WIDTH = 120;
+var ALLOWED = "accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; gyroscope; picture-in-picture; web-share";
+var MAY = "allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox";
+function waysToPlay(video) {
+  if (video.site !== "youtube" || /^https?:$/.test(window.location.protocol)) return "here";
+  const desktop = window.hermesDesktop;
+  return typeof desktop?.getEmbedHostOrigin === "function" ? "through" : "elsewhere";
+}
+function Video({ video, title, caption: caption2, name, by, poster, ratio, start }) {
+  const { externalResources } = useContext40(RenderCapabilities);
+  const onSlide = useContext40(SlideOn);
+  const page = useContext40(BookPage);
+  const starts = useContext40(VideoStarts);
+  const [player, setPlayer] = useState33(null);
+  const [failed, setFailed] = useState33(false);
+  const [ended, setEnded] = useState33(false);
+  const [quiet, setQuiet] = useState33(false);
+  const frame = useRef23(null);
+  const stop = useRef23(null);
+  const figure = useRef23(null);
+  const opener = useRef23(null);
+  const hadFocus = useRef23(false);
+  const press = useRef23(0);
+  const site = SITE_NAMES[video.site];
+  const said = title ?? name ?? "Video";
+  const ways = waysToPlay(video);
+  function end() {
+    press.current += 1;
+    hadFocus.current = figure.current?.contains(document.activeElement) === true;
+    setPlayer(null);
+  }
+  function fail2() {
+    end();
+    setFailed(true);
+  }
+  useEffect13(() => {
+    end();
+    setFailed(false);
+  }, [onSlide, page, video.page]);
+  useEffect13(() => {
+    if (player) stop.current?.focus({ preventScroll: true });
+    else if (hadFocus.current) opener.current?.focus({ preventScroll: true });
+    hadFocus.current = false;
+  }, [player, failed]);
+  useEffect13(() => {
+    if (player && frame.current?.closest(".hb-story-show")) return keepKeys(frame.current, () => stop.current?.focus({ preventScroll: true }));
+  }, [player]);
+  useEffect13(() => {
+    setQuiet(false);
+    if (player && ways === "here" && frame.current) return listenFor(frame.current, setQuiet);
+  }, [player, ways]);
+  function play2() {
+    starts?.();
+    setFailed(false);
+    setEnded(false);
+    const mine = ++press.current;
+    if (ways === "here") {
+      setPlayer(playerAt(video, start, { origin: window.location.origin }));
+      return;
+    }
+    const answered = (host2) => {
+      if (press.current !== mine) return;
+      if (host2) setPlayer(playerAt(video, start, { host: host2 }));
+      else fail2();
+    };
+    window.hermesDesktop?.getEmbedHostOrigin?.().then(answered, () => answered());
+  }
+  const cover = /* @__PURE__ */ jsx68(Cover, { video, poster, name: title ? void 0 : name }, `${video.page} ${poster}`);
+  let stage;
+  if (!externalResources) {
+    stage = /* @__PURE__ */ jsxs59("div", { className: "hb-video-cover", role: "note", children: [
+      cover,
+      /* @__PURE__ */ jsx68("span", { className: "hb-video-note", children: "Videos don't play on this page" })
+    ] });
+  } else if (ways === "elsewhere" || failed) {
+    stage = /* @__PURE__ */ jsxs59("a", { className: "hb-video-cover", ref: (el) => {
+      opener.current = el;
+    }, href: video.page, target: "_blank", rel: "noreferrer", "aria-label": `Watch ${said} on ${site}`, children: [
+      cover,
+      /* @__PURE__ */ jsx68(PlaySign, {}),
+      /* @__PURE__ */ jsx68("span", { className: "hb-video-note", children: failed && video.site === "file" ? "It didn't load here. Open it" : `Opens on ${site}` })
+    ] });
+  } else {
+    stage = /* @__PURE__ */ jsxs59(
+      "button",
+      {
+        type: "button",
+        className: "hb-video-cover",
+        ref: (el) => {
+          opener.current = el;
+        },
+        onClick: play2,
+        "aria-label": `Play ${said}`,
+        "aria-hidden": player !== null,
+        tabIndex: player === null ? 0 : -1,
+        children: [
+          cover,
+          /* @__PURE__ */ jsx68(PlaySign, {})
+        ]
+      }
+    );
+  }
+  let from = by ? `${site} \xB7 ${by}` : site;
+  if (video.site === "file") from = new URL(video.page).hostname;
+  else if (quiet) from = `Not loading? Open it on ${site}`;
+  return /* @__PURE__ */ jsxs59("figure", { className: "hb-video", ref: figure, "data-playing": player !== null, "data-ended": player !== null && ended, style: { "--hb-video-ratio": ratio }, children: [
+    title && /* @__PURE__ */ jsx68("div", { className: "hb-card-title", children: title }),
+    /* @__PURE__ */ jsxs59("div", { className: "hb-video-stage", children: [
+      stage,
+      player && video.site === "file" && /* @__PURE__ */ jsx68(
+        "video",
+        {
+          className: "hb-video-player",
+          src: player,
+          title: said,
+          controls: true,
+          autoPlay: true,
+          playsInline: true,
+          onError: fail2,
+          onPlay: () => setEnded(false),
+          onEnded: () => setEnded(true)
+        }
+      ),
+      player && video.site !== "file" && /* @__PURE__ */ jsx68(
+        "iframe",
+        {
+          className: "hb-video-player",
+          ref: frame,
+          src: player,
+          title: said,
+          allow: ALLOWED,
+          sandbox: MAY,
+          allowFullScreen: true,
+          referrerPolicy: "strict-origin-when-cross-origin"
+        }
+      )
+    ] }),
+    /* @__PURE__ */ jsxs59("figcaption", { className: "hb-video-foot", children: [
+      caption2 && /* @__PURE__ */ jsx68("span", { className: "hb-video-caption", children: caption2 }),
+      /* @__PURE__ */ jsxs59("span", { className: "hb-video-from", children: [
+        externalResources ? /* @__PURE__ */ jsxs59("a", { href: video.page, target: "_blank", rel: "noreferrer", children: [
+          from,
+          " \u2197"
+        ] }) : from,
+        player && /* @__PURE__ */ jsx68("button", { type: "button", className: "hb-video-stop", ref: stop, onClick: end, children: "Stop" })
+      ] })
+    ] })
+  ] });
+}
+function Cover({ video, poster, name }) {
+  const remoteImages = useRemoteImages();
+  const [tried, setTried] = useState33(0);
+  const picture = remoteImages ? picturesOf(video, poster)[tried] : void 0;
+  if (!picture) return name ? /* @__PURE__ */ jsx68("span", { className: "hb-video-name", children: name }) : null;
+  return /* @__PURE__ */ jsx68(
+    "img",
+    {
+      className: "hb-video-picture",
+      src: picture,
+      alt: "",
+      loading: "lazy",
+      referrerPolicy: "no-referrer",
+      draggable: false,
+      onError: () => setTried(tried + 1),
+      onLoad: (event) => {
+        if (event.currentTarget.naturalWidth === NO_PICTURE_WIDTH) setTried(tried + 1);
+      }
+    }
+  );
+}
+function PlaySign() {
+  return /* @__PURE__ */ jsx68("span", { className: "hb-video-play", "aria-hidden": "true", children: /* @__PURE__ */ jsx68("svg", { viewBox: "0 0 24 24", width: "24", height: "24", fill: "currentColor", children: /* @__PURE__ */ jsx68("path", { d: "M8 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8A.8.8 0 0 0 8 5.2z" }) }) });
+}
+
+// src/blocks/video/read.ts
+var WIDE = 16 / 9;
+var UPRIGHT = 9 / 16;
+var VIMEO_PICTURES = "https://i.vimeocdn.com/";
+function readVideo(raw, here) {
+  const video = videoAt(firstText([raw.url, raw.src, raw.link], Infinity));
+  if (!video) return here.drop("video needs url: a YouTube or Vimeo video, or an https .mp4 or .webm file");
+  let ratio = num(raw.ratio) ?? 0;
+  if (!(ratio >= 0.4 && ratio <= 2.6)) ratio = video.site === "youtube" && video.upright ? UPRIGHT : WIDE;
+  let start = num(raw.start) ?? video.start;
+  if (start !== void 0 && !(start > 0 && start < 86400)) start = void 0;
+  const longCaption = str(raw.caption, 2e3);
+  const poster = str(raw.poster, 500);
+  return clean({
+    type: "video",
+    video,
+    title: str(raw.title, 100),
+    caption: longCaption && cutAtWord(longCaption, 240),
+    name: str(raw.name, 100),
+    by: str(raw.by, 60),
+    poster: poster?.startsWith(VIMEO_PICTURES) ? poster : void 0,
+    ratio,
+    start: start && Math.floor(start)
+  });
+}
+
+// src/blocks/flow/Flow.tsx
+import { Fragment as Fragment27, useId as useId10, useLayoutEffect as useLayoutEffect15, useMemo as useMemo13, useRef as useRef24, useState as useState34 } from "react";
 
 // src/blocks/flow/packet.ts
 function packetPath(a, b, backward) {
@@ -10216,20 +14685,20 @@ function arc(a, control, b, count2 = 16) {
 // src/blocks/flow/walk.ts
 function flowState(nodes, groups, steps, at2) {
   const holds = nodes.map((n) => n.holds ?? []);
-  const place2 = (id) => id === void 0 ? -1 : nodes.findIndex((n) => n.id === id);
+  const place3 = (id) => id === void 0 ? -1 : nodes.findIndex((n) => n.id === id);
   const moving = isMoving(nodes, steps);
   let seen = /* @__PURE__ */ new Set();
   let layers = groups.map(() => 0);
   let lit;
   for (const step of steps.slice(0, at2 + 1)) {
-    const i = place2(step.node);
+    const i = place3(step.node);
     if (i === 0 && seen.size) {
       seen = /* @__PURE__ */ new Set();
       layers = groups.map(() => 0);
     }
     if (i >= 0) seen.add(i);
     for (const [id, chips] of Object.entries(step.holds ?? {})) {
-      const k = place2(id);
+      const k = place3(id);
       if (k >= 0) holds[k] = chips;
     }
     const g = groups.findIndex((gr) => i >= gr.from && i <= gr.to);
@@ -10246,7 +14715,7 @@ function isMoving(nodes, steps) {
 }
 
 // src/blocks/flow/Flow.tsx
-import { Fragment as Fragment23, jsx as jsx59, jsxs as jsxs51 } from "react/jsx-runtime";
+import { Fragment as Fragment28, jsx as jsx69, jsxs as jsxs60 } from "react/jsx-runtime";
 var NODE_MIN = 88;
 var ARROW = 24;
 var FRAME = 16;
@@ -10270,24 +14739,24 @@ function pieces(count2, groups) {
   return out;
 }
 function Flow({ id, title, direction, nodes, groups = [] }) {
-  const box = useRef15(null);
-  const packet = useRef15(null);
-  const boxes = useRef15([]);
+  const box = useRef24(null);
+  const packet = useRef24(null);
+  const boxes = useRef24([]);
   const width = useWidth(box);
-  const [open, setOpen] = useState23(null);
+  const [open, setOpen] = useState34(null);
   const walk = useWalk(id);
   const steps = walk?.steps ?? NO_STEPS;
-  const target = useMemo12(() => flowState(nodes, groups, steps, walk?.at ?? 0), [nodes, groups, steps, walk?.at]);
+  const target = useMemo13(() => flowState(nodes, groups, steps, walk?.at ?? 0), [nodes, groups, steps, walk?.at]);
   const travelling = useTravel(walk, nodes, groups, target, packet, boxes, box);
   const state = travelling ?? target;
   const moving = isMoving(nodes, steps);
   const holds = state.holds.some((h) => h.length > 0);
-  const panelId = useId6();
+  const panelId = useId10();
   const down = direction === "down" || !fitsAcross(nodes.length, groups.length, width, holds);
   const shown = open === null ? void 0 : nodes[open];
-  const node = (n, i, arrow) => /* @__PURE__ */ jsxs51("li", { className: "hb-flow-step", children: [
-    arrow && /* @__PURE__ */ jsx59(Arrow, {}),
-    /* @__PURE__ */ jsx59(
+  const node = (n, i, arrow) => /* @__PURE__ */ jsxs60("li", { className: "hb-flow-step", children: [
+    arrow && /* @__PURE__ */ jsx69(Arrow, {}),
+    /* @__PURE__ */ jsx69(
       NodeBox,
       {
         node: n,
@@ -10306,33 +14775,33 @@ function Flow({ id, title, direction, nodes, groups = [] }) {
   function onKeyDown(e) {
     if (e.key === "Escape" && open !== null) setOpen(null);
   }
-  return /* @__PURE__ */ jsxs51("div", { className: "hb-card hb-flow", onKeyDown, children: [
-    title && /* @__PURE__ */ jsx59("div", { className: "hb-card-title", children: title }),
-    /* @__PURE__ */ jsxs51("div", { ref: box, className: "hb-flow-box", children: [
-      /* @__PURE__ */ jsx59("ol", { className: `hb-flow-chain ${down ? "hb-flow-down" : "hb-flow-right"}`, children: pieces(nodes.length, groups).map(({ start, end, group }) => group ? /* @__PURE__ */ jsxs51("li", { className: "hb-flow-step", style: { flexGrow: end - start + 1 }, children: [
-        start > 0 && /* @__PURE__ */ jsx59(Arrow, {}),
-        /* @__PURE__ */ jsxs51("div", { className: "hb-flow-group", children: [
-          /* @__PURE__ */ jsxs51("div", { className: "hb-flow-group-head", children: [
-            /* @__PURE__ */ jsx59("span", { className: "hb-flow-group-label", children: group.label }),
-            group.count !== void 0 && /* @__PURE__ */ jsx59(Counter, { layer: state.layers[groups.indexOf(group)], count: group.count })
+  return /* @__PURE__ */ jsxs60("div", { className: "hb-card hb-flow", onKeyDown, children: [
+    title && /* @__PURE__ */ jsx69("div", { className: "hb-card-title", children: title }),
+    /* @__PURE__ */ jsxs60("div", { ref: box, className: "hb-flow-box", children: [
+      /* @__PURE__ */ jsx69("ol", { className: `hb-flow-chain ${down ? "hb-flow-down" : "hb-flow-right"}`, children: pieces(nodes.length, groups).map(({ start, end, group }) => group ? /* @__PURE__ */ jsxs60("li", { className: "hb-flow-step", style: { flexGrow: end - start + 1 }, children: [
+        start > 0 && /* @__PURE__ */ jsx69(Arrow, {}),
+        /* @__PURE__ */ jsxs60("div", { className: "hb-flow-group", children: [
+          /* @__PURE__ */ jsxs60("div", { className: "hb-flow-group-head", children: [
+            /* @__PURE__ */ jsx69("span", { className: "hb-flow-group-label", children: group.label }),
+            group.count !== void 0 && /* @__PURE__ */ jsx69(Counter, { layer: state.layers[groups.indexOf(group)], count: group.count })
           ] }),
-          /* @__PURE__ */ jsx59("ol", { className: "hb-flow-chain", children: nodes.slice(start, end + 1).map((n, k) => node(n, start + k, k > 0)) })
+          /* @__PURE__ */ jsx69("ol", { className: "hb-flow-chain", children: nodes.slice(start, end + 1).map((n, k) => node(n, start + k, k > 0)) })
         ] })
-      ] }, start) : /* @__PURE__ */ jsx59(Fragment22, { children: node(nodes[start], start, start > 0) }, start)) }),
-      moving && walk && /* @__PURE__ */ jsx59("div", { ref: packet, className: "hb-flow-packet", "aria-hidden": "true" })
+      ] }, start) : /* @__PURE__ */ jsx69(Fragment27, { children: node(nodes[start], start, start > 0) }, start)) }),
+      moving && walk && /* @__PURE__ */ jsx69("div", { ref: packet, className: "hb-flow-packet", "aria-hidden": "true" })
     ] }),
-    shown?.note && /* @__PURE__ */ jsxs51("div", { id: panelId, className: "hb-flow-panel", role: "region", "aria-label": shown.label, children: [
-      /* @__PURE__ */ jsx59("div", { className: "hb-flow-panel-title", children: shown.label }),
-      /* @__PURE__ */ jsx59("p", { className: "hb-flow-note", children: /* @__PURE__ */ jsx59(InlineText, { text: shown.note }) })
+    shown?.note && /* @__PURE__ */ jsxs60("div", { id: panelId, className: "hb-flow-panel", role: "region", "aria-label": shown.label, children: [
+      /* @__PURE__ */ jsx69("div", { className: "hb-flow-panel-title", children: shown.label }),
+      /* @__PURE__ */ jsx69("p", { className: "hb-flow-note", children: /* @__PURE__ */ jsx69(InlineText, { text: shown.note }) })
     ] })
   ] });
 }
 function Counter({ layer, count: count2 }) {
-  return /* @__PURE__ */ jsx59("span", { className: "hb-chip hb-chip-soft hb-flow-count", children: layer ? `layer ${layer} of ${count2}` : `\xD7 ${count2}` });
+  return /* @__PURE__ */ jsx69("span", { className: "hb-chip hb-chip-soft hb-flow-count", children: layer ? `layer ${layer} of ${count2}` : `\xD7 ${count2}` });
 }
 function useTravel(walk, nodes, groups, target, packet, boxes, frame) {
-  const [travelling, setTravelling] = useState23(null);
-  useLayoutEffect9(() => {
+  const [travelling, setTravelling] = useState34(null);
+  useLayoutEffect15(() => {
     const step = walk && walk.from !== null && walk.at === walk.from + 1 ? walk.steps[walk.at] : void 0;
     const dot = packet.current;
     if (!walk || !step || !(step.send || step.tick) || !dot || typeof dot.animate !== "function" || lessMotion()) {
@@ -10391,16 +14860,16 @@ function useTravel(walk, nodes, groups, target, packet, boxes, frame) {
 }
 function NodeBox({ node, chips, lit, idle, open, panelId, boxRef, onTap }) {
   const className = `hb-flow-node${lit ? " hb-flow-lit" : ""}${open ? " hb-flow-open" : ""}${idle ? " hb-flow-idle" : ""}`;
-  const holds = chips.length > 0 && /* @__PURE__ */ jsx59(Chips, { chips }, JSON.stringify(chips));
-  const inside2 = /* @__PURE__ */ jsxs51(Fragment23, { children: [
-    node.icon && /* @__PURE__ */ jsx59("span", { className: "hb-flow-icon", children: /* @__PURE__ */ jsx59(Icon, { name: node.icon, size: 14 }) }),
-    /* @__PURE__ */ jsx59("span", { className: "hb-flow-label", children: node.label })
+  const holds = chips.length > 0 && /* @__PURE__ */ jsx69(Chips, { chips }, JSON.stringify(chips));
+  const inside2 = /* @__PURE__ */ jsxs60(Fragment28, { children: [
+    node.icon && /* @__PURE__ */ jsx69("span", { className: "hb-flow-icon", children: /* @__PURE__ */ jsx69(Icon, { name: node.icon, size: 14 }) }),
+    /* @__PURE__ */ jsx69("span", { className: "hb-flow-label", children: node.label })
   ] });
-  if (!node.note) return /* @__PURE__ */ jsxs51("div", { ref: boxRef, className, "aria-current": lit ? "step" : void 0, children: [
+  if (!node.note) return /* @__PURE__ */ jsxs60("div", { ref: boxRef, className, "aria-current": lit ? "step" : void 0, children: [
     inside2,
     holds
   ] });
-  return /* @__PURE__ */ jsxs51(
+  return /* @__PURE__ */ jsxs60(
     "button",
     {
       ref: boxRef,
@@ -10412,17 +14881,17 @@ function NodeBox({ node, chips, lit, idle, open, panelId, boxRef, onTap }) {
       onClick: onTap,
       children: [
         inside2,
-        /* @__PURE__ */ jsx59("span", { className: "hb-flow-more", "aria-hidden": "true", children: open ? "\u2212" : "+" }),
+        /* @__PURE__ */ jsx69("span", { className: "hb-flow-more", "aria-hidden": "true", children: open ? "\u2212" : "+" }),
         holds
       ]
     }
   );
 }
 function Chips({ chips }) {
-  return /* @__PURE__ */ jsx59("span", { className: "hb-flow-holds", children: chips.map((c, k) => /* @__PURE__ */ jsx59("span", { className: c.accent ? "hb-flow-chip hb-flow-chip-accent" : "hb-flow-chip", children: c.text }, k)) });
+  return /* @__PURE__ */ jsx69("span", { className: "hb-flow-holds", children: chips.map((c, k) => /* @__PURE__ */ jsx69("span", { className: c.accent ? "hb-flow-chip hb-flow-chip-accent" : "hb-flow-chip", children: c.text }, k)) });
 }
 function Arrow() {
-  return /* @__PURE__ */ jsx59("span", { className: "hb-flow-arrow", "aria-hidden": "true", children: /* @__PURE__ */ jsx59(
+  return /* @__PURE__ */ jsx69("span", { className: "hb-flow-arrow", "aria-hidden": "true", children: /* @__PURE__ */ jsx69(
     "svg",
     {
       width: "16",
@@ -10433,7 +14902,7 @@ function Arrow() {
       strokeWidth: "2",
       strokeLinecap: "round",
       strokeLinejoin: "round",
-      children: /* @__PURE__ */ jsx59("path", { d: "M4 12h15M13 6l6 6-6 6" })
+      children: /* @__PURE__ */ jsx69("path", { d: "M4 12h15M13 6l6 6-6 6" })
     }
   ) });
 }
@@ -10444,7 +14913,7 @@ var MAX_GROUPS = 3;
 var MAX_CHIPS = 10;
 var CHIP = 16;
 var NO_RUN = "group needs a label and a run of node ids next to each other";
-function readFlow(raw, here) {
+function readFlow2(raw, here) {
   const list = firstList([raw.nodes, raw.stages]) ?? [];
   const nodes = [];
   const seen = /* @__PURE__ */ new Set();
@@ -10510,17 +14979,17 @@ function readChips(raw, here) {
 }
 
 // src/blocks/form/Form.tsx
-import { useContext as useContext35, useLayoutEffect as useLayoutEffect10, useRef as useRef16, useState as useState24, useSyncExternalStore as useSyncExternalStore2 } from "react";
+import { useContext as useContext41, useLayoutEffect as useLayoutEffect16, useRef as useRef25, useState as useState35, useSyncExternalStore as useSyncExternalStore2 } from "react";
 
 // src/blocks/form/submissionLifetime.ts
-import { createContext as createContext11 } from "react";
+import { createContext as createContext13 } from "react";
 var EMPTY_SUBMISSION = Object.freeze({
   status: null,
   record: null
 });
 var subscribeNone = () => () => {
 };
-var FormSubmissionLifetime = createContext11(null);
+var FormSubmissionLifetime = createContext13(null);
 
 // src/blocks/form/read.ts
 var MAX_FIELDS = 12;
@@ -10532,7 +15001,7 @@ var GROUP = 40;
 var END = 20;
 var PLACEHOLDER = 60;
 var TEXT_VALUE = 500;
-var KINDS3 = ["select", "radio", "checkbox", "text", "slider"];
+var KINDS4 = ["select", "radio", "checkbox", "text", "slider"];
 var FIELD_ID = /^[A-Za-z_][\w-]{0,39}$/;
 var RESERVED_IDS = ["__proto__", "constructor", "prototype"];
 var KIND_NAMES = {
@@ -10584,9 +15053,9 @@ function shortLabel2(text, max = LABEL) {
 }
 function readField(item, here) {
   if (!item || typeof item !== "object") return here.drop("field is not an object");
-  const named = String(item.kind ?? item.type ?? "").trim().toLowerCase();
-  const kind = KIND_NAMES[named];
-  if (!kind) return here.drop(`field kind "${named}" isn't one of ${KINDS3.join(", ")}`);
+  const named2 = String(item.kind ?? item.type ?? "").trim().toLowerCase();
+  const kind = KIND_NAMES[named2];
+  if (!kind) return here.drop(`field kind "${named2}" isn't one of ${KINDS4.join(", ")}`);
   const id = firstText([item.id, item.name, item.key], 200);
   if (!id) return here.drop("field needs an id");
   if (!FIELD_ID.test(id)) return here.drop('field id must be a word like "where" (letters, digits, _ or -)');
@@ -10594,7 +15063,7 @@ function readField(item, here) {
   const whole2 = firstText([item.label, item.title], 400);
   const group = firstText([item.group, item.section], GROUP);
   const base = clean({ id, label: whole2 ? shortLabel2(whole2) : id, group, required: item.required === true });
-  if (kind === "text") return readTextField(item, named, base);
+  if (kind === "text") return readTextField(item, named2, base);
   if (kind === "slider") return readSlider(item, base, here);
   const options = readOptions2(firstList([item.options, item.choices]) ?? [], here);
   if (!options.length) return here.drop(`${kind} needs options`);
@@ -10624,9 +15093,9 @@ function readOptions2(list, here) {
   }
   return keepFirst(options, MAX_OPTIONS, here, "options");
 }
-function readTextField(item, named, base) {
+function readTextField(item, named2, base) {
   const placeholder = firstText([item.placeholder, item.hint], PLACEHOLDER);
-  const multiline = item.multiline === true || named === "textarea";
+  const multiline = item.multiline === true || named2 === "textarea";
   const value = firstText([item.value, item.default], TEXT_VALUE);
   return clean({ ...base, kind: "text", placeholder, multiline, value });
 }
@@ -10738,14 +15207,14 @@ function fitting(field, value) {
 }
 
 // src/blocks/form/Form.tsx
-import { jsx as jsx60, jsxs as jsxs52 } from "react/jsx-runtime";
+import { jsx as jsx70, jsxs as jsxs61 } from "react/jsx-runtime";
 function Form(form) {
-  const { send, blockId, sessionScope } = useContext35(BlockActions);
-  const chain = useContext35(BlockSlot);
-  const { chatActions, completeDraftedForms } = useContext35(RenderCapabilities);
-  const submissionLifetime = useContext35(FormSubmissionLifetime);
-  const persistence = useContext35(BoardPersistence);
-  const panelScope = useContext35(BoardMemoryPanel);
+  const { send, blockId, sessionScope } = useContext41(BlockActions);
+  const chain = useContext41(BlockSlot);
+  const { chatActions, completeDraftedForms } = useContext41(RenderCapabilities);
+  const submissionLifetime = useContext41(FormSubmissionLifetime);
+  const persistence = useContext41(BoardPersistence);
+  const panelScope = useContext41(BoardMemoryPanel);
   const schema = JSON.stringify(form);
   const submissionKey = submissionLifetime !== null && chain !== null ? JSON.stringify([panelScope, chain, schema]) : null;
   const submission = useSyncExternalStore2(
@@ -10769,19 +15238,19 @@ function Form(form) {
     stored: (value) => value
   });
   const record = storedRecord ?? submission.record;
-  const [nativeStatus, setStatus] = useState24(null);
+  const [nativeStatus, setStatus] = useState35(null);
   const status3 = submissionKey === null ? nativeStatus : submission.status;
-  const phase = useRef16(null);
-  const lifetime = useRef16(null);
-  const currentRecord = useRef16({ record, setRecord });
-  useLayoutEffect10(() => {
+  const phase = useRef25(null);
+  const lifetime = useRef25(null);
+  const currentRecord = useRef25({ record, setRecord });
+  useLayoutEffect16(() => {
     currentRecord.current = { record, setRecord };
   });
   function report(next) {
     phase.current = next;
     setStatus(next);
   }
-  useLayoutEffect10(() => {
+  useLayoutEffect16(() => {
     const token = {};
     lifetime.current = token;
     if (phase.current === "pending") {
@@ -10847,7 +15316,7 @@ function Form(form) {
     }
     report(where);
   }
-  return /* @__PURE__ */ jsxs52(
+  return /* @__PURE__ */ jsxs61(
     "form",
     {
       className: sent ? "hb-card hb-form hb-form-sent" : "hb-card hb-form",
@@ -10863,10 +15332,10 @@ function Form(form) {
         if (!e.repeat) void onSend();
       },
       children: [
-        form.title && /* @__PURE__ */ jsx60("div", { className: "hb-card-title", children: /* @__PURE__ */ jsx60(InlineText, { text: form.title }) }),
-        /* @__PURE__ */ jsx60("fieldset", { disabled: locked, children: form.fields.map((field, i) => /* @__PURE__ */ jsxs52("div", { children: [
-          startsGroup(form.fields, i) && /* @__PURE__ */ jsx60("div", { className: "hb-form-group", children: /* @__PURE__ */ jsx60(InlineText, { text: field.group }) }),
-          /* @__PURE__ */ jsx60(
+        form.title && /* @__PURE__ */ jsx70("div", { className: "hb-card-title", children: /* @__PURE__ */ jsx70(InlineText, { text: form.title }) }),
+        /* @__PURE__ */ jsx70("fieldset", { disabled: locked, children: form.fields.map((field, i) => /* @__PURE__ */ jsxs61("div", { children: [
+          startsGroup(form.fields, i) && /* @__PURE__ */ jsx70("div", { className: "hb-form-group", children: /* @__PURE__ */ jsx70(InlineText, { text: field.group }) }),
+          /* @__PURE__ */ jsx70(
             FieldView,
             {
               field,
@@ -10875,11 +15344,11 @@ function Form(form) {
             }
           )
         ] }, field.id)) }),
-        /* @__PURE__ */ jsxs52("div", { className: "hb-form-foot", children: [
-          !chatActions && !sent && /* @__PURE__ */ jsx60("span", { role: "note", children: "Sending unavailable in this view." }),
-          sent && /* @__PURE__ */ jsx60("span", { className: "hb-form-done", role: "status", children: "\u2713 Sent" }),
-          !sent && status3 !== null && status3 !== "sent" && /* @__PURE__ */ jsx60("span", { className: "hb-form-note", role: "status", children: status3 === "pending" ? "Sending\u2026" : SENT_WORDS[status3] }),
-          /* @__PURE__ */ jsx60(
+        /* @__PURE__ */ jsxs61("div", { className: "hb-form-foot", children: [
+          !chatActions && !sent && /* @__PURE__ */ jsx70("span", { role: "note", children: "Sending unavailable in this view." }),
+          sent && /* @__PURE__ */ jsx70("span", { className: "hb-form-done", role: "status", children: "\u2713 Sent" }),
+          !sent && status3 !== null && status3 !== "sent" && /* @__PURE__ */ jsx70("span", { className: "hb-form-note", role: "status", children: status3 === "pending" ? "Sending\u2026" : SENT_WORDS[status3] }),
+          /* @__PURE__ */ jsx70(
             "button",
             {
               type: "submit",
@@ -10900,12 +15369,12 @@ function Form(form) {
 function FieldView({ field, value, onChange }) {
   if (field.kind === "slider") {
     const at2 = typeof value === "number" ? value : field.value;
-    return /* @__PURE__ */ jsxs52("label", { className: "hb-form-field", children: [
-      /* @__PURE__ */ jsxs52("span", { className: "hb-calc-head", children: [
-        /* @__PURE__ */ jsx60("span", { className: "hb-calc-label", children: /* @__PURE__ */ jsx60(InlineText, { text: field.label }) }),
-        /* @__PURE__ */ jsx60("span", { className: "hb-calc-value", children: formatWithUnit(at2, field.unit) })
+    return /* @__PURE__ */ jsxs61("label", { className: "hb-form-field", children: [
+      /* @__PURE__ */ jsxs61("span", { className: "hb-calc-head", children: [
+        /* @__PURE__ */ jsx70("span", { className: "hb-calc-label", children: /* @__PURE__ */ jsx70(InlineText, { text: field.label }) }),
+        /* @__PURE__ */ jsx70("span", { className: "hb-calc-value", children: formatWithUnit(at2, field.unit) })
       ] }),
-      /* @__PURE__ */ jsx60(
+      /* @__PURE__ */ jsx70(
         "input",
         {
           type: "range",
@@ -10917,32 +15386,32 @@ function FieldView({ field, value, onChange }) {
           onChange: (e) => onChange(Number(e.target.value))
         }
       ),
-      field.ends && /* @__PURE__ */ jsxs52("span", { className: "hb-form-ends", children: [
-        /* @__PURE__ */ jsx60("span", { children: field.ends[0] }),
-        /* @__PURE__ */ jsx60("span", { children: field.ends[1] })
+      field.ends && /* @__PURE__ */ jsxs61("span", { className: "hb-form-ends", children: [
+        /* @__PURE__ */ jsx70("span", { children: field.ends[0] }),
+        /* @__PURE__ */ jsx70("span", { children: field.ends[1] })
       ] })
     ] });
   }
   if (field.kind === "text") {
     const text = typeof value === "string" ? value : "";
     const props = { className: "hb-input", value: text, maxLength: TEXT_VALUE, placeholder: field.placeholder };
-    return /* @__PURE__ */ jsxs52("label", { className: "hb-form-field", children: [
-      /* @__PURE__ */ jsx60("span", { className: "hb-form-label", children: /* @__PURE__ */ jsx60(InlineText, { text: field.label }) }),
-      field.multiline ? /* @__PURE__ */ jsx60("textarea", { ...props, rows: 3, onChange: (e) => onChange(e.target.value) }) : /* @__PURE__ */ jsx60("input", { type: "text", ...props, onChange: (e) => onChange(e.target.value) })
+    return /* @__PURE__ */ jsxs61("label", { className: "hb-form-field", children: [
+      /* @__PURE__ */ jsx70("span", { className: "hb-form-label", children: /* @__PURE__ */ jsx70(InlineText, { text: field.label }) }),
+      field.multiline ? /* @__PURE__ */ jsx70("textarea", { ...props, rows: 3, onChange: (e) => onChange(e.target.value) }) : /* @__PURE__ */ jsx70("input", { type: "text", ...props, onChange: (e) => onChange(e.target.value) })
     ] });
   }
   if (field.kind === "select") {
     const chosen = field.options.find((o) => o.value === value);
-    return /* @__PURE__ */ jsxs52("label", { className: "hb-form-field", children: [
-      /* @__PURE__ */ jsx60("span", { className: "hb-form-label", children: /* @__PURE__ */ jsx60(InlineText, { text: field.label }) }),
-      /* @__PURE__ */ jsxs52("select", { className: "hb-input", value: chosen ? chosen.value : "", onChange: (e) => onChange(e.target.value), children: [
-        !chosen && /* @__PURE__ */ jsx60("option", { value: "", disabled: true, children: "Choose\u2026" }),
-        field.options.map((o) => /* @__PURE__ */ jsx60("option", { value: o.value, children: o.label }, o.value))
+    return /* @__PURE__ */ jsxs61("label", { className: "hb-form-field", children: [
+      /* @__PURE__ */ jsx70("span", { className: "hb-form-label", children: /* @__PURE__ */ jsx70(InlineText, { text: field.label }) }),
+      /* @__PURE__ */ jsxs61("select", { className: "hb-input", value: chosen ? chosen.value : "", onChange: (e) => onChange(e.target.value), children: [
+        !chosen && /* @__PURE__ */ jsx70("option", { value: "", disabled: true, children: "Choose\u2026" }),
+        field.options.map((o) => /* @__PURE__ */ jsx70("option", { value: o.value, children: o.label }, o.value))
       ] }),
-      chosen?.note && /* @__PURE__ */ jsx60("span", { className: "hb-form-note", children: chosen.note })
+      chosen?.note && /* @__PURE__ */ jsx70("span", { className: "hb-form-note", children: chosen.note })
     ] });
   }
-  return /* @__PURE__ */ jsx60(Pills, { field, value, onChange });
+  return /* @__PURE__ */ jsx70(Pills, { field, value, onChange });
 }
 function Pills({ field, value, onChange }) {
   const isRadio = field.kind === "radio";
@@ -10952,11 +15421,11 @@ function Pills({ field, value, onChange }) {
     const ticked = picked.includes(option.value) ? picked.filter((v) => v !== option.value) : [...picked, option.value];
     onChange(field.options.map((o) => o.value).filter((v) => ticked.includes(v)));
   }
-  return /* @__PURE__ */ jsxs52("div", { className: "hb-form-field", role: isRadio ? "radiogroup" : "group", "aria-label": field.label, children: [
-    /* @__PURE__ */ jsx60("span", { className: "hb-form-label", children: /* @__PURE__ */ jsx60(InlineText, { text: field.label }) }),
-    /* @__PURE__ */ jsx60("div", { className: "hb-options", children: field.options.map((o) => {
+  return /* @__PURE__ */ jsxs61("div", { className: "hb-form-field", role: isRadio ? "radiogroup" : "group", "aria-label": field.label, children: [
+    /* @__PURE__ */ jsx70("span", { className: "hb-form-label", children: /* @__PURE__ */ jsx70(InlineText, { text: field.label }) }),
+    /* @__PURE__ */ jsx70("div", { className: "hb-options", children: field.options.map((o) => {
       const on = picked.includes(o.value);
-      return /* @__PURE__ */ jsxs52(
+      return /* @__PURE__ */ jsxs61(
         "button",
         {
           type: "button",
@@ -10966,7 +15435,7 @@ function Pills({ field, value, onChange }) {
           className: on ? "hb-option hb-option-on" : "hb-option",
           children: [
             o.label,
-            o.note && /* @__PURE__ */ jsx60("span", { className: "hb-option-note", children: o.note })
+            o.note && /* @__PURE__ */ jsx70("span", { className: "hb-option-note", children: o.note })
           ]
         },
         o.value
@@ -10976,7 +15445,7 @@ function Pills({ field, value, onChange }) {
 }
 
 // src/blocks/heatmap/Heatmap.tsx
-import { Fragment as Fragment24, useState as useState25 } from "react";
+import { Fragment as Fragment29, useState as useState36 } from "react";
 
 // src/blocks/heatmap/heatmapColour.ts
 var FAINT = 10;
@@ -11019,15 +15488,15 @@ function cellText2(value, unit) {
 }
 
 // src/blocks/heatmap/Heatmap.tsx
-import { jsx as jsx61, jsxs as jsxs53 } from "react/jsx-runtime";
+import { jsx as jsx71, jsxs as jsxs62 } from "react/jsx-runtime";
 var SHOW_NUMBERS_UP_TO = 6;
 function Heatmap({ title, rows, cols, values, unit, scale }) {
-  const [picked, setPicked] = useState25(null);
+  const [picked, setPicked] = useState36(null);
   const range = rangeOf(values);
   const numbersInCells = cols.length <= SHOW_NUMBERS_UP_TO;
-  return /* @__PURE__ */ jsxs53("div", { className: "hb-card hb-heatmap", children: [
-    title && /* @__PURE__ */ jsx61("div", { className: "hb-card-title", children: title }),
-    /* @__PURE__ */ jsxs53(
+  return /* @__PURE__ */ jsxs62("div", { className: "hb-card hb-heatmap", children: [
+    title && /* @__PURE__ */ jsx71("div", { className: "hb-card-title", children: title }),
+    /* @__PURE__ */ jsxs62(
       "div",
       {
         className: "hb-heat-grid",
@@ -11035,13 +15504,13 @@ function Heatmap({ title, rows, cols, values, unit, scale }) {
         role: "table",
         "aria-label": title ?? "Heat map",
         children: [
-          /* @__PURE__ */ jsx61("span", {}),
-          cols.map((c, j) => /* @__PURE__ */ jsx61("span", { className: "hb-heat-col", role: "columnheader", children: c }, j)),
-          rows.map((r, i) => /* @__PURE__ */ jsxs53(Fragment24, { children: [
-            /* @__PURE__ */ jsx61("span", { className: "hb-heat-row", role: "rowheader", children: r }),
+          /* @__PURE__ */ jsx71("span", {}),
+          cols.map((c, j) => /* @__PURE__ */ jsx71("span", { className: "hb-heat-col", role: "columnheader", children: c }, j)),
+          rows.map((r, i) => /* @__PURE__ */ jsxs62(Fragment29, { children: [
+            /* @__PURE__ */ jsx71("span", { className: "hb-heat-row", role: "rowheader", children: r }),
             cols.map((c, j) => {
               const v = values[i][j];
-              return /* @__PURE__ */ jsx61(
+              return /* @__PURE__ */ jsx71(
                 "button",
                 {
                   type: "button",
@@ -11058,12 +15527,12 @@ function Heatmap({ title, rows, cols, values, unit, scale }) {
         ]
       }
     ),
-    picked && /* @__PURE__ */ jsxs53("div", { className: "hb-heat-picked", children: [
+    picked && /* @__PURE__ */ jsxs62("div", { className: "hb-heat-picked", children: [
       rows[picked.row],
       " \xB7 ",
       cols[picked.col],
       ": ",
-      /* @__PURE__ */ jsx61("b", { children: cellText2(values[picked.row][picked.col], unit) })
+      /* @__PURE__ */ jsx71("b", { children: cellText2(values[picked.row][picked.col], unit) })
     ] })
   ] });
 }
@@ -11101,7 +15570,7 @@ function readHeatmap(raw, here) {
     cols: keptCols,
     values: keptValues,
     unit: str(raw.unit, 12),
-    scale: scaleOf(raw.scale, keptValues)
+    scale: scaleOf2(raw.scale, keptValues)
   });
 }
 function labels(v) {
@@ -11113,8 +15582,8 @@ function labels(v) {
   }
   return out;
 }
-function scaleOf(asked, values) {
-  if (asked === "sequential" || asked === "diverging") return asked;
+function scaleOf2(asked2, values) {
+  if (asked2 === "sequential" || asked2 === "diverging") return asked2;
   const anyNegative = values.some((row) => row.some((v) => v !== null && v < 0));
   return anyNegative ? "diverging" : "sequential";
 }
@@ -11141,10 +15610,10 @@ function readImages(raw, here, depth, readChild) {
 }
 
 // src/blocks/layout/Containers.tsx
-import { isValidElement as isValidElement2, useState as useState26 } from "react";
+import { isValidElement as isValidElement2, useState as useState37 } from "react";
 
 // src/core/drawSlot.tsx
-import { isValidElement, useLayoutEffect as useLayoutEffect11, useRef as useRef17 } from "react";
+import { isValidElement, useLayoutEffect as useLayoutEffect17, useRef as useRef26 } from "react";
 
 // src/core/slotDraw.ts
 var statuses = /* @__PURE__ */ new WeakMap();
@@ -11160,14 +15629,14 @@ function settleSlots(slots) {
 }
 
 // src/core/drawSlot.tsx
-import { jsx as jsx62 } from "react/jsx-runtime";
+import { jsx as jsx72 } from "react/jsx-runtime";
 function slotKey(child, i) {
   const k = isValidElement(child) ? child.key : null;
   return `s:${k ?? i}`;
 }
 function DrawSlot({ child }) {
-  const ref = useRef17(null);
-  useLayoutEffect11(() => {
+  const ref = useRef26(null);
+  useLayoutEffect17(() => {
     const node = ref.current;
     if (!node) return;
     const publish = () => setSlotStatus(node, node.firstElementChild ? "ready" : "skipped", "renderer");
@@ -11176,41 +15645,41 @@ function DrawSlot({ child }) {
     observer.observe(node, { childList: true });
     return () => observer.disconnect();
   }, []);
-  return /* @__PURE__ */ jsx62("div", { ref, className: "hb-slot", style: { display: "contents" }, children: child });
+  return /* @__PURE__ */ jsx72("div", { ref, className: "hb-slot", style: { display: "contents" }, children: child });
 }
 function slotList2(nodes) {
   const items = Array.isArray(nodes) ? nodes : [nodes];
-  return items.map((child, i) => /* @__PURE__ */ jsx62(DrawSlot, { child }, slotKey(child, i)));
+  return items.map((child, i) => /* @__PURE__ */ jsx72(DrawSlot, { child }, slotKey(child, i)));
 }
 
 // src/blocks/layout/Containers.tsx
-import { jsx as jsx63, jsxs as jsxs54 } from "react/jsx-runtime";
+import { jsx as jsx73, jsxs as jsxs63 } from "react/jsx-runtime";
 function cellKey(child, i) {
   const k = isValidElement2(child) ? child.key : null;
   return `c:${k ?? i}`;
 }
 var OWN_WIDTH_KINDS = ["badge", "button", "link"];
 function Row2({ kinds, children }) {
-  return /* @__PURE__ */ jsx63("div", { className: "hb-row", children: children.map((child, i) => /* @__PURE__ */ jsx63("div", { className: OWN_WIDTH_KINDS.includes(kinds[i]) ? "hb-row-cell hb-row-cell-own" : "hb-row-cell", children: child }, cellKey(child, i))) });
+  return /* @__PURE__ */ jsx73("div", { className: "hb-row", children: children.map((child, i) => /* @__PURE__ */ jsx73("div", { className: OWN_WIDTH_KINDS.includes(kinds[i]) ? "hb-row-cell hb-row-cell-own" : "hb-row-cell", children: child }, cellKey(child, i))) });
 }
 function Grid({ children }) {
-  return /* @__PURE__ */ jsx63("div", { className: "hb-grid", children: children.map((child, i) => /* @__PURE__ */ jsx63("div", { className: "hb-grid-cell", children: child }, cellKey(child, i))) });
+  return /* @__PURE__ */ jsx73("div", { className: "hb-grid", children: children.map((child, i) => /* @__PURE__ */ jsx73("div", { className: "hb-grid-cell", children: child }, cellKey(child, i))) });
 }
 function Columns({ children }) {
-  return /* @__PURE__ */ jsx63("div", { className: "hb-columns", children: children.map((child, i) => /* @__PURE__ */ jsx63("div", { className: "hb-column", children: child }, cellKey(child, i))) });
+  return /* @__PURE__ */ jsx73("div", { className: "hb-columns", children: children.map((child, i) => /* @__PURE__ */ jsx73("div", { className: "hb-column", children: child }, cellKey(child, i))) });
 }
-function Section({ title, collapsed, children }) {
-  const [open, setOpen] = useState26(!collapsed);
+function Section2({ title, collapsed, children }) {
+  const [open, setOpen] = useState37(!collapsed);
   if (!collapsed) {
-    return /* @__PURE__ */ jsxs54("div", { className: "hb-card hb-section", children: [
-      title && /* @__PURE__ */ jsx63("div", { className: "hb-card-title", children: /* @__PURE__ */ jsx63(InlineText, { text: title }) }),
-      /* @__PURE__ */ jsx63("div", { className: "hb-section-body", children: slotList2(children) })
+    return /* @__PURE__ */ jsxs63("div", { className: "hb-card hb-section", children: [
+      title && /* @__PURE__ */ jsx73("div", { className: "hb-card-title", children: /* @__PURE__ */ jsx73(InlineText, { text: title }) }),
+      /* @__PURE__ */ jsx73("div", { className: "hb-section-body", children: slotList2(children) })
     ] });
   }
-  return /* @__PURE__ */ jsxs54("div", { className: "hb-card hb-section", children: [
-    /* @__PURE__ */ jsxs54("button", { type: "button", className: "hb-section-toggle", onClick: () => setOpen(!open), "aria-expanded": open, children: [
-      /* @__PURE__ */ jsx63("span", { className: "hb-card-title", children: /* @__PURE__ */ jsx63(InlineText, { text: title ?? "" }) }),
-      /* @__PURE__ */ jsx63(
+  return /* @__PURE__ */ jsxs63("div", { className: "hb-card hb-section", children: [
+    /* @__PURE__ */ jsxs63("button", { type: "button", className: "hb-section-toggle", onClick: () => setOpen(!open), "aria-expanded": open, children: [
+      /* @__PURE__ */ jsx73("span", { className: "hb-card-title", children: /* @__PURE__ */ jsx73(InlineText, { text: title ?? "" }) }),
+      /* @__PURE__ */ jsx73(
         "svg",
         {
           className: open ? "hb-chevron hb-chevron-open" : "hb-chevron",
@@ -11223,11 +15692,11 @@ function Section({ title, collapsed, children }) {
           strokeLinecap: "round",
           strokeLinejoin: "round",
           "aria-hidden": "true",
-          children: /* @__PURE__ */ jsx63("path", { d: "M9 6l6 6-6 6" })
+          children: /* @__PURE__ */ jsx73("path", { d: "M9 6l6 6-6 6" })
         }
       )
     ] }),
-    open && /* @__PURE__ */ jsx63("div", { className: "hb-section-body hb-appear", children: slotList2(children) })
+    open && /* @__PURE__ */ jsx73("div", { className: "hb-section-body hb-appear", children: slotList2(children) })
   ] });
 }
 
@@ -11345,34 +15814,64 @@ function readTabChildren(list, here, depth, readChild) {
 }
 
 // src/blocks/layout/Tabs.tsx
-import { useContext as useContext36, useId as useId7, useRef as useRef18 } from "react";
-import { jsx as jsx64, jsxs as jsxs55 } from "react/jsx-runtime";
+import { useContext as useContext42, useId as useId11, useRef as useRef27 } from "react";
+import { jsx as jsx74, jsxs as jsxs64 } from "react/jsx-runtime";
 function tabAfterKey(current, count2, key) {
   if (key === "ArrowRight") return (current + 1) % count2;
   if (key === "ArrowLeft") return (current - 1 + count2) % count2;
   return current;
 }
+function tabKeys(labels2) {
+  const seen = /* @__PURE__ */ new Map();
+  return labels2.map((label2) => {
+    const n = seen.get(label2) ?? 0;
+    seen.set(label2, n + 1);
+    return JSON.stringify([label2, n]);
+  });
+}
+function isTabKey(saved) {
+  if (typeof saved !== "string") return false;
+  try {
+    const parsed = JSON.parse(saved);
+    return Array.isArray(parsed) && parsed.length === 2 && typeof parsed[0] === "string" && Number.isInteger(parsed[1]) && parsed[1] >= 0;
+  } catch {
+    return false;
+  }
+}
 function Tabs({ labels: labels2, badges = [], panel }) {
-  const memory = useContext36(BoardMemory);
-  const panelScope = useContext36(BoardMemoryPanel);
+  const memory = useContext42(BoardMemory);
+  const panelScope = useContext42(BoardMemoryPanel);
+  const keys = tabKeys(labels2);
+  const firstKeys = useRef27(keys);
+  const { blockId } = useContext42(BlockActions);
+  const chain = useContext42(BlockSlot);
   const [answer, pick] = useStoredValue({
     door: "identity",
-    initial: () => 0,
-    revive: (saved) => Number.isInteger(saved) && saved >= 0 ? saved : null,
+    initial: () => keys[0],
+    revive: (saved) => {
+      if (typeof saved === "number") {
+        const held = blockId !== void 0 && chain !== null ? peekStored(blockId, chain) : void 0;
+        if (typeof held?.value === "string") return null;
+        const first = Number.isInteger(saved) && saved >= 0 ? firstKeys.current[saved] : void 0;
+        return first !== void 0 && keys.includes(first) ? first : null;
+      }
+      return isTabKey(saved) ? saved : null;
+    },
     stored: (value) => value
   });
-  const picked = answer < labels2.length ? answer : 0;
-  const buttons = useRef18([]);
-  const base = useId7().replace(/[^a-zA-Z0-9]/g, "");
+  const found = keys.indexOf(answer);
+  const picked = found < 0 ? 0 : found;
+  const buttons = useRef27([]);
+  const base = useId11().replace(/[^a-zA-Z0-9]/g, "");
   const onKey = (e) => {
     const next = tabAfterKey(picked, labels2.length, e.key);
     if (next === picked) return;
     e.preventDefault();
-    pick(next);
+    pick(keys[next]);
     buttons.current[next]?.focus();
   };
-  return /* @__PURE__ */ jsxs55("div", { className: "hb-tabs", children: [
-    /* @__PURE__ */ jsx64("div", { className: "hb-tab-bar", role: "tablist", onKeyDown: onKey, children: labels2.map((label2, i) => /* @__PURE__ */ jsxs55(
+  return /* @__PURE__ */ jsxs64("div", { className: "hb-tabs", children: [
+    /* @__PURE__ */ jsx74("div", { className: "hb-tab-bar", role: "tablist", onKeyDown: onKey, children: labels2.map((label2, i) => /* @__PURE__ */ jsxs64(
       "button",
       {
         type: "button",
@@ -11385,21 +15884,21 @@ function Tabs({ labels: labels2, badges = [], panel }) {
         ref: (el) => {
           buttons.current[i] = el;
         },
-        onClick: () => pick(i),
+        onClick: () => pick(keys[i]),
         "aria-label": badges[i] ? `${label2}, ${badges[i]} open` : void 0,
         children: [
-          /* @__PURE__ */ jsx64(InlineText, { text: label2 }),
-          badges[i] ? /* @__PURE__ */ jsx64("span", { className: "hb-tab-badge", "aria-hidden": "true", children: badges[i] }) : null
+          /* @__PURE__ */ jsx74(InlineText, { text: label2 }),
+          badges[i] ? /* @__PURE__ */ jsx74("span", { className: "hb-tab-badge", "aria-hidden": "true", children: badges[i] }) : null
         ]
       },
-      i
+      keys[i]
     )) }),
-    /* @__PURE__ */ jsx64("div", { className: "hb-tab-panel hb-appear", role: "tabpanel", id: `${base}-panel`, "aria-labelledby": `${base}-tab-${picked}`, children: memory === null ? slotList2(panel(picked)) : /* @__PURE__ */ jsx64(BoardMemoryPanel.Provider, { value: `${panelScope}/${picked}`, children: slotList2(panel(picked)) }) }, picked)
+    /* @__PURE__ */ jsx74("div", { className: "hb-tab-panel hb-appear", role: "tabpanel", id: `${base}-panel`, "aria-labelledby": `${base}-tab-${picked}`, children: memory === null ? slotList2(panel(picked)) : /* @__PURE__ */ jsx74(BoardMemoryPanel.Provider, { value: `${panelScope}/${picked}`, children: slotList2(panel(picked)) }) }, picked)
   ] });
 }
 
 // src/blocks/list/List.tsx
-import { useContext as useContext37, useState as useState27 } from "react";
+import { useContext as useContext43, useState as useState38 } from "react";
 
 // src/blocks/list/rowAvatar.ts
 var AVATAR_COLOURS = [1, 3, 8, 4, 6];
@@ -11425,62 +15924,62 @@ function avatarColour(title) {
 }
 
 // src/blocks/list/List.tsx
-import { Fragment as Fragment25, jsx as jsx65, jsxs as jsxs56 } from "react/jsx-runtime";
+import { Fragment as Fragment30, jsx as jsx75, jsxs as jsxs65 } from "react/jsx-runtime";
 function List({ title, ranked, items, max }) {
   const hasBars = items.some((item) => item.bar !== void 0);
   const ceiling = max ?? Math.max(0, ...items.map((item) => item.bar ?? 0));
-  return /* @__PURE__ */ jsxs56("div", { className: hasBars ? "hb-card hb-list hb-list-bars" : "hb-card hb-list", children: [
-    title && /* @__PURE__ */ jsx65("div", { className: "hb-list-heading", children: /* @__PURE__ */ jsx65(InlineText, { text: title }) }),
-    items.map((item, i) => /* @__PURE__ */ jsx65(ListRow, { item, rank: ranked ? i + 1 : null, ceiling, id: `items.${i}` }, i))
+  return /* @__PURE__ */ jsxs65("div", { className: hasBars ? "hb-card hb-list hb-list-bars" : "hb-card hb-list", children: [
+    title && /* @__PURE__ */ jsx75("div", { className: "hb-list-heading", children: /* @__PURE__ */ jsx75(InlineText, { text: title }) }),
+    items.map((item, i) => /* @__PURE__ */ jsx75(ListRow, { item, rank: ranked ? i + 1 : null, ceiling, id: `items.${i}` }, i))
   ] });
 }
 function ListRow({ item, rank, ceiling, id }) {
-  const { send } = useContext37(BlockActions);
-  const { externalResources, chatActions } = useContext37(RenderCapabilities);
+  const { send } = useContext43(BlockActions);
+  const { externalResources, chatActions } = useContext43(RenderCapabilities);
   const remoteImages = useRemoteImages();
   const details2 = useInfo({ info: item.info, title: item.infoTitle ?? item.title, id });
-  const [photoFailed, setPhotoFailed] = useState27(false);
+  const [photoFailed, setPhotoFailed] = useState38(false);
   const lead = rowLead(item, rank !== null, photoFailed || !remoteImages);
   const width = ceiling > 0 ? Math.max(0, Math.min(1, (item.bar ?? 0) / ceiling)) * 100 : 0;
-  const body = /* @__PURE__ */ jsxs56(Fragment25, { children: [
-    rank !== null && /* @__PURE__ */ jsx65("span", { className: "hb-list-rank", children: rank }),
-    lead === "image" && /* @__PURE__ */ jsx65("img", { className: "hb-list-photo", src: item.image, alt: "", loading: "lazy", referrerPolicy: "no-referrer", onError: () => setPhotoFailed(true) }),
-    lead === "icon" && item.icon && /* @__PURE__ */ jsx65("span", { className: "hb-list-icon", children: /* @__PURE__ */ jsx65(Icon, { name: item.icon, size: 17, stroke: 2.2 }) }),
-    lead === "initial" && /* @__PURE__ */ jsx65("span", { className: "hb-list-initial", style: { background: avatarColour(item.title) }, "aria-hidden": "true", children: initialOf(item.title) }),
-    /* @__PURE__ */ jsxs56("span", { className: "hb-list-body", children: [
-      /* @__PURE__ */ jsx65("span", { className: "hb-list-title", children: /* @__PURE__ */ jsx65(InlineText, { text: item.title }) }),
-      item.subtitle && /* @__PURE__ */ jsx65("span", { className: "hb-list-subtitle", children: /* @__PURE__ */ jsx65(InlineText, { text: item.subtitle }) })
+  const body = /* @__PURE__ */ jsxs65(Fragment30, { children: [
+    rank !== null && /* @__PURE__ */ jsx75("span", { className: "hb-list-rank", children: rank }),
+    lead === "image" && /* @__PURE__ */ jsx75("img", { className: "hb-list-photo", src: item.image, alt: "", loading: "lazy", referrerPolicy: "no-referrer", onError: () => setPhotoFailed(true) }),
+    lead === "icon" && item.icon && /* @__PURE__ */ jsx75("span", { className: "hb-list-icon", children: /* @__PURE__ */ jsx75(Icon, { name: item.icon, size: 17, stroke: 2.2 }) }),
+    lead === "initial" && /* @__PURE__ */ jsx75("span", { className: "hb-list-initial", style: { background: avatarColour(item.title) }, "aria-hidden": "true", children: initialOf(item.title) }),
+    /* @__PURE__ */ jsxs65("span", { className: "hb-list-body", children: [
+      /* @__PURE__ */ jsx75("span", { className: "hb-list-title", children: /* @__PURE__ */ jsx75(InlineText, { text: item.title }) }),
+      item.subtitle && /* @__PURE__ */ jsx75("span", { className: "hb-list-subtitle", children: /* @__PURE__ */ jsx75(InlineText, { text: item.subtitle }) })
     ] }),
-    (item.bar !== void 0 || item.value) && /* @__PURE__ */ jsxs56("span", { className: "hb-list-tail", children: [
-      item.bar !== void 0 && /* @__PURE__ */ jsx65("span", { className: "hb-list-bar", "aria-hidden": "true", children: /* @__PURE__ */ jsx65("span", { className: "hb-list-bar-fill", style: { width: `${width}%` } }) }),
-      item.value && /* @__PURE__ */ jsx65("span", { className: "hb-list-value", children: /* @__PURE__ */ jsx65(InlineText, { text: item.value }) })
+    (item.bar !== void 0 || item.value) && /* @__PURE__ */ jsxs65("span", { className: "hb-list-tail", children: [
+      item.bar !== void 0 && /* @__PURE__ */ jsx75("span", { className: "hb-list-bar", "aria-hidden": "true", children: /* @__PURE__ */ jsx75("span", { className: "hb-list-bar-fill", style: { width: `${width}%` } }) }),
+      item.value && /* @__PURE__ */ jsx75("span", { className: "hb-list-value", children: /* @__PURE__ */ jsx75(InlineText, { text: item.value }) })
     ] }),
-    (item.run ? chatActions : externalResources && item.url) && /* @__PURE__ */ jsx65(Chevron, {})
+    (item.run ? chatActions : externalResources && item.url) && /* @__PURE__ */ jsx75(Chevron3, {})
   ] });
   if (item.run || externalResources && item.url) {
     const run = item.run;
-    const link = run ? /* @__PURE__ */ jsx65("button", { type: "button", className: "hb-list-row hb-list-link hb-list-button", title: chatActions ? run : "No chat here.", disabled: !chatActions, onClick: chatActions ? () => send(run) : void 0, children: body }) : /* @__PURE__ */ jsx65("a", { className: "hb-list-row hb-list-link", href: item.url, target: "_blank", rel: "noreferrer", children: body });
-    return details2.has ? /* @__PURE__ */ jsxs56(Fragment25, { children: [
-      /* @__PURE__ */ jsxs56("div", { className: "hb-list-split", children: [
+    const link = run ? /* @__PURE__ */ jsx75("button", { type: "button", className: "hb-list-row hb-list-link hb-list-button", title: chatActions ? run : "No chat here.", disabled: !chatActions, onClick: chatActions ? () => send(run) : void 0, children: body }) : /* @__PURE__ */ jsx75("a", { className: "hb-list-row hb-list-link", href: item.url, target: "_blank", rel: "noreferrer", children: body });
+    return details2.has ? /* @__PURE__ */ jsxs65(Fragment30, { children: [
+      /* @__PURE__ */ jsxs65("div", { className: "hb-list-split", children: [
         link,
         details2.mark
       ] }),
       details2.peek
-    ] }) : /* @__PURE__ */ jsxs56(Fragment25, { children: [
+    ] }) : /* @__PURE__ */ jsxs65(Fragment30, { children: [
       link,
       details2.peek
     ] });
   }
-  return /* @__PURE__ */ jsxs56(Fragment25, { children: [
-    /* @__PURE__ */ jsxs56("div", { className: details2.has ? "hb-list-row hb-list-open" : "hb-list-row", onClick: details2.has ? details2.open : void 0, children: [
+  return /* @__PURE__ */ jsxs65(Fragment30, { children: [
+    /* @__PURE__ */ jsxs65("div", { className: details2.has ? "hb-list-row hb-list-open" : "hb-list-row", onClick: details2.has ? details2.open : void 0, children: [
       body,
       details2.mark
     ] }),
     details2.peek
   ] });
 }
-function Chevron() {
-  return /* @__PURE__ */ jsx65(
+function Chevron3() {
+  return /* @__PURE__ */ jsx75(
     "svg",
     {
       className: "hb-list-chevron",
@@ -11493,16 +15992,16 @@ function Chevron() {
       strokeLinecap: "round",
       strokeLinejoin: "round",
       "aria-hidden": "true",
-      children: /* @__PURE__ */ jsx65("path", { d: "M9 6l6 6-6 6" })
+      children: /* @__PURE__ */ jsx75("path", { d: "M9 6l6 6-6 6" })
     }
   );
 }
 
 // src/blocks/layers/Layers.tsx
-import { useEffect as useEffect6, useRef as useRef19, useState as useState29 } from "react";
+import { useEffect as useEffect15, useRef as useRef28, useState as useState40 } from "react";
 
 // src/lib/canvas.ts
-import { useEffect as useEffect5, useState as useState28 } from "react";
+import { useEffect as useEffect14, useState as useState39 } from "react";
 function fitCanvas(canvas, height) {
   const ctx = canvas.getContext?.("2d");
   if (!ctx) return null;
@@ -11514,7 +16013,7 @@ function fitCanvas(canvas, height) {
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   return { ctx, width, height: tall };
 }
-function colourOf2(el, token) {
+function colourOf3(el, token) {
   const before = el.style.color;
   el.style.color = `var(${token})`;
   const colour = getComputedStyle(el).color;
@@ -11522,8 +16021,8 @@ function colourOf2(el, token) {
   return colour;
 }
 function useTheme() {
-  const [version2, setVersion] = useState28(0);
-  useEffect5(() => {
+  const [version2, setVersion] = useState39(0);
+  useEffect14(() => {
     const bump = () => setVersion((v) => v + 1);
     const watcher = typeof MutationObserver === "undefined" ? null : new MutationObserver(bump);
     watcher?.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
@@ -11591,7 +16090,7 @@ function slabAt(shapes, x, y) {
 }
 
 // src/blocks/layers/Layers.tsx
-import { jsx as jsx66, jsxs as jsxs57 } from "react/jsx-runtime";
+import { jsx as jsx76, jsxs as jsxs66 } from "react/jsx-runtime";
 var TURN = 40;
 var START_YAW = 28;
 var PITCH = 30;
@@ -11606,18 +16105,18 @@ var TONE_TOKEN = {
 };
 var rad = (deg3) => deg3 * Math.PI / 180;
 function Layers({ title, caption: caption2, layers }) {
-  const canvas = useRef19(null);
-  const shapes = useRef19([]);
-  const drag = useRef19(null);
-  const [at2, setAt] = useState29(0);
-  const [yaw, setYaw] = useState29(START_YAW);
+  const canvas = useRef28(null);
+  const shapes = useRef28([]);
+  const drag = useRef28(null);
+  const [at2, setAt] = useState40(0);
+  const [yaw, setYaw] = useState40(START_YAW);
   const open = useOpening(at2, layers.length);
   const width = useWidth(canvas);
   const theme = useTheme();
   const layer = layers[at2];
   const go = (i) => setAt(Math.max(0, Math.min(layers.length - 1, i)));
   const turn = (by) => setYaw((was) => Math.max(-TURN, Math.min(TURN, was + by)));
-  useEffect6(() => {
+  useEffect15(() => {
     const el = canvas.current;
     const fit = el && fitCanvas(el);
     if (!el || !fit) return;
@@ -11660,11 +16159,11 @@ function Layers({ title, caption: caption2, layers }) {
     go(at2 + (e.key === "ArrowRight" ? 1 : -1));
   }
   const plainNote = layer.note ? ` ${layer.note.replace(/\*\*/g, "")}` : "";
-  return /* @__PURE__ */ jsxs57("div", { className: "hb-card hb-layers", children: [
-    title && /* @__PURE__ */ jsx66("div", { className: "hb-card-title", children: title }),
-    /* @__PURE__ */ jsxs57("div", { className: "hb-layers-body", children: [
-      /* @__PURE__ */ jsxs57("div", { className: "hb-layers-stage", children: [
-        /* @__PURE__ */ jsx66(
+  return /* @__PURE__ */ jsxs66("div", { className: "hb-card hb-layers", children: [
+    title && /* @__PURE__ */ jsx76("div", { className: "hb-card-title", children: title }),
+    /* @__PURE__ */ jsxs66("div", { className: "hb-layers-body", children: [
+      /* @__PURE__ */ jsxs66("div", { className: "hb-layers-stage", children: [
+        /* @__PURE__ */ jsx76(
           "canvas",
           {
             ref: canvas,
@@ -11681,29 +16180,29 @@ function Layers({ title, caption: caption2, layers }) {
             onKeyDown: onCanvasKey
           }
         ),
-        /* @__PURE__ */ jsx66("p", { className: "hb-layers-hint", children: "Drag the drawing, or use \u2190 \u2192 on it, to turn it; \u2191 \u2193 change the slab." }),
-        caption2 && /* @__PURE__ */ jsx66("p", { className: "hb-layers-caption", children: caption2 })
+        /* @__PURE__ */ jsx76("p", { className: "hb-layers-hint", children: "Drag the drawing, or use \u2190 \u2192 on it, to turn it; \u2191 \u2193 change the slab." }),
+        caption2 && /* @__PURE__ */ jsx76("p", { className: "hb-layers-caption", children: caption2 })
       ] }),
-      /* @__PURE__ */ jsxs57("div", { className: "hb-layers-side", onKeyDown: onSideKey, children: [
-        /* @__PURE__ */ jsxs57("div", { className: "hb-steps-head", children: [
-          /* @__PURE__ */ jsx66("div", { className: "hb-steps-title", children: layer.label }),
-          /* @__PURE__ */ jsx66("span", { className: "hb-steps-place", children: `${at2 + 1} of ${layers.length}` })
+      /* @__PURE__ */ jsxs66("div", { className: "hb-layers-side", onKeyDown: onSideKey, children: [
+        /* @__PURE__ */ jsxs66("div", { className: "hb-steps-head", children: [
+          /* @__PURE__ */ jsx76("div", { className: "hb-steps-title", children: layer.label }),
+          /* @__PURE__ */ jsx76("span", { className: "hb-steps-place", children: `${at2 + 1} of ${layers.length}` })
         ] }),
-        /* @__PURE__ */ jsx66("div", { className: "hb-steps-body", "aria-live": "polite", children: layer.note && /* @__PURE__ */ jsx66("p", { className: "hb-steps-text", children: /* @__PURE__ */ jsx66(InlineText, { text: layer.note }) }) }),
-        /* @__PURE__ */ jsx66("div", { className: "hb-steps-foot", children: /* @__PURE__ */ jsxs57("div", { className: "hb-steps-moves", children: [
-          /* @__PURE__ */ jsx66("button", { type: "button", className: "hb-pill", disabled: at2 === 0, onClick: () => go(at2 - 1), children: "Back" }),
-          /* @__PURE__ */ jsx66("button", { type: "button", className: "hb-pill hb-pill-solid", disabled: at2 === layers.length - 1, onClick: () => go(at2 + 1), children: "Next" })
+        /* @__PURE__ */ jsx76("div", { className: "hb-steps-body", "aria-live": "polite", children: layer.note && /* @__PURE__ */ jsx76("p", { className: "hb-steps-text", children: /* @__PURE__ */ jsx76(InlineText, { text: layer.note }) }) }),
+        /* @__PURE__ */ jsx76("div", { className: "hb-steps-foot", children: /* @__PURE__ */ jsxs66("div", { className: "hb-steps-moves", children: [
+          /* @__PURE__ */ jsx76("button", { type: "button", className: "hb-pill", disabled: at2 === 0, onClick: () => go(at2 - 1), children: "Back" }),
+          /* @__PURE__ */ jsx76("button", { type: "button", className: "hb-pill hb-pill-solid", disabled: at2 === layers.length - 1, onClick: () => go(at2 + 1), children: "Next" })
         ] }) }),
-        /* @__PURE__ */ jsx66("ol", { className: "hb-layers-list", "aria-label": "Slabs", children: layers.map((l, i) => /* @__PURE__ */ jsx66("li", { children: /* @__PURE__ */ jsx66("button", { type: "button", className: "hb-layers-slab", "aria-pressed": i === at2, onClick: () => go(i), children: l.label }) }, i)) })
+        /* @__PURE__ */ jsx76("ol", { className: "hb-layers-list", "aria-label": "Slabs", children: layers.map((l, i) => /* @__PURE__ */ jsx76("li", { children: /* @__PURE__ */ jsx76("button", { type: "button", className: "hb-layers-slab", "aria-pressed": i === at2, onClick: () => go(i), children: l.label }) }, i)) })
       ] })
     ] })
   ] });
 }
 function useOpening(at2, n) {
-  const [open, setOpen] = useState29(() => Array.from({ length: n }, (_, i) => i === at2 ? 1 : 0));
-  const now = useRef19(open);
+  const [open, setOpen] = useState40(() => Array.from({ length: n }, (_, i) => i === at2 ? 1 : 0));
+  const now = useRef28(open);
   now.current = open;
-  useEffect6(() => {
+  useEffect15(() => {
     const target = Array.from({ length: n }, (_, i) => i === at2 ? 1 : 0);
     if (lessMotion() || typeof requestAnimationFrame !== "function") return setOpen(target);
     const from = now.current;
@@ -11719,16 +16218,16 @@ function useOpening(at2, n) {
   return open;
 }
 function paint(ctx, el, width, height, shapes, tones, labels2, open) {
-  const surface = colourOf2(el, "--hb-surface");
-  const ink = colourOf2(el, "--hb-ink");
-  const accent = colourOf2(el, "--hb-accent");
+  const surface = colourOf3(el, "--hb-surface");
+  const ink = colourOf3(el, "--hb-ink");
+  const accent = colourOf3(el, "--hb-accent");
   const font = getComputedStyle(el).fontFamily || "system-ui";
   ctx.clearRect(0, 0, width, height);
   ctx.lineWidth = 1;
   ctx.textBaseline = "middle";
   shapes.forEach((shape, i) => {
     const lit = (open[i] ?? 0) > 0.5;
-    const tone4 = lit ? accent : colourOf2(el, TONE_TOKEN[tones[i]]);
+    const tone4 = lit ? accent : colourOf3(el, TONE_TOKEN[tones[i]]);
     shape.faces.forEach((face, f) => {
       const roof = f === shape.faces.length - 1;
       ctx.beginPath();
@@ -11809,10 +16308,10 @@ function readListItem(item) {
     return title2 ? { title: title2 } : null;
   }
   if (!item || typeof item !== "object") return null;
-  const named = firstText([item.title, item.name, item.label], 80);
-  const title = named ?? firstText([item.text], 160);
+  const named2 = firstText([item.title, item.name, item.label], 80);
+  const title = named2 ?? firstText([item.text], 160);
   if (!title) return null;
-  const textUnder = named ? item.text : void 0;
+  const textUnder = named2 ? item.text : void 0;
   const bar = typeof item.bar === "number" && isFinite(item.bar) && item.bar >= 0 ? item.bar : void 0;
   return clean({
     title,
@@ -11836,7 +16335,7 @@ function valueOf2(item, bar) {
 }
 
 // src/blocks/progress/Progress.tsx
-import { Fragment as Fragment26, jsx as jsx67, jsxs as jsxs58 } from "react/jsx-runtime";
+import { Fragment as Fragment31, jsx as jsx77, jsxs as jsxs67 } from "react/jsx-runtime";
 function trackShare(value, goal, steps) {
   if (value === null || goal === null) return 0;
   if (!steps.length) return Math.max(0, Math.min(1, value / goal));
@@ -11873,14 +16372,14 @@ function zoneTone(value, thresholds, fallback = "good", goal = Infinity) {
   }
   return last ?? fallback;
 }
-var place = (at2, goal) => at2 === null || goal === null ? 0 : Math.max(0, Math.min(1, at2 / goal));
+var place2 = (at2, goal) => at2 === null || goal === null ? 0 : Math.max(0, Math.min(1, at2 / goal));
 var pctOf = (share) => `${Math.round(share * 1e4) / 100}%`;
 function bandsOf(thresholds, goal) {
   const bands = [];
   let from = 0;
   for (const t of [...thresholds].sort((a, b) => a.at - b.at)) {
     if (!t.tone) continue;
-    const to = Math.max(from, place(t.at, goal));
+    const to = Math.max(from, place2(t.at, goal));
     if (to > from) bands.push({ from, to, tone: t.tone });
     from = to;
   }
@@ -11890,31 +16389,31 @@ function Progress({ title, value, goal, unit, steps, shape = "line", show_percen
   const marks = thresholds.length ? thresholds : [];
   const checkpoints = marks.length ? [] : steps;
   const ring = shape === "circle" || shape === "dashboard";
-  const share = ring ? place(value, goal) : trackShare(value, goal, checkpoints);
+  const share = ring ? place2(value, goal) : trackShare(value, goal, checkpoints);
   const percent = percentOf(value, goal);
   const active = zoneTone(value, marks, tone4 ?? "good", goal ?? Infinity);
-  return /* @__PURE__ */ jsxs58("div", { className: `hb-card hb-progress hb-progress-tone-${active}`, children: [
-    /* @__PURE__ */ jsxs58("div", { className: "hb-progress-head", children: [
-      /* @__PURE__ */ jsx67("span", { className: "hb-progress-icon", children: /* @__PURE__ */ jsx67(Icon, { name: "trophy", size: 19, stroke: 2.2 }) }),
-      /* @__PURE__ */ jsx67("span", { className: "hb-card-title", children: title }),
-      /* @__PURE__ */ jsxs58("span", { className: "hb-progress-amount", children: [
-        /* @__PURE__ */ jsx67(Icon, { name: "flame", size: 15, stroke: 2.2 }),
+  return /* @__PURE__ */ jsxs67("div", { className: `hb-card hb-progress hb-progress-tone-${active}`, children: [
+    /* @__PURE__ */ jsxs67("div", { className: "hb-progress-head", children: [
+      /* @__PURE__ */ jsx77("span", { className: "hb-progress-icon", children: /* @__PURE__ */ jsx77(Icon, { name: "trophy", size: 19, stroke: 2.2 }) }),
+      /* @__PURE__ */ jsx77("span", { className: "hb-card-title", children: title }),
+      /* @__PURE__ */ jsxs67("span", { className: "hb-progress-amount", children: [
+        /* @__PURE__ */ jsx77(Icon, { name: "flame", size: 15, stroke: 2.2 }),
         amountOf(value, goal, unit)
       ] }),
-      show_percent && !ring && /* @__PURE__ */ jsxs58("span", { className: "hb-progress-pct", children: [
+      show_percent && !ring && /* @__PURE__ */ jsxs67("span", { className: "hb-progress-pct", children: [
         percent,
         "%"
       ] })
     ] }),
-    ring ? /* @__PURE__ */ jsx67(Ring2, { shape, share, percent: show_percent ? percent : null, marks, segments, goal }) : segments.length ? /* @__PURE__ */ jsx67(Segments, { segments, goal, unit }) : checkpoints.length ? /* @__PURE__ */ jsx67(Checkpoints, { steps: checkpoints, value, share, unit }) : /* @__PURE__ */ jsx67(Bar2, { share, marks, goal, unit })
+    ring ? /* @__PURE__ */ jsx77(Ring2, { shape, share, percent: show_percent ? percent : null, marks, segments, goal }) : segments.length ? /* @__PURE__ */ jsx77(Segments, { segments, goal, unit }) : checkpoints.length ? /* @__PURE__ */ jsx77(Checkpoints, { steps: checkpoints, value, share, unit }) : /* @__PURE__ */ jsx77(Bar2, { share, marks, goal, unit })
   ] });
 }
 function Bar2({ share, marks, goal, unit }) {
   const bands = bandsOf(marks, goal);
   const track = `hb-progress-track${marks.length ? " hb-progress-track-zoned" : ""}`;
-  const body = /* @__PURE__ */ jsxs58(Fragment26, { children: [
-    /* @__PURE__ */ jsxs58("div", { className: track, children: [
-      bands.map((b, k) => /* @__PURE__ */ jsx67(
+  const body = /* @__PURE__ */ jsxs67(Fragment31, { children: [
+    /* @__PURE__ */ jsxs67("div", { className: track, children: [
+      bands.map((b, k) => /* @__PURE__ */ jsx77(
         "span",
         {
           className: `hb-progress-band hb-progress-band-${b.tone}`,
@@ -11922,17 +16421,17 @@ function Bar2({ share, marks, goal, unit }) {
         },
         k
       )),
-      /* @__PURE__ */ jsx67("span", { className: "hb-progress-fill", style: { width: pctOf(share) } })
+      /* @__PURE__ */ jsx77("span", { className: "hb-progress-fill", style: { width: pctOf(share) } })
     ] }),
-    marks.map((m, k) => /* @__PURE__ */ jsx67("span", { className: "hb-progress-mark", style: { left: pctOf(place(m.at, goal)) } }, k)),
-    /* @__PURE__ */ jsx67(MarkLabels, { marks, goal, unit })
+    marks.map((m, k) => /* @__PURE__ */ jsx77("span", { className: "hb-progress-mark", style: { left: pctOf(place2(m.at, goal)) } }, k)),
+    /* @__PURE__ */ jsx77(MarkLabels, { marks, goal, unit })
   ] });
-  return marks.length ? /* @__PURE__ */ jsx67("div", { className: "hb-progress-line", children: body }) : body;
+  return marks.length ? /* @__PURE__ */ jsx77("div", { className: "hb-progress-line", children: body }) : body;
 }
 function MarkLabels({ marks, goal, unit }) {
   const labelled = marks.filter((m) => m.label !== void 0);
   if (!labelled.length) return null;
-  return /* @__PURE__ */ jsx67("div", { className: "hb-progress-mark-labels", children: labelled.map((m, k) => /* @__PURE__ */ jsx67("span", { style: { left: pctOf(Math.min(0.96, Math.max(0.04, place(m.at, goal)))) }, children: typeof m.label === "number" ? fmt(m.label, unit) : m.label }, k)) });
+  return /* @__PURE__ */ jsx77("div", { className: "hb-progress-mark-labels", children: labelled.map((m, k) => /* @__PURE__ */ jsx77("span", { style: { left: pctOf(Math.min(0.96, Math.max(0.04, place2(m.at, goal)))) }, children: typeof m.label === "number" ? fmt(m.label, unit) : m.label }, k)) });
 }
 function Segments({ segments, goal, unit }) {
   let at2 = 0;
@@ -11941,8 +16440,8 @@ function Segments({ segments, goal, unit }) {
     at2 = Math.min(1, at2 + (goal === null ? 0 : Math.max(0, s.value / goal)));
     return { key: k, left: from, width: at2 - from, label: s.label, value: s.value, tone: s.tone ?? "good" };
   });
-  return /* @__PURE__ */ jsxs58(Fragment26, { children: [
-    /* @__PURE__ */ jsx67("div", { className: "hb-progress-track hb-progress-track-zoned hb-progress-track-parts", children: parts2.filter((p) => p.width > 0).map((p) => /* @__PURE__ */ jsx67(
+  return /* @__PURE__ */ jsxs67(Fragment31, { children: [
+    /* @__PURE__ */ jsx77("div", { className: "hb-progress-track hb-progress-track-zoned hb-progress-track-parts", children: parts2.filter((p) => p.width > 0).map((p) => /* @__PURE__ */ jsx77(
       "span",
       {
         className: `hb-progress-seg hb-progress-seg-${p.tone}`,
@@ -11950,10 +16449,10 @@ function Segments({ segments, goal, unit }) {
       },
       p.key
     )) }),
-    parts2.some((p) => p.label) && /* @__PURE__ */ jsx67("div", { className: "hb-legend", children: parts2.filter((p) => p.label).map((p) => /* @__PURE__ */ jsxs58("span", { className: "hb-legend-item", children: [
-      /* @__PURE__ */ jsx67("i", { className: `hb-legend-dot hb-progress-dot-${p.tone}` }),
+    parts2.some((p) => p.label) && /* @__PURE__ */ jsx77("div", { className: "hb-legend", children: parts2.filter((p) => p.label).map((p) => /* @__PURE__ */ jsxs67("span", { className: "hb-legend-item", children: [
+      /* @__PURE__ */ jsx77("i", { className: `hb-legend-dot hb-progress-dot-${p.tone}` }),
       p.label,
-      /* @__PURE__ */ jsx67("span", { className: "hb-legend-value", children: fmt(p.value, unit) })
+      /* @__PURE__ */ jsx77("span", { className: "hb-legend-value", children: fmt(p.value, unit) })
     ] }, p.key)) })
   ] });
 }
@@ -11961,16 +16460,16 @@ function Checkpoints({ steps, value, share, unit }) {
   const n = steps.length;
   const edge = `${50 / n}%`;
   const span = (n - 1) / n * 100;
-  return /* @__PURE__ */ jsxs58(Fragment26, { children: [
-    /* @__PURE__ */ jsxs58("div", { className: "hb-progress-nodes", children: [
-      /* @__PURE__ */ jsx67("span", { className: "hb-progress-track hb-progress-track-steps", style: { left: edge, right: edge } }),
-      /* @__PURE__ */ jsx67("span", { className: "hb-progress-fill hb-progress-fill-steps", style: { left: edge, width: `${span * share}%` } }),
+  return /* @__PURE__ */ jsxs67(Fragment31, { children: [
+    /* @__PURE__ */ jsxs67("div", { className: "hb-progress-nodes", children: [
+      /* @__PURE__ */ jsx77("span", { className: "hb-progress-track hb-progress-track-steps", style: { left: edge, right: edge } }),
+      /* @__PURE__ */ jsx77("span", { className: "hb-progress-fill hb-progress-fill-steps", style: { left: edge, width: `${span * share}%` } }),
       steps.map((s, k) => {
         const done = value !== null && value >= s.at;
-        return /* @__PURE__ */ jsx67("span", { className: done ? "hb-progress-node hb-progress-node-done" : "hb-progress-node", style: { left: `${(k + 0.5) / n * 100}%` }, children: /* @__PURE__ */ jsx67(Icon, { name: done ? "check" : "lock", size: 12, stroke: 2.6 }) }, k);
+        return /* @__PURE__ */ jsx77("span", { className: done ? "hb-progress-node hb-progress-node-done" : "hb-progress-node", style: { left: `${(k + 0.5) / n * 100}%` }, children: /* @__PURE__ */ jsx77(Icon, { name: done ? "check" : "lock", size: 12, stroke: 2.6 }) }, k);
       })
     ] }),
-    /* @__PURE__ */ jsx67("div", { className: "hb-progress-labels", style: { gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }, children: steps.map((s, k) => /* @__PURE__ */ jsx67("span", { children: typeof s.label === "number" ? fmt(s.label, unit) : s.label }, k)) })
+    /* @__PURE__ */ jsx77("div", { className: "hb-progress-labels", style: { gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }, children: steps.map((s, k) => /* @__PURE__ */ jsx77("span", { children: typeof s.label === "number" ? fmt(s.label, unit) : s.label }, k)) })
   ] });
 }
 var RING_R = 50;
@@ -11983,51 +16482,51 @@ function spot(at2, radius, shape) {
 function ringLength(shape) {
   return 2 * Math.PI * RING_R * (shape === "dashboard" ? 270 / 360 : 1);
 }
-function startTurn(shape) {
+function startTurn2(shape) {
   return `rotate(${shape === "dashboard" ? 135 : -90} 60 60)`;
 }
 function Ring2({ shape, share, percent, marks, segments, goal }) {
   const length = ringLength(shape);
-  const track = shape === "dashboard" ? /* @__PURE__ */ jsx67("path", { className: "hb-progress-ring-track", d: "M 25 95 A 50 50 0 1 1 95 95" }) : /* @__PURE__ */ jsx67("circle", { className: "hb-progress-ring-track", cx: "60", cy: "60", r: RING_R });
+  const track = shape === "dashboard" ? /* @__PURE__ */ jsx77("path", { className: "hb-progress-ring-track", d: "M 25 95 A 50 50 0 1 1 95 95" }) : /* @__PURE__ */ jsx77("circle", { className: "hb-progress-ring-track", cx: "60", cy: "60", r: RING_R });
   let at2 = 0;
   const parts2 = segments.map((s) => {
     const from = at2;
     at2 = Math.min(1, at2 + (goal === null ? 0 : Math.max(0, s.value / goal)));
     return { from, to: at2, tone: s.tone ?? "good" };
   });
-  return /* @__PURE__ */ jsxs58("div", { className: `hb-progress-ring${shape === "dashboard" ? " hb-progress-ring-dash" : ""}`, children: [
-    /* @__PURE__ */ jsxs58("svg", { viewBox: "0 0 120 120", "aria-hidden": "true", children: [
+  return /* @__PURE__ */ jsxs67("div", { className: `hb-progress-ring${shape === "dashboard" ? " hb-progress-ring-dash" : ""}`, children: [
+    /* @__PURE__ */ jsxs67("svg", { viewBox: "0 0 120 120", "aria-hidden": "true", children: [
       track,
-      parts2.length ? parts2.filter((p) => p.to > p.from).map((p, k) => /* @__PURE__ */ jsx67(
+      parts2.length ? parts2.filter((p) => p.to > p.from).map((p, k) => /* @__PURE__ */ jsx77(
         "circle",
         {
           className: `hb-progress-ring-fill hb-progress-ring-${p.tone}`,
           cx: "60",
           cy: "60",
           r: RING_R,
-          transform: startTurn(shape),
+          transform: startTurn2(shape),
           strokeDasharray: `${length * (p.to - p.from)} ${length}`,
           strokeDashoffset: -length * p.from
         },
         k
-      )) : /* @__PURE__ */ jsx67(
+      )) : /* @__PURE__ */ jsx77(
         "circle",
         {
           className: "hb-progress-ring-fill",
           cx: "60",
           cy: "60",
           r: RING_R,
-          transform: startTurn(shape),
+          transform: startTurn2(shape),
           strokeDasharray: `${length * share} ${length}`
         }
       ),
       marks.map((m, k) => {
-        const [x1, y1] = spot(place(m.at, goal), RING_R - 9, shape);
-        const [x2, y2] = spot(place(m.at, goal), RING_R + 9, shape);
-        return /* @__PURE__ */ jsx67("line", { className: "hb-progress-ring-mark", x1, y1, x2, y2 }, k);
+        const [x1, y1] = spot(place2(m.at, goal), RING_R - 9, shape);
+        const [x2, y2] = spot(place2(m.at, goal), RING_R + 9, shape);
+        return /* @__PURE__ */ jsx77("line", { className: "hb-progress-ring-mark", x1, y1, x2, y2 }, k);
       })
     ] }),
-    percent !== null && /* @__PURE__ */ jsxs58("span", { className: "hb-progress-ring-pct", children: [
+    percent !== null && /* @__PURE__ */ jsxs67("span", { className: "hb-progress-ring-pct", children: [
       percent,
       "%"
     ] })
@@ -12199,10 +16698,10 @@ function readPile(p, names, here) {
 }
 
 // src/blocks/simulate/Simulate.tsx
-import { useEffect as useEffect8, useMemo as useMemo13, useRef as useRef22, useState as useState30 } from "react";
+import { useEffect as useEffect17, useMemo as useMemo14, useRef as useRef31, useState as useState41 } from "react";
 
 // src/blocks/simulate/Piles.tsx
-import { useEffect as useEffect7, useRef as useRef20 } from "react";
+import { useEffect as useEffect16, useRef as useRef29 } from "react";
 
 // src/blocks/simulate/sim.ts
 var MAX_DOTS = 600;
@@ -12232,15 +16731,15 @@ function dotColour(n, start, counts, k) {
 }
 
 // src/blocks/simulate/Piles.tsx
-import { Fragment as Fragment27, jsx as jsx68, jsxs as jsxs59 } from "react/jsx-runtime";
+import { Fragment as Fragment32, jsx as jsx78, jsxs as jsxs68 } from "react/jsx-runtime";
 var GROW_MS = 280;
 var DOT = 14;
 function Piles({ piles, amounts, start, per, most, playing, unit, label: label2 }) {
   const counts = amounts.map((a) => Math.max(0, Math.round((a ?? 0) / per)));
   const startDots = Math.max(0, Math.round(start / per));
   const tallest = Math.max(1, ...most.map((m) => Math.round(m / per)));
-  return /* @__PURE__ */ jsxs59(Fragment27, { children: [
-    /* @__PURE__ */ jsx68("div", { className: "hb-sim-piles", children: piles.map((pile, k) => /* @__PURE__ */ jsx68(
+  return /* @__PURE__ */ jsxs68(Fragment32, { children: [
+    /* @__PURE__ */ jsx78("div", { className: "hb-sim-piles", children: piles.map((pile, k) => /* @__PURE__ */ jsx78(
       Pile,
       {
         k,
@@ -12254,21 +16753,21 @@ function Piles({ piles, amounts, start, per, most, playing, unit, label: label2 
       },
       k
     )) }),
-    /* @__PURE__ */ jsxs59("div", { className: "hb-legend", children: [
-      /* @__PURE__ */ jsxs59("span", { className: "hb-legend-item", children: [
-        /* @__PURE__ */ jsx68("i", { className: "hb-legend-dot", style: { background: partColour(0) } }),
+    /* @__PURE__ */ jsxs68("div", { className: "hb-legend", children: [
+      /* @__PURE__ */ jsxs68("span", { className: "hb-legend-item", children: [
+        /* @__PURE__ */ jsx78("i", { className: "hb-legend-dot", style: { background: partColour(0) } }),
         `${label2 ?? "Start"} (a dot is ${fmt(per, unit, { full: true })})`
       ] }),
-      piles.map((pile, k) => /* @__PURE__ */ jsxs59("span", { className: "hb-legend-item", children: [
-        /* @__PURE__ */ jsx68("i", { className: "hb-legend-dot", style: { background: partColour(k + 1) } }),
+      piles.map((pile, k) => /* @__PURE__ */ jsxs68("span", { className: "hb-legend-item", children: [
+        /* @__PURE__ */ jsx78("i", { className: "hb-legend-dot", style: { background: partColour(k + 1) } }),
         pile.adds ?? pile.name
       ] }, k))
     ] })
   ] });
 }
 function Pile({ k, name, amount, counts, startDots, tallest, playing, unit }) {
-  const canvas = useRef20(null);
-  const born = useRef20([]);
+  const canvas = useRef29(null);
+  const born = useRef29([]);
   const width = useWidth(canvas);
   const theme = useTheme();
   const count2 = counts[k];
@@ -12276,7 +16775,7 @@ function Pile({ k, name, amount, counts, startDots, tallest, playing, unit }) {
   const size = width / cols;
   const height = Math.ceil(tallest / cols) * size;
   const shown = amount === null ? "\u2013" : fmt(amount, unit, { full: true });
-  useEffect7(() => {
+  useEffect16(() => {
     const el = canvas.current;
     if (!el) return;
     const grow = playing && !lessMotion();
@@ -12285,7 +16784,7 @@ function Pile({ k, name, amount, counts, startDots, tallest, playing, unit }) {
       const fit = fitCanvas(el, height);
       if (!fit) return;
       const now = performance.now();
-      const palette = [1, 2, 3, 4].map((i) => colourOf2(el, `--hb-chart-${i}`));
+      const palette = [1, 2, 3, 4].map((i) => colourOf3(el, `--hb-chart-${i}`));
       born.current.length = Math.min(born.current.length, count2);
       while (born.current.length < count2) born.current.push(grow ? now : 0);
       let growing = false;
@@ -12303,20 +16802,20 @@ function Pile({ k, name, amount, counts, startDots, tallest, playing, unit }) {
     draw();
     return () => cancelAnimationFrame(frame);
   }, [count2, counts.join(), startDots, width, height, theme]);
-  return /* @__PURE__ */ jsxs59("div", { className: "hb-sim-pile", children: [
-    /* @__PURE__ */ jsx68("div", { className: "hb-sim-pile-name", children: name }),
-    /* @__PURE__ */ jsx68("div", { className: "hb-sim-amount", children: shown }),
-    /* @__PURE__ */ jsx68("canvas", { ref: canvas, className: "hb-sim-canvas", style: { height }, role: "img", "aria-label": `${name}: ${shown}, ${count2} dots` })
+  return /* @__PURE__ */ jsxs68("div", { className: "hb-sim-pile", children: [
+    /* @__PURE__ */ jsx78("div", { className: "hb-sim-pile-name", children: name }),
+    /* @__PURE__ */ jsx78("div", { className: "hb-sim-amount", children: shown }),
+    /* @__PURE__ */ jsx78("canvas", { ref: canvas, className: "hb-sim-canvas", style: { height }, role: "img", "aria-label": `${name}: ${shown}, ${count2} dots` })
   ] });
 }
 
 // src/blocks/simulate/SimChart.tsx
-import { useRef as useRef21 } from "react";
-import { jsx as jsx69, jsxs as jsxs60 } from "react/jsx-runtime";
+import { useRef as useRef30 } from "react";
+import { jsx as jsx79, jsxs as jsxs69 } from "react/jsx-runtime";
 var HEIGHT = 220;
 var PAD = { left: 52, right: 12, top: 10, bottom: 22 };
 function SimChart({ piles, lines, times, index, unit }) {
-  const box = useRef21(null);
+  const box = useRef30(null);
   const width = useWidth(box);
   const to = times[times.length - 1];
   const top = Math.max(1e-9, ...lines.flat().map((v) => v ?? 0));
@@ -12329,26 +16828,26 @@ function SimChart({ piles, lines, times, index, unit }) {
   const xTicks = Array.from({ length: Math.floor(to / xStep + 1e-9) + 1 }, (_, k) => k * xStep);
   const now = times[index];
   const label2 = piles.map((p, k) => `${p.name} ${valueText(lines[k][index], unit)}`).join(", ");
-  return /* @__PURE__ */ jsxs60("div", { ref: box, className: "hb-sim-chart", children: [
-    /* @__PURE__ */ jsxs60("svg", { width: "100%", height: HEIGHT, viewBox: `0 0 ${width} ${HEIGHT}`, role: "img", "aria-label": `Line chart at ${fmt(now)}: ${label2}`, children: [
-      yTicks.map((v) => /* @__PURE__ */ jsxs60("g", { children: [
-        /* @__PURE__ */ jsx69("line", { x1: PAD.left, x2: width - PAD.right, y1: y(v), y2: y(v), className: "hb-sim-grid" }),
-        /* @__PURE__ */ jsx69("text", { x: PAD.left - 6, y: y(v) + 4, textAnchor: "end", children: fmt(v, unit) })
+  return /* @__PURE__ */ jsxs69("div", { ref: box, className: "hb-sim-chart", children: [
+    /* @__PURE__ */ jsxs69("svg", { width: "100%", height: HEIGHT, viewBox: `0 0 ${width} ${HEIGHT}`, role: "img", "aria-label": `Line chart at ${fmt(now)}: ${label2}`, children: [
+      yTicks.map((v) => /* @__PURE__ */ jsxs69("g", { children: [
+        /* @__PURE__ */ jsx79("line", { x1: PAD.left, x2: width - PAD.right, y1: y(v), y2: y(v), className: "hb-sim-grid" }),
+        /* @__PURE__ */ jsx79("text", { x: PAD.left - 6, y: y(v) + 4, textAnchor: "end", children: fmt(v, unit) })
       ] }, v)),
-      xTicks.map((t) => /* @__PURE__ */ jsx69("text", { x: x(t), y: HEIGHT - 6, textAnchor: "middle", children: fmt(t) }, t)),
+      xTicks.map((t) => /* @__PURE__ */ jsx79("text", { x: x(t), y: HEIGHT - 6, textAnchor: "middle", children: fmt(t) }, t)),
       piles.map((_, k) => {
         const runs = lineRuns(lines[k].slice(0, index + 1).map((v, i) => v === null ? null : [x(times[i]), y(v)]));
         const last = lines[k][index];
-        return /* @__PURE__ */ jsxs60("g", { style: { color: partColour(k + 1) }, children: [
-          runs.map((run, j) => /* @__PURE__ */ jsx69("polyline", { points: run.pts.map(([cx, cy]) => `${cx.toFixed(1)},${cy.toFixed(1)}`).join(" "), className: "hb-sim-line" }, j)),
-          last !== null && /* @__PURE__ */ jsx69("circle", { cx: x(now), cy: y(last), r: 4.5, className: "hb-sim-point" })
+        return /* @__PURE__ */ jsxs69("g", { style: { color: partColour(k + 1) }, children: [
+          runs.map((run, j) => /* @__PURE__ */ jsx79("polyline", { points: run.pts.map(([cx, cy]) => `${cx.toFixed(1)},${cy.toFixed(1)}`).join(" "), className: "hb-sim-line" }, j)),
+          last !== null && /* @__PURE__ */ jsx79("circle", { cx: x(now), cy: y(last), r: 4.5, className: "hb-sim-point" })
         ] }, k);
       })
     ] }),
-    /* @__PURE__ */ jsx69("div", { className: "hb-legend", children: piles.map((p, k) => /* @__PURE__ */ jsxs60("span", { className: "hb-legend-item", children: [
-      /* @__PURE__ */ jsx69("i", { className: "hb-legend-dot", style: { background: partColour(k + 1) } }),
+    /* @__PURE__ */ jsx79("div", { className: "hb-legend", children: piles.map((p, k) => /* @__PURE__ */ jsxs69("span", { className: "hb-legend-item", children: [
+      /* @__PURE__ */ jsx79("i", { className: "hb-legend-dot", style: { background: partColour(k + 1) } }),
       p.name,
-      /* @__PURE__ */ jsx69("span", { className: "hb-legend-value", children: valueText(lines[k][index], unit) })
+      /* @__PURE__ */ jsx79("span", { className: "hb-legend-value", children: valueText(lines[k][index], unit) })
     ] }, k)) })
   ] });
 }
@@ -12357,11 +16856,11 @@ function valueText(v, unit) {
 }
 
 // src/blocks/simulate/Simulate.tsx
-import { jsx as jsx70, jsxs as jsxs61 } from "react/jsx-runtime";
+import { jsx as jsx80, jsxs as jsxs70 } from "react/jsx-runtime";
 function Simulate(block) {
   const { title, t: time, inputs, values: fixed, piles, unit, source } = block;
-  const root = useRef22(null);
-  const clock = useRef22(time.to);
+  const root = useRef31(null);
+  const clock = useRef31(time.to);
   const [answers, write] = useStoredValue({
     door: "identity",
     initial: () => Object.fromEntries(inputs.map((x) => [x.id, x.value])),
@@ -12376,7 +16875,7 @@ function Simulate(block) {
     },
     stored: (value) => value
   });
-  const sliders = useMemo13(() => new Map(Object.entries(answers)), [answers]);
+  const sliders = useMemo14(() => new Map(Object.entries(answers)), [answers]);
   const [view, setView] = useStoredValue({
     door: "identity",
     field: "~view",
@@ -12384,13 +16883,13 @@ function Simulate(block) {
     revive: (saved) => saved === "dots" || saved === "chart" ? saved : null,
     stored: (value) => value
   });
-  const [at2, setAt] = useState30(time.to);
-  const [playing, setPlaying] = useState30(false);
-  const trees = useMemo13(() => piles.map((p) => parseFormula(p.formula)), [piles]);
-  const names = useMemo13(() => new Map([...fixed, ...sliders]), [fixed, sliders]);
-  const times = useMemo13(() => timesOf(time.to, time.step), [time]);
-  const lines = useMemo13(() => valuesOver(trees, names, time.name, times), [trees, names, time.name, times]);
-  const most = useMemo13(() => {
+  const [at2, setAt] = useState41(time.to);
+  const [playing, setPlaying] = useState41(false);
+  const trees = useMemo14(() => piles.map((p) => parseFormula(p.formula)), [piles]);
+  const names = useMemo14(() => new Map([...fixed, ...sliders]), [fixed, sliders]);
+  const times = useMemo14(() => timesOf(time.to, time.step), [time]);
+  const lines = useMemo14(() => valuesOver(trees, names, time.name, times), [trees, names, time.name, times]);
+  const most = useMemo14(() => {
     const tops = new Map([...fixed, ...inputs.map((x) => [x.id, x.max])]);
     const high = valuesOver(trees, tops, time.name, [time.to]);
     return trees.map((_, k) => Math.max(0, high[k][0] ?? 0, ...lines[k].map((v) => v ?? 0)));
@@ -12400,7 +16899,7 @@ function Simulate(block) {
   const amounts = lines.map((line) => line[index] ?? null);
   usePlay(playing, () => setPlaying(false), clock, time, setAt);
   usePauseWhenHidden(root, playing, () => setPlaying(false));
-  function play() {
+  function play2() {
     if (playing) return setPlaying(false);
     if (clock.current >= time.to) {
       clock.current = 0;
@@ -12408,30 +16907,30 @@ function Simulate(block) {
     }
     setPlaying(true);
   }
-  function scrub(v) {
+  function scrub2(v) {
     setPlaying(false);
     clock.current = v;
     setAt(v);
   }
-  return /* @__PURE__ */ jsxs61("div", { ref: root, className: "hb-card hb-sim", children: [
-    /* @__PURE__ */ jsxs61("div", { className: "hb-sim-head", children: [
-      title && /* @__PURE__ */ jsx70("div", { className: "hb-card-title", children: /* @__PURE__ */ jsx70(InlineText, { text: title }) }),
-      /* @__PURE__ */ jsxs61("div", { className: "hb-sim-switch", role: "group", "aria-label": "View", children: [
-        /* @__PURE__ */ jsx70("button", { type: "button", "aria-pressed": view === "dots", onClick: () => setView("dots"), children: "Dots" }),
-        /* @__PURE__ */ jsx70("button", { type: "button", "aria-pressed": view === "chart", onClick: () => setView("chart"), children: "Line chart" })
+  return /* @__PURE__ */ jsxs70("div", { ref: root, className: "hb-card hb-sim", children: [
+    /* @__PURE__ */ jsxs70("div", { className: "hb-sim-head", children: [
+      title && /* @__PURE__ */ jsx80("div", { className: "hb-card-title", children: /* @__PURE__ */ jsx80(InlineText, { text: title }) }),
+      /* @__PURE__ */ jsxs70("div", { className: "hb-sim-switch", role: "group", "aria-label": "View", children: [
+        /* @__PURE__ */ jsx80("button", { type: "button", "aria-pressed": view === "dots", onClick: () => setView("dots"), children: "Dots" }),
+        /* @__PURE__ */ jsx80("button", { type: "button", "aria-pressed": view === "chart", onClick: () => setView("chart"), children: "Line chart" })
       ] })
     ] }),
-    /* @__PURE__ */ jsxs61("div", { className: "hb-sim-controls", children: [
-      /* @__PURE__ */ jsxs61("button", { type: "button", className: "hb-pill hb-pill-solid hb-sim-play", onClick: play, children: [
-        /* @__PURE__ */ jsx70("svg", { width: "14", height: "14", viewBox: "0 0 24 24", "aria-hidden": "true", fill: "currentColor", children: /* @__PURE__ */ jsx70("path", { d: playing ? "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" : "M8 5.5v13l10.5-6.5z" }) }),
+    /* @__PURE__ */ jsxs70("div", { className: "hb-sim-controls", children: [
+      /* @__PURE__ */ jsxs70("button", { type: "button", className: "hb-pill hb-pill-solid hb-sim-play", onClick: play2, children: [
+        /* @__PURE__ */ jsx80("svg", { width: "14", height: "14", viewBox: "0 0 24 24", "aria-hidden": "true", fill: "currentColor", children: /* @__PURE__ */ jsx80("path", { d: playing ? "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" : "M8 5.5v13l10.5-6.5z" }) }),
         playing ? "Pause" : "Play"
       ] }),
-      /* @__PURE__ */ jsxs61("label", { className: "hb-calc-slider hb-sim-time", children: [
-        /* @__PURE__ */ jsxs61("span", { className: "hb-calc-head", children: [
-          /* @__PURE__ */ jsx70("span", { className: "hb-calc-label", children: time.unit ? capital(time.unit) : time.name }),
-          /* @__PURE__ */ jsx70("span", { className: "hb-calc-value", children: `${fmt(at2)} of ${fmt(time.to)}` })
+      /* @__PURE__ */ jsxs70("label", { className: "hb-calc-slider hb-sim-time", children: [
+        /* @__PURE__ */ jsxs70("span", { className: "hb-calc-head", children: [
+          /* @__PURE__ */ jsx80("span", { className: "hb-calc-label", children: time.unit ? capital(time.unit) : time.name }),
+          /* @__PURE__ */ jsx80("span", { className: "hb-calc-value", children: `${fmt(at2)} of ${fmt(time.to)}` })
         ] }),
-        /* @__PURE__ */ jsx70(
+        /* @__PURE__ */ jsx80(
           "input",
           {
             type: "range",
@@ -12441,11 +16940,11 @@ function Simulate(block) {
             step: time.step,
             value: at2,
             "aria-label": time.unit ?? time.name,
-            onChange: (e) => scrub(Number(e.target.value))
+            onChange: (e) => scrub2(Number(e.target.value))
           }
         )
       ] }),
-      inputs.map((input) => /* @__PURE__ */ jsx70(
+      inputs.map((input) => /* @__PURE__ */ jsx80(
         Slider,
         {
           input,
@@ -12455,8 +16954,8 @@ function Simulate(block) {
         input.id
       ))
     ] }),
-    view === "dots" ? /* @__PURE__ */ jsx70(Piles, { piles, amounts, start: lines[0][0] ?? 0, per, most, playing, unit, label: block.start }) : /* @__PURE__ */ jsx70(SimChart, { piles, lines, times, index, unit }),
-    source && /* @__PURE__ */ jsx70(Source, { text: source })
+    view === "dots" ? /* @__PURE__ */ jsx80(Piles, { piles, amounts, start: lines[0][0] ?? 0, per, most, playing, unit, label: block.start }) : /* @__PURE__ */ jsx80(SimChart, { piles, lines, times, index, unit }),
+    source && /* @__PURE__ */ jsx80(Source, { text: source })
   ] });
 }
 function capital(word) {
@@ -12467,7 +16966,7 @@ function valuesOver(trees, names, tName, times) {
   return trees.map((tree) => times.map((t) => evaluate(tree, new Map(names).set(tName, t), budget)));
 }
 function usePlay(playing, stop, clock, time, show) {
-  useEffect8(() => {
+  useEffect17(() => {
     if (!playing) return;
     let last = performance.now();
     let frame = requestAnimationFrame(function tick(now) {
@@ -12481,7 +16980,7 @@ function usePlay(playing, stop, clock, time, show) {
   }, [playing]);
 }
 function usePauseWhenHidden(root, playing, pause) {
-  useEffect8(() => {
+  useEffect17(() => {
     if (!playing || !root.current || typeof IntersectionObserver === "undefined") return;
     const watcher = new IntersectionObserver(([entry2]) => {
       if (!entry2.isIntersecting) pause();
@@ -12527,21 +17026,21 @@ function readHolds(raw, here) {
 }
 
 // src/blocks/steps/Steps.tsx
-import { useEffect as useEffect9, useRef as useRef23, useState as useState31 } from "react";
-import { jsx as jsx71, jsxs as jsxs62 } from "react/jsx-runtime";
+import { useEffect as useEffect18, useRef as useRef32, useState as useState42 } from "react";
+import { jsx as jsx81, jsxs as jsxs71 } from "react/jsx-runtime";
 function Steps({ title, for: flow, items }) {
   const remoteImages = useRemoteImages();
-  const [at2, setAt] = useState31(0);
-  const [failed, setFailed] = useState31(() => /* @__PURE__ */ new Set());
+  const [at2, setAt] = useState42(0);
+  const [failed, setFailed] = useState42(() => /* @__PURE__ */ new Set());
   const setWalk = useSetWalk();
-  const before = useRef23(null);
+  const before = useRef32(null);
   const step = items[at2];
   const go = (to) => setAt(Math.max(0, Math.min(items.length - 1, to)));
-  useEffect9(() => {
+  useEffect18(() => {
     if (flow !== void 0) setWalk(flow, { steps: items, at: at2, from: before.current });
     before.current = at2;
   }, [flow, items, at2, setWalk]);
-  useEffect9(() => () => {
+  useEffect18(() => () => {
     if (flow !== void 0) setWalk(flow, void 0);
   }, [flow, setWalk]);
   function onKeyDown(e) {
@@ -12551,15 +17050,15 @@ function Steps({ title, for: flow, items }) {
     e.preventDefault();
   }
   const photo = remoteImages && step.image && !failed.has(at2) ? step.image : void 0;
-  return /* @__PURE__ */ jsxs62("div", { className: "hb-card hb-steps", role: "group", "aria-label": title ?? "Steps", onKeyDown, children: [
-    /* @__PURE__ */ jsxs62("div", { className: "hb-steps-head", children: [
-      title && /* @__PURE__ */ jsx71("div", { className: "hb-card-title", children: title }),
-      /* @__PURE__ */ jsx71("span", { className: "hb-steps-place", children: `${at2 + 1} of ${items.length}` })
+  return /* @__PURE__ */ jsxs71("div", { className: "hb-card hb-steps", role: "group", "aria-label": title ?? "Steps", onKeyDown, children: [
+    /* @__PURE__ */ jsxs71("div", { className: "hb-steps-head", children: [
+      title && /* @__PURE__ */ jsx81("div", { className: "hb-card-title", children: title }),
+      /* @__PURE__ */ jsx81("span", { className: "hb-steps-place", children: `${at2 + 1} of ${items.length}` })
     ] }),
-    /* @__PURE__ */ jsxs62("div", { className: "hb-steps-body", "aria-live": "polite", children: [
-      /* @__PURE__ */ jsx71("div", { className: "hb-steps-title", children: step.title }),
-      step.text && /* @__PURE__ */ jsx71("p", { className: "hb-steps-text", children: /* @__PURE__ */ jsx71(InlineText, { text: step.text }) }),
-      photo && /* @__PURE__ */ jsx71(
+    /* @__PURE__ */ jsxs71("div", { className: "hb-steps-body", "aria-live": "polite", children: [
+      /* @__PURE__ */ jsx81("div", { className: "hb-steps-title", children: step.title }),
+      step.text && /* @__PURE__ */ jsx81("p", { className: "hb-steps-text", children: /* @__PURE__ */ jsx81(InlineText, { text: step.text }) }),
+      photo && /* @__PURE__ */ jsx81(
         "img",
         {
           className: "hb-steps-photo",
@@ -12572,8 +17071,8 @@ function Steps({ title, for: flow, items }) {
         at2
       )
     ] }),
-    /* @__PURE__ */ jsxs62("div", { className: "hb-steps-foot", children: [
-      /* @__PURE__ */ jsx71("div", { className: "hb-steps-dots", children: items.map((s, i) => /* @__PURE__ */ jsx71(
+    /* @__PURE__ */ jsxs71("div", { className: "hb-steps-foot", children: [
+      /* @__PURE__ */ jsx81("div", { className: "hb-steps-dots", children: items.map((s, i) => /* @__PURE__ */ jsx81(
         "button",
         {
           type: "button",
@@ -12584,9 +17083,9 @@ function Steps({ title, for: flow, items }) {
         },
         i
       )) }),
-      /* @__PURE__ */ jsxs62("div", { className: "hb-steps-moves", children: [
-        /* @__PURE__ */ jsx71("button", { type: "button", className: "hb-pill", disabled: at2 === 0, onClick: () => go(at2 - 1), children: "Back" }),
-        /* @__PURE__ */ jsx71("button", { type: "button", className: "hb-pill hb-pill-solid", disabled: at2 === items.length - 1, onClick: () => go(at2 + 1), children: "Next" })
+      /* @__PURE__ */ jsxs71("div", { className: "hb-steps-moves", children: [
+        /* @__PURE__ */ jsx81("button", { type: "button", className: "hb-pill", disabled: at2 === 0, onClick: () => go(at2 - 1), children: "Back" }),
+        /* @__PURE__ */ jsx81("button", { type: "button", className: "hb-pill hb-pill-solid", disabled: at2 === items.length - 1, onClick: () => go(at2 + 1), children: "Next" })
       ] })
     ] })
   ] });
@@ -12612,34 +17111,40 @@ function readStreak(raw, here) {
 }
 
 // src/blocks/streak/Streak.tsx
-import { jsx as jsx72, jsxs as jsxs63 } from "react/jsx-runtime";
+import { jsx as jsx82, jsxs as jsxs72 } from "react/jsx-runtime";
 function unitFor(count2, unit) {
   if (count2 === 1 && unit.endsWith("s")) return unit.slice(0, -1);
   return unit;
 }
 function Streak({ count: count2, label: label2, unit, days }) {
-  return /* @__PURE__ */ jsxs63("div", { className: "hb-card hb-streak", children: [
-    /* @__PURE__ */ jsxs63("div", { className: "hb-streak-head", children: [
-      /* @__PURE__ */ jsxs63("div", { children: [
-        /* @__PURE__ */ jsx72("div", { className: "hb-streak-label", children: label2 }),
-        /* @__PURE__ */ jsxs63("div", { className: "hb-streak-count", children: [
+  return /* @__PURE__ */ jsxs72("div", { className: "hb-card hb-streak", children: [
+    /* @__PURE__ */ jsxs72("div", { className: "hb-streak-head", children: [
+      /* @__PURE__ */ jsxs72("div", { children: [
+        /* @__PURE__ */ jsx82("div", { className: "hb-streak-label", children: label2 }),
+        /* @__PURE__ */ jsxs72("div", { className: "hb-streak-count", children: [
           formatNumber(count2, { digits: 3 }),
           " ",
-          /* @__PURE__ */ jsx72("span", { children: unitFor(count2, unit) })
+          /* @__PURE__ */ jsx82("span", { children: unitFor(count2, unit) })
         ] })
       ] }),
-      /* @__PURE__ */ jsx72("span", { className: "hb-streak-medal", children: /* @__PURE__ */ jsx72(Icon, { name: "star", size: 24, stroke: 2.4 }) })
+      /* @__PURE__ */ jsx82("span", { className: "hb-streak-medal", children: /* @__PURE__ */ jsx82(Icon, { name: "star", size: 24, stroke: 2.4 }) })
     ] }),
-    days.length > 0 && /* @__PURE__ */ jsx72("div", { className: "hb-streak-week", style: { gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }, children: days.map((d, k) => /* @__PURE__ */ jsxs63("div", { className: d.today ? "hb-streak-day hb-streak-today" : "hb-streak-day", children: [
-      /* @__PURE__ */ jsx72("span", { className: "hb-streak-day-label", children: d.label }),
-      d.done ? /* @__PURE__ */ jsx72("span", { className: "hb-streak-done", children: /* @__PURE__ */ jsx72(Icon, { name: "check", size: 15, stroke: 2.6 }) }) : /* @__PURE__ */ jsx72("span", { className: "hb-streak-date", children: d.date ?? "\xB7" }),
-      /* @__PURE__ */ jsx72("span", { className: "hb-streak-dot" })
+    days.length > 0 && /* @__PURE__ */ jsx82("div", { className: "hb-streak-week", style: { gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }, children: days.map((d, k) => /* @__PURE__ */ jsxs72("div", { className: d.today ? "hb-streak-day hb-streak-today" : "hb-streak-day", children: [
+      /* @__PURE__ */ jsx82("span", { className: "hb-streak-day-label", children: d.label }),
+      d.done ? /* @__PURE__ */ jsx82("span", { className: "hb-streak-done", children: /* @__PURE__ */ jsx82(Icon, { name: "check", size: 15, stroke: 2.6 }) }) : /* @__PURE__ */ jsx82("span", { className: "hb-streak-date", children: d.date ?? "\xB7" }),
+      /* @__PURE__ */ jsx82("span", { className: "hb-streak-dot" })
     ] }, k)) })
   ] });
 }
 
 // src/blocks/tiles/read.ts
 var MAX_TILES = 8;
+var VALUE_MAX = 14;
+var VALUE_LABEL_MAX = 32;
+var BADGE_MAX = 18;
+var MAX_FACTS2 = 3;
+var FACT_LABEL_MAX = 24;
+var FACT_VALUE_MAX = 40;
 var SUBTITLE_MAX = 120;
 var TITLE_FIELDS = ["title", "label", "name", "caption", "text"];
 var MORE_FIELDS = ["subtitle", "value", "text", "caption", "note", "description"];
@@ -12666,17 +17171,55 @@ function readTiles(raw, here, depth, readChild) {
       here.at("items").at(i).drop(NO_SEND);
       return;
     }
-    items.push({ ...tile, ...readItemInfo(item, here.at("items").at(i), depth, readChild) });
+    const facts = readFacts(item, here.at("items").at(i).at("facts"));
+    items.push({ ...tile, ...facts && { facts }, ...readItemInfo(item, here.at("items").at(i), depth, readChild) });
   });
   if (!items.length) return here.drop("tiles has no item with a title");
-  return { type: "tiles", items: keepFirst(items, MAX_TILES, here, "tiles") };
+  return { type: "tiles", items: onePick(keepFirst(items, MAX_TILES, here, "tiles")) };
+}
+function hasOptionCards(items) {
+  return items.some((t) => t.value !== void 0 || t.badge !== void 0 || t.pick === true || !!t.facts?.length);
+}
+function onePick(items) {
+  let picked = false;
+  return items.map((tile) => {
+    if (!tile.pick) return tile;
+    if (!picked) {
+      picked = true;
+      return tile;
+    }
+    const { pick: _dropped, ...rest } = tile;
+    return rest;
+  });
+}
+function figureOf(value) {
+  const text = textOrNumber(value, Infinity);
+  return text !== void 0 && text.length <= VALUE_MAX ? text : void 0;
+}
+function readFacts(item, here) {
+  if (!item || typeof item !== "object" || !Array.isArray(item.facts)) return void 0;
+  const facts = [];
+  item.facts.forEach((raw, i) => {
+    const pair = Array.isArray(raw);
+    const label2 = pair ? str(raw[0], FACT_LABEL_MAX) : str(raw?.label, FACT_LABEL_MAX) ?? str(raw?.name, FACT_LABEL_MAX);
+    const value = pair ? textOrNumber(raw[1], FACT_VALUE_MAX) : textOrNumber(raw?.value, FACT_VALUE_MAX) ?? textOrNumber(raw?.text, FACT_VALUE_MAX);
+    if (label2 === void 0 || value === void 0) {
+      here.at(i).drop("fact needs a label and a value");
+      return;
+    }
+    facts.push({ label: label2, value });
+  });
+  if (!facts.length) return void 0;
+  return keepFirst(facts, MAX_FACTS2, here, "facts");
 }
 function readTile(item) {
   if (!item || typeof item !== "object") return null;
   const titleField = TITLE_FIELDS.find((f) => str(item[f]) !== void 0);
   if (!titleField) return null;
+  const value = figureOf(item.value);
   const more = [];
   for (const f of MORE_FIELDS) {
+    if (f === "value" && value !== void 0) continue;
     const text = textOrNumber(item[f], Infinity);
     if (f !== titleField && text !== void 0) more.push(text);
   }
@@ -12687,16 +17230,25 @@ function readTile(item) {
     image: https(item.image),
     icon: icon(item.icon),
     ask: str(item.ask, 300),
-    run: str(item.run, 300)
+    run: str(item.run, 300),
+    value,
+    valueLabel: value === void 0 ? void 0 : str(item.value_label, VALUE_LABEL_MAX),
+    badge: badgeOf(item.badge),
+    pick: item.pick === true ? true : void 0
   });
+}
+function badgeOf(value) {
+  const text = str(value, 80);
+  return text === void 0 ? void 0 : cutAtWord(text, BADGE_MAX);
 }
 
 // src/blocks/tiles/Tiles.tsx
-import { useContext as useContext38, useState as useState32 } from "react";
-import { Fragment as Fragment28, jsx as jsx73, jsxs as jsxs64 } from "react/jsx-runtime";
+import { useContext as useContext44, useRef as useRef33, useState as useState43 } from "react";
+import { Fragment as Fragment33, jsx as jsx83, jsxs as jsxs73 } from "react/jsx-runtime";
 var WASHES = [1, 4, 8, 3, 6];
 function Tiles({ items }) {
-  return /* @__PURE__ */ jsx73("div", { className: "hb-tiles", children: items.map((tile, i) => /* @__PURE__ */ jsx73(Tile2, { tile, wash: WASHES[i % WASHES.length], id: `items.${i}` }, i)) });
+  if (hasOptionCards(items)) return /* @__PURE__ */ jsx83(OptionCards, { items });
+  return /* @__PURE__ */ jsx83("div", { className: "hb-tiles", children: items.map((tile, i) => /* @__PURE__ */ jsx83(Tile2, { tile, wash: WASHES[i % WASHES.length], id: `items.${i}` }, i)) });
 }
 function tapOf(tile, send, fill) {
   if (tile.run) return () => send(tile.run);
@@ -12704,36 +17256,184 @@ function tapOf(tile, send, fill) {
   return void 0;
 }
 function Tile2({ tile, wash, id }) {
-  const { send, fill } = useContext38(BlockActions);
-  const { chatActions } = useContext38(RenderCapabilities);
+  const { send, fill } = useContext44(BlockActions);
+  const { chatActions } = useContext44(RenderCapabilities);
   const remoteImages = useRemoteImages();
   const details2 = useInfo({ info: tile.info, title: tile.infoTitle ?? tile.title, id });
-  const [photoFailed, setPhotoFailed] = useState32(false);
+  const [photoFailed, setPhotoFailed] = useState43(false);
   const tap = tapOf(tile, send, fill);
   const colour = `var(--hb-chart-${wash})`;
-  const content = /* @__PURE__ */ jsxs64(Fragment28, { children: [
-    remoteImages && tile.image && !photoFailed && /* @__PURE__ */ jsx73("img", { src: tile.image, alt: "", loading: "lazy", referrerPolicy: "no-referrer", onError: () => setPhotoFailed(true) }),
-    tile.icon && /* @__PURE__ */ jsx73("span", { className: "hb-tile-icon", children: /* @__PURE__ */ jsx73(Icon, { name: tile.icon, size: 18, stroke: 2.2 }) }),
-    /* @__PURE__ */ jsxs64("span", { className: "hb-tile-text", children: [
-      /* @__PURE__ */ jsx73("span", { className: "hb-tile-title", children: tile.title }),
-      tile.subtitle && /* @__PURE__ */ jsx73("span", { className: "hb-tile-subtitle", children: tile.subtitle })
+  const content = /* @__PURE__ */ jsxs73(Fragment33, { children: [
+    remoteImages && tile.image && !photoFailed && /* @__PURE__ */ jsx83("img", { src: tile.image, alt: "", loading: "lazy", referrerPolicy: "no-referrer", onError: () => setPhotoFailed(true) }),
+    tile.icon && /* @__PURE__ */ jsx83("span", { className: "hb-tile-icon", children: /* @__PURE__ */ jsx83(Icon, { name: tile.icon, size: 18, stroke: 2.2 }) }),
+    /* @__PURE__ */ jsxs73("span", { className: "hb-tile-text", children: [
+      /* @__PURE__ */ jsx83("span", { className: "hb-tile-title", children: tile.title }),
+      tile.subtitle && /* @__PURE__ */ jsx83("span", { className: "hb-tile-subtitle", children: tile.subtitle })
     ] })
   ] });
   const style = { background: `linear-gradient(140deg, ${colour}, color-mix(in srgb, ${colour} 55%, #140c24))` };
   const open = details2.has && !tap ? details2.open : void 0;
-  const card = tap ? /* @__PURE__ */ jsx73("button", { type: "button", className: "hb-tile", disabled: !chatActions, onClick: chatActions ? tap : void 0, title: chatActions ? tile.run : "No chat here.", style, children: content }) : /* @__PURE__ */ jsx73("div", { className: open ? "hb-tile hb-tile-static hb-tile-open" : "hb-tile hb-tile-static", style, onClick: open, children: content });
+  const card = tap ? /* @__PURE__ */ jsx83("button", { type: "button", className: "hb-tile", disabled: !chatActions, onClick: chatActions ? tap : void 0, title: chatActions ? tile.run : "No chat here.", style, children: content }) : /* @__PURE__ */ jsx83("div", { className: open ? "hb-tile hb-tile-static hb-tile-open" : "hb-tile hb-tile-static", style, onClick: open, children: content });
   if (!details2.has) return card;
-  return /* @__PURE__ */ jsxs64(Fragment28, { children: [
-    /* @__PURE__ */ jsxs64("div", { className: "hb-tile-cell", children: [
+  return /* @__PURE__ */ jsxs73(Fragment33, { children: [
+    /* @__PURE__ */ jsxs73("div", { className: "hb-tile-cell", children: [
       card,
       details2.mark
     ] }),
-    /* @__PURE__ */ jsx73(ItemPeek, { peek: details2.peek })
+    /* @__PURE__ */ jsx83(ItemPeek, { peek: details2.peek })
+  ] });
+}
+var ACT_LABEL_MAX = 44;
+function actOf(tile) {
+  if (tile.run) return { label: cutAtWord(tile.run, ACT_LABEL_MAX), run: tile.run };
+  if (tile.ask) return { label: cutAtWord(tile.ask, ACT_LABEL_MAX), ask: tile.ask };
+  return void 0;
+}
+function sumOf(tile) {
+  if (tile.value === void 0 && tile.badge === void 0) return void 0;
+  const sum = {};
+  if (tile.value !== void 0) sum.value = tile.value;
+  if (tile.valueLabel !== void 0) sum.label = tile.valueLabel;
+  if (tile.badge !== void 0) sum.badge = tile.badge;
+  if (tile.pick) sum.pick = true;
+  return sum;
+}
+function cardAt(scrollLeft, lefts, maxScroll) {
+  if (!lefts.length) return 0;
+  if (maxScroll > 0 && scrollLeft >= maxScroll - 2) return lefts.length - 1;
+  let best = 0;
+  lefts.forEach((left, i) => {
+    if (Math.abs(left - scrollLeft) < Math.abs(lefts[best] - scrollLeft)) best = i;
+  });
+  return best;
+}
+function OptionCards({ items }) {
+  const phone = usePhone();
+  const row = phone && items.length > 1;
+  const strip = useRef33(null);
+  const [at2, setAt] = useState43(0);
+  const onScroll = () => {
+    const el = strip.current;
+    if (!el) return;
+    const cards = Array.from(el.querySelectorAll(":scope > .hb-opt"));
+    if (!cards.length) return;
+    const first = cards[0].offsetLeft;
+    setAt(cardAt(el.scrollLeft, cards.map((c) => c.offsetLeft - first), el.scrollWidth - el.clientWidth));
+  };
+  const resting = Math.min(at2, items.length - 1);
+  const hasDetails = items.some((t) => !!t.info?.length);
+  const figure = figureSize(items.map((t) => t.value ?? ""));
+  return /* @__PURE__ */ jsx83("div", { className: row ? "hb-opts hb-opts-row" : "hb-opts", ...row ? { "data-at": resting } : {}, children: /* @__PURE__ */ jsxs73(StripPeeks, { has: hasDetails, inline: !row, children: [
+    /* @__PURE__ */ jsx83("div", { className: "hb-opts-strip", ref: strip, onScroll: row ? onScroll : void 0, children: items.map((tile, i) => /* @__PURE__ */ jsx83(OptionCard, { tile, id: `items.${i}`, figure }, i)) }),
+    row && /* @__PURE__ */ jsx83("div", { className: "hb-opts-dots", "aria-hidden": "true", children: items.map((_, i) => /* @__PURE__ */ jsx83("span", { className: i === resting ? "hb-opts-dot hb-opts-dot-on" : "hb-opts-dot" }, i)) })
+  ] }) });
+}
+function figureSize(values) {
+  const longest = Math.max(0, ...values.map((value) => value.length));
+  if (longest <= 7) return "";
+  return longest <= 10 ? " hb-opt-value-long" : " hb-opt-value-longer";
+}
+var Chevron4 = () => /* @__PURE__ */ jsx83(
+  "svg",
+  {
+    width: "14",
+    height: "14",
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: "2.4",
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    "aria-hidden": "true",
+    children: /* @__PURE__ */ jsx83("path", { d: "m9 5 7 7-7 7" })
+  }
+);
+function OptionCard({ tile, id, figure }) {
+  const { send, fill } = useContext44(BlockActions);
+  const { chatActions } = useContext44(RenderCapabilities);
+  const remoteImages = useRemoteImages();
+  const [photoFailed, setPhotoFailed] = useState43(false);
+  const act = actOf(tile);
+  const details2 = useInfo({ info: tile.info, title: tile.infoTitle ?? tile.title, id, act, sum: sumOf(tile) });
+  const badge = tile.badge !== void 0 && /* @__PURE__ */ jsx83("span", { className: tile.pick ? "hb-chip hb-opt-badge hb-opt-badge-pick" : "hb-chip hb-chip-plain hb-opt-badge", children: tile.badge });
+  const tick = tile.pick && tile.badge === void 0 && /* @__PURE__ */ jsx83("span", { className: "hb-opt-tick", role: "img", "aria-label": "Recommended", children: /* @__PURE__ */ jsx83(Icon, { name: "check", size: 13, stroke: 3 }) });
+  const mark = badge || tick;
+  const hasFigure = tile.value !== void 0;
+  const content = /* @__PURE__ */ jsxs73(Fragment33, { children: [
+    remoteImages && tile.image && !photoFailed && /* @__PURE__ */ jsx83("span", { className: "hb-opt-photo", children: /* @__PURE__ */ jsx83("img", { src: tile.image, alt: "", loading: "lazy", referrerPolicy: "no-referrer", onError: () => setPhotoFailed(true) }) }),
+    hasFigure && /* @__PURE__ */ jsxs73("span", { className: "hb-opt-top", children: [
+      /* @__PURE__ */ jsxs73("span", { className: "hb-opt-figure", children: [
+        /* @__PURE__ */ jsx83("span", { className: `hb-opt-value${figure}`, children: tile.value }),
+        tile.valueLabel && /* @__PURE__ */ jsx83("span", { className: "hb-opt-value-label", children: tile.valueLabel })
+      ] }),
+      mark
+    ] }),
+    /* @__PURE__ */ jsxs73("span", { className: "hb-opt-name", children: [
+      tile.icon && /* @__PURE__ */ jsx83(Icon, { name: tile.icon, size: 18, stroke: 2 }),
+      /* @__PURE__ */ jsx83("span", { className: "hb-opt-title", children: tile.title }),
+      !hasFigure && mark
+    ] }),
+    tile.subtitle && /* @__PURE__ */ jsx83("span", { className: "hb-opt-sub", children: tile.subtitle }),
+    tile.facts && /* @__PURE__ */ jsx83("span", { className: "hb-opt-facts", children: tile.facts.map((fact, i) => /* @__PURE__ */ jsxs73("span", { className: "hb-opt-fact", children: [
+      /* @__PURE__ */ jsx83("span", { className: "hb-opt-fact-label", children: fact.label }),
+      /* @__PURE__ */ jsx83("span", { className: "hb-opt-fact-value", children: fact.value })
+    ] }, i)) })
+  ] });
+  const cls = tile.pick ? "hb-opt hb-opt-pick" : "hb-opt";
+  if (details2.has) return /* @__PURE__ */ jsx83(LookInside, { cls, title: tile.title, details: details2, children: content });
+  if (!act) return /* @__PURE__ */ jsx83("div", { className: `${cls} hb-opt-static`, children: content });
+  const tap = () => {
+    if (act.run) void send(act.run);
+    else if (act.ask) fill(act.ask);
+  };
+  return /* @__PURE__ */ jsxs73(
+    "button",
+    {
+      type: "button",
+      className: `${cls} hb-opt-act`,
+      disabled: !chatActions,
+      onClick: chatActions ? tap : void 0,
+      title: chatActions ? act.run ?? act.ask : "No chat here.",
+      children: [
+        content,
+        /* @__PURE__ */ jsxs73("span", { className: "hb-opt-more", children: [
+          /* @__PURE__ */ jsx83("span", { className: "hb-opt-more-label", children: act.label }),
+          /* @__PURE__ */ jsx83(Chevron4, {})
+        ] })
+      ]
+    }
+  );
+}
+function LookInside({ cls, title, details: details2, children }) {
+  const onRow = (e) => {
+    e.stopPropagation();
+    details2.open();
+  };
+  return /* @__PURE__ */ jsxs73(Fragment33, { children: [
+    /* @__PURE__ */ jsxs73("div", { className: `${cls} hb-opt-open`, onClick: details2.open, children: [
+      children,
+      /* @__PURE__ */ jsxs73(
+        "button",
+        {
+          ref: details2.opener.ref,
+          type: "button",
+          className: "hb-opt-more",
+          "aria-expanded": details2.opener.expanded,
+          "aria-label": `Look inside: ${title}`,
+          onClick: onRow,
+          children: [
+            /* @__PURE__ */ jsx83("span", { className: "hb-opt-more-label", children: "Look inside" }),
+            /* @__PURE__ */ jsx83(Chevron4, {})
+          ]
+        }
+      )
+    ] }),
+    /* @__PURE__ */ jsx83(ItemPeek, { peek: details2.peek })
   ] });
 }
 
 // src/blocks/timeline/read.ts
-var TIME_MAX = 12;
+var TIME_MAX = 14;
 function readTimeline(raw, here, depth, readChild) {
   const found = groupsOf(raw, here);
   if (!found) return here.drop("timeline needs groups");
@@ -12784,51 +17484,51 @@ function readStop(it) {
 }
 
 // src/blocks/briefing/Briefing.tsx
-import { Fragment as Fragment29, jsx as jsx74, jsxs as jsxs65 } from "react/jsx-runtime";
+import { Fragment as Fragment34, jsx as jsx84, jsxs as jsxs74 } from "react/jsx-runtime";
 var deg2 = (v) => `${Math.round(v)}\xB0`;
 function Line({ counts }) {
   const parts2 = [];
   if (counts.need) {
-    if (counts.overdue) parts2.push(/* @__PURE__ */ jsxs65("span", { className: "hb-brief-bad", children: [
+    if (counts.overdue) parts2.push(/* @__PURE__ */ jsxs74("span", { className: "hb-brief-bad", children: [
       counts.overdue,
       " overdue"
     ] }, "o"));
-    parts2.push(/* @__PURE__ */ jsxs65("span", { children: [
+    parts2.push(/* @__PURE__ */ jsxs74("span", { children: [
       counts.need,
       " need you"
     ] }, "n"));
   } else {
-    parts2.push(/* @__PURE__ */ jsx74("span", { children: "Nothing needs you today" }, "n"));
+    parts2.push(/* @__PURE__ */ jsx84("span", { children: "Nothing needs you today" }, "n"));
   }
-  const handled = counts.handled ? /* @__PURE__ */ jsxs65("span", { className: "hb-brief-good", children: [
+  const handled = counts.handled ? /* @__PURE__ */ jsxs74("span", { className: "hb-brief-good", children: [
     "\u2713 ",
     counts.handled,
     " handled"
   ] }) : null;
   const joined = parts2.flatMap((p, i) => i ? [", ", p] : [p]);
-  return /* @__PURE__ */ jsxs65("p", { className: "hb-brief-line", children: [
+  return /* @__PURE__ */ jsxs74("p", { className: "hb-brief-line", children: [
     joined,
-    handled && /* @__PURE__ */ jsxs65(Fragment29, { children: [
+    handled && /* @__PURE__ */ jsxs74(Fragment34, { children: [
       ", and ",
       handled
     ] }),
     "."
   ] });
 }
-function Briefing({ greeting, date, place: place2, temp, condition, high, low, sky, counts }) {
+function Briefing({ greeting, date, place: place3, temp, condition, high, low, sky, counts }) {
   const range = [high !== void 0 ? `H ${deg2(high)}` : null, low !== void 0 ? `L ${deg2(low)}` : null].filter(Boolean).join(" \xB7 ");
-  return /* @__PURE__ */ jsxs65("section", { className: `hb-brief hb-brief-${sky}`, children: [
-    /* @__PURE__ */ jsxs65("div", { className: "hb-brief-top", children: [
-      /* @__PURE__ */ jsxs65("div", { className: "hb-brief-hello", children: [
-        (date || place2) && /* @__PURE__ */ jsx74("span", { className: "hb-brief-date", children: [date, place2].filter(Boolean).join(" \xB7 ") }),
-        /* @__PURE__ */ jsx74("h2", { children: greeting })
+  return /* @__PURE__ */ jsxs74("section", { className: `hb-brief hb-brief-${sky}`, children: [
+    /* @__PURE__ */ jsxs74("div", { className: "hb-brief-top", children: [
+      /* @__PURE__ */ jsxs74("div", { className: "hb-brief-hello", children: [
+        (date || place3) && /* @__PURE__ */ jsx84("span", { className: "hb-brief-date", children: [date, place3].filter(Boolean).join(" \xB7 ") }),
+        /* @__PURE__ */ jsx84("h2", { children: greeting })
       ] }),
-      temp !== void 0 && /* @__PURE__ */ jsxs65("div", { className: "hb-brief-wx", children: [
-        /* @__PURE__ */ jsx74("span", { className: "hb-brief-temp", children: deg2(temp) }),
-        /* @__PURE__ */ jsx74("span", { className: "hb-brief-sky", children: [condition, range].filter(Boolean).join(" \xB7 ") })
+      temp !== void 0 && /* @__PURE__ */ jsxs74("div", { className: "hb-brief-wx", children: [
+        /* @__PURE__ */ jsx84("span", { className: "hb-brief-temp", children: deg2(temp) }),
+        /* @__PURE__ */ jsx84("span", { className: "hb-brief-sky", children: [condition, range].filter(Boolean).join(" \xB7 ") })
       ] })
     ] }),
-    /* @__PURE__ */ jsx74(Line, { counts })
+    /* @__PURE__ */ jsx84(Line, { counts })
   ] });
 }
 
@@ -12857,37 +17557,37 @@ function readBriefing(raw, here) {
 }
 
 // src/blocks/prepared/Prepared.tsx
-import { useContext as useContext39, useState as useState33 } from "react";
-import { jsx as jsx75, jsxs as jsxs66 } from "react/jsx-runtime";
+import { useContext as useContext45, useState as useState44 } from "react";
+import { jsx as jsx85, jsxs as jsxs75 } from "react/jsx-runtime";
 function IdeaCard({ idea, group }) {
-  const { fill } = useContext39(BlockActions);
-  const { chatActions } = useContext39(RenderCapabilities);
+  const { fill } = useContext45(BlockActions);
+  const { chatActions } = useContext45(RenderCapabilities);
   const remoteImages = useRemoteImages();
-  const [broken, setBroken] = useState33(false);
-  return /* @__PURE__ */ jsxs66("button", { type: "button", className: "hb-prep-idea", disabled: !chatActions, onClick: chatActions ? () => fill(`Tell me more about ${idea.title} for ${group}`) : void 0, children: [
-    remoteImages && !broken && /* @__PURE__ */ jsx75("img", { src: idea.photo, alt: "", loading: "lazy", referrerPolicy: "no-referrer", onError: () => setBroken(true) }),
-    /* @__PURE__ */ jsxs66("span", { className: "hb-prep-cap", children: [
+  const [broken, setBroken] = useState44(false);
+  return /* @__PURE__ */ jsxs75("button", { type: "button", className: "hb-prep-idea", disabled: !chatActions, onClick: chatActions ? () => fill(`Tell me more about ${idea.title} for ${group}`) : void 0, children: [
+    remoteImages && !broken && /* @__PURE__ */ jsx85("img", { src: idea.photo, alt: "", loading: "lazy", referrerPolicy: "no-referrer", onError: () => setBroken(true) }),
+    /* @__PURE__ */ jsxs75("span", { className: "hb-prep-cap", children: [
       idea.title,
-      idea.note && /* @__PURE__ */ jsx75("small", { children: idea.note })
+      idea.note && /* @__PURE__ */ jsx85("small", { children: idea.note })
     ] })
   ] });
 }
 function GroupView({ group }) {
-  const { fill } = useContext39(BlockActions);
-  const { chatActions } = useContext39(RenderCapabilities);
-  return /* @__PURE__ */ jsxs66("article", { className: "hb-prep-group", children: [
-    /* @__PURE__ */ jsxs66("div", { className: "hb-prep-head", children: [
-      /* @__PURE__ */ jsx75("span", { className: "hb-prep-title", children: group.title }),
-      group.date && /* @__PURE__ */ jsx75("span", { className: "hb-prep-date", children: group.date })
+  const { fill } = useContext45(BlockActions);
+  const { chatActions } = useContext45(RenderCapabilities);
+  return /* @__PURE__ */ jsxs75("article", { className: "hb-prep-group", children: [
+    /* @__PURE__ */ jsxs75("div", { className: "hb-prep-head", children: [
+      /* @__PURE__ */ jsx85("span", { className: "hb-prep-title", children: group.title }),
+      group.date && /* @__PURE__ */ jsx85("span", { className: "hb-prep-date", children: group.date })
     ] }),
-    /* @__PURE__ */ jsx75("div", { className: "hb-prep-grid", children: group.ideas.map((idea, i) => /* @__PURE__ */ jsx75(IdeaCard, { idea, group: group.title }, i)) }),
-    group.ask && /* @__PURE__ */ jsx75("button", { type: "button", className: "hb-prep-ask", disabled: !chatActions, onClick: chatActions ? () => fill(group.ask.text) : void 0, children: group.ask.label })
+    /* @__PURE__ */ jsx85("div", { className: "hb-prep-grid", children: group.ideas.map((idea, i) => /* @__PURE__ */ jsx85(IdeaCard, { idea, group: group.title }, i)) }),
+    group.ask && /* @__PURE__ */ jsx85("button", { type: "button", className: "hb-prep-ask", disabled: !chatActions, onClick: chatActions ? () => fill(group.ask.text) : void 0, children: group.ask.label })
   ] });
 }
 function Prepared({ groups }) {
-  return /* @__PURE__ */ jsxs66("div", { className: "hb-prep", children: [
-    /* @__PURE__ */ jsx75("span", { className: "hb-prep-label", children: "Prepared for you" }),
-    groups.map((g, i) => /* @__PURE__ */ jsx75(GroupView, { group: g }, i))
+  return /* @__PURE__ */ jsxs75("div", { className: "hb-prep", children: [
+    /* @__PURE__ */ jsx85("span", { className: "hb-prep-label", children: "Prepared for you" }),
+    groups.map((g, i) => /* @__PURE__ */ jsx85(GroupView, { group: g }, i))
   ] });
 }
 
@@ -12921,7 +17621,7 @@ function readPrepared(raw, here) {
 
 // src/blocks/tracker/read.ts
 var STATES2 = ["overdue", "today", "soon", "open"];
-var KINDS4 = ["closed", "tracking", "protected"];
+var KINDS5 = ["closed", "tracking", "protected"];
 var texts = (v, n, max) => (Array.isArray(v) ? v : []).map((x) => firstText([x], max)).filter((x) => Boolean(x)).slice(0, n);
 function details(raw) {
   if (!raw || typeof raw !== "object") return void 0;
@@ -12960,7 +17660,7 @@ function readTracker(raw, here) {
   (Array.isArray(raw.handled) ? raw.handled : []).slice(0, 6).forEach((r, i) => {
     const id = firstText([r?.id], 40);
     const title = firstText([r?.title], 80);
-    if (!id || !title || !KINDS4.includes(r?.kind)) {
+    if (!id || !title || !KINDS5.includes(r?.kind)) {
       here.at("handled").at(i).drop("row needs an id, a title, a kind");
       return;
     }
@@ -12979,8 +17679,8 @@ function readTracker(raw, here) {
 }
 
 // src/blocks/tracker/Tracker.tsx
-import { useContext as useContext40, useEffect as useEffect10, useState as useState34 } from "react";
-import { Fragment as Fragment30, jsx as jsx76, jsxs as jsxs67 } from "react/jsx-runtime";
+import { useContext as useContext46, useEffect as useEffect19, useState as useState45 } from "react";
+import { Fragment as Fragment35, jsx as jsx86, jsxs as jsxs76 } from "react/jsx-runtime";
 var VIEW_KEY = "hermes-genui.tracker.view";
 var SEEN_KEY = "hermes-genui.tracker.handled";
 function stored2(key) {
@@ -12998,73 +17698,73 @@ function store(key, value) {
 }
 function More({ d }) {
   if (!d) return null;
-  return /* @__PURE__ */ jsxs67("details", { className: "hb-tr-details", children: [
-    /* @__PURE__ */ jsx76("summary", { children: "Details" }),
-    /* @__PURE__ */ jsxs67("dl", { children: [
-      d.from && /* @__PURE__ */ jsxs67(Fragment30, { children: [
-        /* @__PURE__ */ jsx76("dt", { children: "From" }),
-        /* @__PURE__ */ jsx76("dd", { children: d.from })
+  return /* @__PURE__ */ jsxs76("details", { className: "hb-tr-details", children: [
+    /* @__PURE__ */ jsx86("summary", { children: "Details" }),
+    /* @__PURE__ */ jsxs76("dl", { children: [
+      d.from && /* @__PURE__ */ jsxs76(Fragment35, { children: [
+        /* @__PURE__ */ jsx86("dt", { children: "From" }),
+        /* @__PURE__ */ jsx86("dd", { children: d.from })
       ] }),
-      d.received && /* @__PURE__ */ jsxs67(Fragment30, { children: [
-        /* @__PURE__ */ jsx76("dt", { children: "Received" }),
-        /* @__PURE__ */ jsx76("dd", { children: d.received })
+      d.received && /* @__PURE__ */ jsxs76(Fragment35, { children: [
+        /* @__PURE__ */ jsx86("dt", { children: "Received" }),
+        /* @__PURE__ */ jsx86("dd", { children: d.received })
       ] }),
-      d.about.length > 0 && /* @__PURE__ */ jsxs67(Fragment30, { children: [
-        /* @__PURE__ */ jsx76("dt", { children: "About" }),
-        /* @__PURE__ */ jsx76("dd", { children: d.about.join(" \xB7 ") })
+      d.about.length > 0 && /* @__PURE__ */ jsxs76(Fragment35, { children: [
+        /* @__PURE__ */ jsx86("dt", { children: "About" }),
+        /* @__PURE__ */ jsx86("dd", { children: d.about.join(" \xB7 ") })
       ] }),
-      d.trail.length > 0 && /* @__PURE__ */ jsxs67(Fragment30, { children: [
-        /* @__PURE__ */ jsx76("dt", { children: "So far" }),
-        /* @__PURE__ */ jsx76("dd", { children: d.trail.join(" \u2192 ") })
+      d.trail.length > 0 && /* @__PURE__ */ jsxs76(Fragment35, { children: [
+        /* @__PURE__ */ jsx86("dt", { children: "So far" }),
+        /* @__PURE__ */ jsx86("dd", { children: d.trail.join(" \u2192 ") })
       ] })
     ] })
   ] });
 }
 function CardView({ card }) {
-  const { fill } = useContext40(BlockActions);
-  const { externalResources, chatActions } = useContext40(RenderCapabilities);
-  return /* @__PURE__ */ jsxs67("article", { className: `hb-tr-card hb-tr-${card.state}`, children: [
-    /* @__PURE__ */ jsxs67("div", { className: "hb-tr-top", children: [
-      /* @__PURE__ */ jsx76("span", { className: "hb-tr-title", children: card.title }),
-      card.amount && /* @__PURE__ */ jsx76("span", { className: "hb-tr-amount", children: card.amount })
+  const { fill } = useContext46(BlockActions);
+  const { externalResources, chatActions } = useContext46(RenderCapabilities);
+  return /* @__PURE__ */ jsxs76("article", { className: `hb-tr-card hb-tr-${card.state}`, children: [
+    /* @__PURE__ */ jsxs76("div", { className: "hb-tr-top", children: [
+      /* @__PURE__ */ jsx86("span", { className: "hb-tr-title", children: card.title }),
+      card.amount && /* @__PURE__ */ jsx86("span", { className: "hb-tr-amount", children: card.amount })
     ] }),
-    card.stateText && /* @__PURE__ */ jsx76("span", { className: `hb-tr-pill hb-tr-pill-${card.state}`, children: card.stateText }),
-    (card.link || card.help) && /* @__PURE__ */ jsxs67("div", { className: "hb-tr-acts", children: [
-      card.link && (externalResources ? /* @__PURE__ */ jsxs67("a", { className: "hb-tr-go", href: card.link.url, target: "_blank", rel: "noreferrer", children: [
+    card.stateText && /* @__PURE__ */ jsx86("span", { className: `hb-tr-pill hb-tr-pill-${card.state}`, children: card.stateText }),
+    (card.link || card.help) && /* @__PURE__ */ jsxs76("div", { className: "hb-tr-acts", children: [
+      card.link && (externalResources ? /* @__PURE__ */ jsxs76("a", { className: "hb-tr-go", href: card.link.url, target: "_blank", rel: "noreferrer", children: [
         card.link.label,
         " \u2197"
-      ] }) : /* @__PURE__ */ jsxs67("span", { children: [
+      ] }) : /* @__PURE__ */ jsxs76("span", { children: [
         card.link.label,
         " (link unavailable)"
       ] })),
-      card.help && /* @__PURE__ */ jsx76("button", { type: "button", className: "hb-tr-help", disabled: !chatActions, onClick: chatActions ? () => fill(card.help) : void 0, children: card.help })
+      card.help && /* @__PURE__ */ jsx86("button", { type: "button", className: "hb-tr-help", disabled: !chatActions, onClick: chatActions ? () => fill(card.help) : void 0, children: card.help })
     ] }),
-    /* @__PURE__ */ jsx76(More, { d: card.details })
+    /* @__PURE__ */ jsx86(More, { d: card.details })
   ] });
 }
 function RowView({ row, onReopen }) {
-  const { trackerManagement } = useContext40(RenderCapabilities);
-  return /* @__PURE__ */ jsxs67("article", { className: `hb-tr-row hb-tr-${row.kind}`, children: [
-    /* @__PURE__ */ jsxs67("div", { className: "hb-tr-top", children: [
-      /* @__PURE__ */ jsxs67("span", { className: "hb-tr-title", children: [
+  const { trackerManagement } = useContext46(RenderCapabilities);
+  return /* @__PURE__ */ jsxs76("article", { className: `hb-tr-row hb-tr-${row.kind}`, children: [
+    /* @__PURE__ */ jsxs76("div", { className: "hb-tr-top", children: [
+      /* @__PURE__ */ jsxs76("span", { className: "hb-tr-title", children: [
         row.title,
         row.amount ? ` \xB7 ${row.amount}` : ""
       ] }),
-      /* @__PURE__ */ jsx76("span", { className: "hb-tr-verb", children: row.kind === "closed" ? `\u2713 ${row.verb}` : row.verb })
+      /* @__PURE__ */ jsx86("span", { className: "hb-tr-verb", children: row.kind === "closed" ? `\u2713 ${row.verb}` : row.verb })
     ] }),
-    row.why && /* @__PURE__ */ jsx76("span", { className: "hb-tr-why", children: row.why }),
-    trackerManagement && row.reopen && /* @__PURE__ */ jsx76("button", { type: "button", className: "hb-tr-link", onClick: () => onReopen(row.id), children: "Reopen" }),
-    /* @__PURE__ */ jsx76(More, { d: row.details })
+    row.why && /* @__PURE__ */ jsx86("span", { className: "hb-tr-why", children: row.why }),
+    trackerManagement && row.reopen && /* @__PURE__ */ jsx86("button", { type: "button", className: "hb-tr-link", onClick: () => onReopen(row.id), children: "Reopen" }),
+    /* @__PURE__ */ jsx86(More, { d: row.details })
   ] });
 }
 function Tracker({ need, handled }) {
-  const { rest } = useContext40(BlockActions);
-  const { trackerManagement } = useContext40(RenderCapabilities);
-  const [view, setView] = useState34(() => trackerManagement && stored2(VIEW_KEY) === "done" ? "done" : "need");
-  const [reopened, setReopened] = useState34([]);
-  const [pulse, setPulse] = useState34(false);
+  const { rest } = useContext46(BlockActions);
+  const { trackerManagement } = useContext46(RenderCapabilities);
+  const [view, setView] = useState45(() => trackerManagement && stored2(VIEW_KEY) === "done" ? "done" : "need");
+  const [reopened, setReopened] = useState45([]);
+  const [pulse, setPulse] = useState45(false);
   const rows = trackerManagement ? handled.filter((r) => !reopened.includes(r.id)) : handled;
-  useEffect10(() => {
+  useEffect19(() => {
     if (!trackerManagement) return;
     const before = Number(stored2(SEEN_KEY));
     store(SEEN_KEY, String(handled.length));
@@ -13080,33 +17780,33 @@ function Tracker({ need, handled }) {
     void rest?.(`/assistant/items/${id}`, { method: "POST", body: { status: "suggested" } });
   };
   const red = need.some((c) => c.state === "overdue");
-  return /* @__PURE__ */ jsxs67("div", { className: "hb-tr", children: [
-    !trackerManagement && /* @__PURE__ */ jsx76("div", { className: "hb-text", role: "note", children: "Tracker snapshot. Reopening items is unavailable in this view." }),
-    /* @__PURE__ */ jsxs67("div", { className: "hb-tr-switch", role: "tablist", "aria-label": "Needs you or handled", children: [
-      /* @__PURE__ */ jsxs67("button", { type: "button", role: "tab", "aria-selected": view === "need", onClick: () => choose("need"), children: [
+  return /* @__PURE__ */ jsxs76("div", { className: "hb-tr", children: [
+    !trackerManagement && /* @__PURE__ */ jsx86("div", { className: "hb-text", role: "note", children: "Tracker snapshot. Reopening items is unavailable in this view." }),
+    /* @__PURE__ */ jsxs76("div", { className: "hb-tr-switch", role: "tablist", "aria-label": "Needs you or handled", children: [
+      /* @__PURE__ */ jsxs76("button", { type: "button", role: "tab", "aria-selected": view === "need", onClick: () => choose("need"), children: [
         "Needs you ",
-        /* @__PURE__ */ jsx76("span", { className: `hb-tr-badge${red ? " hb-tr-badge-red" : ""}`, children: need.length })
+        /* @__PURE__ */ jsx86("span", { className: `hb-tr-badge${red ? " hb-tr-badge-red" : ""}`, children: need.length })
       ] }),
-      /* @__PURE__ */ jsxs67("button", { type: "button", role: "tab", "aria-selected": view === "done", onClick: () => choose("done"), children: [
+      /* @__PURE__ */ jsxs76("button", { type: "button", role: "tab", "aria-selected": view === "done", onClick: () => choose("done"), children: [
         "Handled ",
-        /* @__PURE__ */ jsxs67("span", { className: `hb-tr-badge hb-tr-badge-green${trackerManagement && pulse ? " hb-tr-pulse" : ""}`, children: [
+        /* @__PURE__ */ jsxs76("span", { className: `hb-tr-badge hb-tr-badge-green${trackerManagement && pulse ? " hb-tr-pulse" : ""}`, children: [
           "\u2713 ",
           rows.length
         ] })
       ] })
     ] }),
-    /* @__PURE__ */ jsx76("div", { className: "hb-tr-list", role: "tabpanel", children: view === "need" ? need.length ? need.map((c) => /* @__PURE__ */ jsx76(CardView, { card: c }, c.id)) : /* @__PURE__ */ jsx76("p", { className: "hb-tr-empty", children: "Nothing needs you right now." }) : rows.length ? rows.map((r) => /* @__PURE__ */ jsx76(RowView, { row: r, onReopen: reopen }, r.id)) : /* @__PURE__ */ jsx76("p", { className: "hb-tr-empty", children: "When a payment, renewal or delivery mail arrives, it lands here with the reason." }) })
+    /* @__PURE__ */ jsx86("div", { className: "hb-tr-list", role: "tabpanel", children: view === "need" ? need.length ? need.map((c) => /* @__PURE__ */ jsx86(CardView, { card: c }, c.id)) : /* @__PURE__ */ jsx86("p", { className: "hb-tr-empty", children: "Nothing needs you right now." }) : rows.length ? rows.map((r) => /* @__PURE__ */ jsx86(RowView, { row: r, onReopen: reopen }, r.id)) : /* @__PURE__ */ jsx86("p", { className: "hb-tr-empty", children: "When a payment, renewal or delivery mail arrives, it lands here with the reason." }) })
   ] });
 }
 
 // src/blocks/timeline/Timeline.tsx
-import { Fragment as Fragment31, jsx as jsx77, jsxs as jsxs68 } from "react/jsx-runtime";
+import { Fragment as Fragment36, jsx as jsx87, jsxs as jsxs77 } from "react/jsx-runtime";
 function Timeline({ title, groups }) {
-  return /* @__PURE__ */ jsxs68("div", { className: "hb-card hb-timeline", children: [
-    title && /* @__PURE__ */ jsx77("div", { className: "hb-card-title", children: title }),
-    groups.map((g, gi) => /* @__PURE__ */ jsxs68("div", { className: "hb-timeline-group", children: [
-      g.label && /* @__PURE__ */ jsx77("span", { className: "hb-chip hb-chip-soft", children: g.label }),
-      g.items.map((s, k) => /* @__PURE__ */ jsx77(TimelineStop, { stop: s, last: k === g.items.length - 1, id: `groups.${gi}.items.${k}` }, k))
+  return /* @__PURE__ */ jsxs77("div", { className: "hb-card hb-timeline", "data-times": groups.some((g) => g.items.some((s) => /[^\s]{7}/.test(s.time ?? ""))) ? "words" : void 0, children: [
+    title && /* @__PURE__ */ jsx87("div", { className: "hb-card-title", children: title }),
+    groups.map((g, gi) => /* @__PURE__ */ jsxs77("div", { className: "hb-timeline-group", children: [
+      g.label && /* @__PURE__ */ jsx87("span", { className: "hb-chip hb-chip-soft", children: g.label }),
+      g.items.map((s, k) => /* @__PURE__ */ jsx87(TimelineStop, { stop: s, last: k === g.items.length - 1, id: `groups.${gi}.items.${k}` }, k))
     ] }, gi))
   ] });
 }
@@ -13117,95 +17817,100 @@ function TimelineStop({ stop: s, last, id }) {
     meta: [s.time, s.place].filter(Boolean).join(" \xB7 ") || void 0,
     id
   });
-  const stop = /* @__PURE__ */ jsxs68("div", { className: details2.has ? "hb-stop hb-stop-open" : "hb-stop", onClick: details2.has ? details2.open : void 0, children: [
-    /* @__PURE__ */ jsx77("span", { className: "hb-stop-time", children: s.time ?? "" }),
-    /* @__PURE__ */ jsxs68("span", { className: "hb-stop-rail", children: [
-      /* @__PURE__ */ jsx77("span", { className: "hb-stop-dot", children: s.icon ? /* @__PURE__ */ jsx77(Icon, { name: s.icon, size: 12, stroke: 2.4 }) : /* @__PURE__ */ jsx77("span", { className: "hb-stop-pip" }) }),
-      !last && /* @__PURE__ */ jsx77("span", { className: "hb-stop-line" })
+  const stop = /* @__PURE__ */ jsxs77("div", { className: details2.has ? "hb-stop hb-stop-open" : "hb-stop", onClick: details2.has ? details2.open : void 0, children: [
+    /* @__PURE__ */ jsx87("span", { className: "hb-stop-time", children: s.time ?? "" }),
+    /* @__PURE__ */ jsxs77("span", { className: "hb-stop-rail", children: [
+      /* @__PURE__ */ jsx87("span", { className: "hb-stop-dot", children: s.icon ? /* @__PURE__ */ jsx87(Icon, { name: s.icon, size: 12, stroke: 2.4 }) : /* @__PURE__ */ jsx87("span", { className: "hb-stop-pip" }) }),
+      !last && /* @__PURE__ */ jsx87("span", { className: "hb-stop-line" })
     ] }),
-    /* @__PURE__ */ jsxs68("div", { className: last ? "hb-stop-body" : "hb-stop-body hb-stop-body-gap", children: [
-      /* @__PURE__ */ jsxs68("div", { className: "hb-stop-title", children: [
+    /* @__PURE__ */ jsxs77("div", { className: last ? "hb-stop-body" : "hb-stop-body hb-stop-body-gap", children: [
+      /* @__PURE__ */ jsxs77("div", { className: "hb-stop-title", children: [
         s.title,
         details2.mark
       ] }),
-      s.place && /* @__PURE__ */ jsxs68("div", { className: "hb-stop-place", children: [
-        /* @__PURE__ */ jsx77(Icon, { name: "pin", size: 12, stroke: 2.2 }),
+      s.place && /* @__PURE__ */ jsxs77("div", { className: "hb-stop-place", children: [
+        /* @__PURE__ */ jsx87(Icon, { name: "pin", size: 12, stroke: 2.2 }),
         s.place
       ] }),
-      s.note && /* @__PURE__ */ jsx77("div", { className: "hb-stop-note", children: s.note })
+      s.note && /* @__PURE__ */ jsx87("div", { className: "hb-stop-note", children: s.note })
     ] })
   ] });
-  return /* @__PURE__ */ jsxs68(Fragment31, { children: [
+  return /* @__PURE__ */ jsxs77(Fragment36, { children: [
     stop,
     details2.peek
   ] });
 }
 
 // src/registry.tsx
-import { jsx as jsx78 } from "react/jsx-runtime";
+import { jsx as jsx88 } from "react/jsx-runtime";
 var REGISTRY = {
-  chart: { read: readChart, Component: ({ block }) => /* @__PURE__ */ jsx78(Chart, { spec: block.spec, pointInfo: block.pointInfo }) },
-  kpis: { read: readKpis, Component: ({ block }) => /* @__PURE__ */ jsx78(Kpis, { items: block.items }) },
-  source: { read: readSource, Component: ({ block }) => /* @__PURE__ */ jsx78(Source, { ...block }) },
-  timeline: { read: readTimeline, Component: ({ block }) => /* @__PURE__ */ jsx78(Timeline, { ...block }) },
-  images: { read: readImages, Component: ({ block }) => /* @__PURE__ */ jsx78(Images, { block }) },
-  callout: { read: readCallout, Component: ({ block }) => /* @__PURE__ */ jsx78(Callout, { ...block }) },
-  calendar_add: { read: readCalendarAdd, Component: ({ block }) => /* @__PURE__ */ jsx78(CalendarAdd, { ...block }) },
-  person: { read: readPerson, Component: ({ block }) => /* @__PURE__ */ jsx78(Person, { ...block }) },
-  quote: { read: readQuote, Component: ({ block }) => /* @__PURE__ */ jsx78(Quote, { ...block }) },
-  calendar: { read: readCalendar, Component: ({ block }) => /* @__PURE__ */ jsx78(Calendar, { ...block }) },
-  upnext: { read: readUpNext, Component: ({ block }) => /* @__PURE__ */ jsx78(UpNext, { ...block }) },
-  weather: { read: readWeather, Component: ({ block }) => /* @__PURE__ */ jsx78(Weather, { ...block }) },
-  widget: { read: readWidget, Component: ({ block }) => /* @__PURE__ */ jsx78(Widget, { block }) },
-  briefing: { read: readBriefing, Component: ({ block }) => /* @__PURE__ */ jsx78(Briefing, { ...block }) },
-  tracker: { read: readTracker, Component: ({ block }) => /* @__PURE__ */ jsx78(Tracker, { ...block }) },
-  prepared: { read: readPrepared, Component: ({ block }) => /* @__PURE__ */ jsx78(Prepared, { ...block }) },
-  table: { read: readTable, Component: ({ block }) => /* @__PURE__ */ jsx78(Table, { ...block }) },
-  list: { read: readList3, Component: ({ block }) => /* @__PURE__ */ jsx78(List, { ...block }) },
-  progress: { read: readProgress, Component: ({ block }) => /* @__PURE__ */ jsx78(Progress, { ...block }) },
-  streak: { read: readStreak, Component: ({ block }) => /* @__PURE__ */ jsx78(Streak, { ...block }) },
-  heatmap: { read: readHeatmap, Component: ({ block }) => /* @__PURE__ */ jsx78(Heatmap, { ...block }) },
-  flip: { read: readFlip, Component: ({ block }) => /* @__PURE__ */ jsx78(Flip, { ...block }) },
-  flow: { read: readFlow, Component: ({ block }) => /* @__PURE__ */ jsx78(Flow, { ...block }) },
-  steps: { read: readSteps, Component: ({ block }) => /* @__PURE__ */ jsx78(Steps, { ...block }) },
-  layers: { read: readLayers, Component: ({ block }) => /* @__PURE__ */ jsx78(Layers, { ...block }) },
-  heading: { read: readHeading, Component: ({ block }) => /* @__PURE__ */ jsx78(Heading, { text: block.text }) },
-  text: { read: readText, Component: ({ block }) => /* @__PURE__ */ jsx78(Text, { text: block.text }) },
-  stat: { read: readStat, Component: ({ block }) => /* @__PURE__ */ jsx78(KpiCard, { item: block }) },
-  divider: { read: readDivider, Component: () => /* @__PURE__ */ jsx78(Divider, {}) },
-  badge: { read: readBadge, Component: ({ block }) => /* @__PURE__ */ jsx78(Badge, { ...block }) },
-  link: { read: readLink, Component: ({ block }) => /* @__PURE__ */ jsx78(LinkLine, { ...block }) },
-  image: { read: readImage, Component: ({ block }) => /* @__PURE__ */ jsx78(Picture, { ...block }) },
-  bar: { read: readBar, Component: ({ block }) => /* @__PURE__ */ jsx78(Bar, { ...block }) },
-  actions: { read: readActions, Component: ({ block }) => /* @__PURE__ */ jsx78(Actions, { items: block.items }) },
-  button: { read: readButton, Component: ({ block }) => /* @__PURE__ */ jsx78(Button, { ...block }) },
-  tiles: { read: readTiles, Component: ({ block }) => /* @__PURE__ */ jsx78(Tiles, { items: block.items }) },
-  cards: { read: readCards, Component: ({ block }) => /* @__PURE__ */ jsx78(Cards, { ...block }) },
-  tasks: { read: readTasks, Component: ({ block }) => /* @__PURE__ */ jsx78(Tasks, { ...block }) },
-  result: { read: readResult, Component: ({ block }) => /* @__PURE__ */ jsx78(Result2, { ...block }) },
-  suggestions: { read: readSuggestions, Component: ({ block }) => /* @__PURE__ */ jsx78(Suggestions, { ...block }) },
-  checklist: { read: readChecklist, Component: ({ block }) => /* @__PURE__ */ jsx78(Checklist, { ...block }) },
-  calculator: { read: readCalculator, Component: ({ block }) => /* @__PURE__ */ jsx78(Calculator, { ...block }) },
-  simulate: { read: readSimulate, Component: ({ block }) => /* @__PURE__ */ jsx78(Simulate, { ...block }) },
-  form: { read: readForm, Component: ({ block }) => /* @__PURE__ */ jsx78(Form, { ...block }) },
-  row: { read: readContainer, Component: ({ block, draw }) => /* @__PURE__ */ jsx78(Row2, { kinds: block.children.map((c) => c.type), children: draw(block.children) }) },
-  section: { read: readContainer, Component: ({ block, draw }) => /* @__PURE__ */ jsx78(Section, { title: block.title, collapsed: block.collapsed, children: draw(block.children) }) },
-  grid: { read: readContainer, Component: ({ block, draw }) => /* @__PURE__ */ jsx78(Grid, { children: draw(block.children) }) },
-  columns: { read: readContainer, Component: ({ block, draw }) => /* @__PURE__ */ jsx78(Columns, { children: draw(block.children) }) },
-  tabs: { read: readTabs, Component: ({ block, draw }) => /* @__PURE__ */ jsx78(Tabs, { labels: block.tabs.map((t) => t.label), badges: block.tabs.map((t) => t.badge), panel: (i) => draw(block.tabs[i].children) }) }
+  chart: { read: readChart, Component: ({ block }) => /* @__PURE__ */ jsx88(Chart, { spec: block.spec, pointInfo: block.pointInfo }) },
+  kpis: { read: readKpis, Component: ({ block }) => /* @__PURE__ */ jsx88(Kpis, { items: block.items }) },
+  source: { read: readSource, Component: ({ block }) => /* @__PURE__ */ jsx88(Source, { ...block }) },
+  timeline: { read: readTimeline, Component: ({ block }) => /* @__PURE__ */ jsx88(Timeline, { ...block }) },
+  images: { read: readImages, Component: ({ block }) => /* @__PURE__ */ jsx88(Images, { block }) },
+  callout: { read: readCallout, Component: ({ block }) => /* @__PURE__ */ jsx88(Callout, { ...block }) },
+  calendar_add: { read: readCalendarAdd, Component: ({ block }) => /* @__PURE__ */ jsx88(CalendarAdd, { ...block }) },
+  person: { read: readPerson, Component: ({ block }) => /* @__PURE__ */ jsx88(Person, { ...block }) },
+  quote: { read: readQuote, Component: ({ block }) => /* @__PURE__ */ jsx88(Quote, { ...block }) },
+  calendar: { read: readCalendar, Component: ({ block }) => /* @__PURE__ */ jsx88(Calendar, { ...block }) },
+  upnext: { read: readUpNext, Component: ({ block }) => /* @__PURE__ */ jsx88(UpNext, { ...block }) },
+  weather: { read: readWeather, Component: ({ block }) => /* @__PURE__ */ jsx88(Weather, { ...block }) },
+  widget: { read: readWidget, Component: ({ block }) => /* @__PURE__ */ jsx88(Widget, { block }) },
+  briefing: { read: readBriefing, Component: ({ block }) => /* @__PURE__ */ jsx88(Briefing, { ...block }) },
+  tracker: { read: readTracker, Component: ({ block }) => /* @__PURE__ */ jsx88(Tracker, { ...block }) },
+  prepared: { read: readPrepared, Component: ({ block }) => /* @__PURE__ */ jsx88(Prepared, { ...block }) },
+  table: { read: readTable, Component: ({ block }) => /* @__PURE__ */ jsx88(Table, { ...block }) },
+  list: { read: readList3, Component: ({ block }) => /* @__PURE__ */ jsx88(List, { ...block }) },
+  progress: { read: readProgress, Component: ({ block }) => /* @__PURE__ */ jsx88(Progress, { ...block }) },
+  streak: { read: readStreak, Component: ({ block }) => /* @__PURE__ */ jsx88(Streak, { ...block }) },
+  heatmap: { read: readHeatmap, Component: ({ block }) => /* @__PURE__ */ jsx88(Heatmap, { ...block }) },
+  flip: { read: readFlip, Component: ({ block }) => /* @__PURE__ */ jsx88(Flip, { ...block }) },
+  story: { read: readStory, Component: ({ block, draw }) => /* @__PURE__ */ jsx88(Story, { ...block, draw }) },
+  motion: { read: readMotion, Component: ({ block }) => /* @__PURE__ */ jsx88(Motion, { ...block }) },
+  drawing: { read: readDrawing, Component: ({ block }) => /* @__PURE__ */ jsx88(Drawing, { ...block }) },
+  video: { read: readVideo, Component: ({ block }) => /* @__PURE__ */ jsx88(Video, { ...block }) },
+  notes: { read: readNotes, Component: ({ block, draw }) => /* @__PURE__ */ jsx88(Notes, { ...block, draw }) },
+  flow: { read: readFlow2, Component: ({ block }) => /* @__PURE__ */ jsx88(Flow, { ...block }) },
+  steps: { read: readSteps, Component: ({ block }) => /* @__PURE__ */ jsx88(Steps, { ...block }) },
+  layers: { read: readLayers, Component: ({ block }) => /* @__PURE__ */ jsx88(Layers, { ...block }) },
+  heading: { read: readHeading, Component: ({ block }) => /* @__PURE__ */ jsx88(Heading, { text: block.text }) },
+  text: { read: readText, Component: ({ block }) => /* @__PURE__ */ jsx88(Text, { text: block.text }) },
+  stat: { read: readStat, Component: ({ block }) => /* @__PURE__ */ jsx88(KpiCard, { item: block }) },
+  divider: { read: readDivider, Component: () => /* @__PURE__ */ jsx88(Divider, {}) },
+  badge: { read: readBadge, Component: ({ block }) => /* @__PURE__ */ jsx88(Badge, { ...block }) },
+  link: { read: readLink, Component: ({ block }) => /* @__PURE__ */ jsx88(LinkLine, { ...block }) },
+  image: { read: readImage, Component: ({ block }) => /* @__PURE__ */ jsx88(Picture, { ...block }) },
+  bar: { read: readBar, Component: ({ block }) => /* @__PURE__ */ jsx88(Bar, { ...block }) },
+  actions: { read: readActions, Component: ({ block }) => /* @__PURE__ */ jsx88(Actions, { items: block.items }) },
+  button: { read: readButton, Component: ({ block }) => /* @__PURE__ */ jsx88(Button, { ...block }) },
+  tiles: { read: readTiles, Component: ({ block }) => /* @__PURE__ */ jsx88(Tiles, { items: block.items }) },
+  cards: { read: readCards, Component: ({ block }) => /* @__PURE__ */ jsx88(Cards, { ...block }) },
+  tasks: { read: readTasks, Component: ({ block }) => /* @__PURE__ */ jsx88(Tasks, { ...block }) },
+  result: { read: readResult, Component: ({ block }) => /* @__PURE__ */ jsx88(Result2, { ...block }) },
+  suggestions: { read: readSuggestions, Component: ({ block }) => /* @__PURE__ */ jsx88(Suggestions, { ...block }) },
+  checklist: { read: readChecklist, Component: ({ block }) => /* @__PURE__ */ jsx88(Checklist, { ...block }) },
+  calculator: { read: readCalculator, Component: ({ block }) => /* @__PURE__ */ jsx88(Calculator, { ...block }) },
+  simulate: { read: readSimulate, Component: ({ block }) => /* @__PURE__ */ jsx88(Simulate, { ...block }) },
+  form: { read: readForm, Component: ({ block }) => /* @__PURE__ */ jsx88(Form, { ...block }) },
+  row: { read: readContainer, Component: ({ block, draw }) => /* @__PURE__ */ jsx88(Row2, { kinds: block.children.map((c) => c.type), children: draw(block.children) }) },
+  section: { read: readContainer, Component: ({ block, draw }) => /* @__PURE__ */ jsx88(Section2, { title: block.title, collapsed: block.collapsed, children: draw(block.children) }) },
+  grid: { read: readContainer, Component: ({ block, draw }) => /* @__PURE__ */ jsx88(Grid, { children: draw(block.children) }) },
+  columns: { read: readContainer, Component: ({ block, draw }) => /* @__PURE__ */ jsx88(Columns, { children: draw(block.children) }) },
+  tabs: { read: readTabs, Component: ({ block, draw }) => /* @__PURE__ */ jsx88(Tabs, { labels: block.tabs.map((t) => t.label), badges: block.tabs.map((t) => t.badge), panel: (i) => draw(block.tabs[i].children) }) }
 };
 
 // src/core/FollowUps.tsx
-import { useContext as useContext41, useRef as useRef24, useState as useState35 } from "react";
-import { jsx as jsx79, jsxs as jsxs69 } from "react/jsx-runtime";
+import { useContext as useContext47, useRef as useRef34, useState as useState46 } from "react";
+import { jsx as jsx89, jsxs as jsxs78 } from "react/jsx-runtime";
 var PENDING_WORD = "Pending\u2026";
 function FollowUps({ items }) {
-  const { send } = useContext41(BlockActions);
-  const { chatActions } = useContext41(RenderCapabilities);
-  const [said, setSaid] = useState35(null);
-  const taps = useRef24(0);
-  return /* @__PURE__ */ jsxs69("div", { className: "hb-followups", children: [
-    items.map((f, i) => /* @__PURE__ */ jsxs69(
+  const { send } = useContext47(BlockActions);
+  const { chatActions } = useContext47(RenderCapabilities);
+  const [said, setSaid] = useState46(null);
+  const taps = useRef34(0);
+  return /* @__PURE__ */ jsxs78("div", { className: "hb-followups", children: [
+    items.map((f, i) => /* @__PURE__ */ jsxs78(
       "button",
       {
         type: "button",
@@ -13225,13 +17930,13 @@ function FollowUps({ items }) {
           if (tap === taps.current) setSaid(where);
         },
         children: [
-          /* @__PURE__ */ jsx79(Icon, { name: "spark", size: 14, stroke: 2.2 }),
-          /* @__PURE__ */ jsx79("span", { className: "hb-followup-label", children: f.label })
+          /* @__PURE__ */ jsx89(Icon, { name: "spark", size: 14, stroke: 2.2 }),
+          /* @__PURE__ */ jsx89("span", { className: "hb-followup-label", children: f.label })
         ]
       },
       i
     )),
-    /* @__PURE__ */ jsx79("span", { className: "hb-followups-said", role: "status", "aria-live": "polite", children: !chatActions ? "" : said === "pending" ? PENDING_WORD : said ? SENT_WORDS[said] : "" })
+    /* @__PURE__ */ jsx89("span", { className: "hb-followups-said", role: "status", "aria-live": "polite", children: !chatActions ? "" : said === "pending" ? PENDING_WORD : said ? SENT_WORDS[said] : "" })
   ] });
 }
 
@@ -13339,9 +18044,9 @@ function readOne(raw, here, depth) {
   } else if (blocks.length === 1) {
     Object.assign(blocks[0], readItemInfo(raw, here, depth, readOne));
   }
-  const asked = align(raw.align);
-  if (asked) {
-    for (const block of blocks) if (alignOf(block) === void 0) Object.assign(block, { align: asked });
+  const asked2 = align(raw.align);
+  if (asked2) {
+    for (const block of blocks) if (alignOf(block) === void 0) Object.assign(block, { align: asked2 });
   }
   const askedText = align(raw.text_align);
   if (askedText) {
@@ -13352,172 +18057,15 @@ function readOne(raw, here, depth) {
   return blocks;
 }
 
-// src/core/info/InfoPanel.tsx
-import {
-  useContext as useContext42,
-  useEffect as useEffect11,
-  useId as useId8,
-  useLayoutEffect as useLayoutEffect12,
-  useReducer as useReducer2,
-  useRef as useRef25,
-  useState as useState36
-} from "react";
-
-// src/core/info/place.ts
-var TITLE_Y = 24;
-var INSET = 8;
-var clamp2 = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-function placePanel(anchor, board, panel, view, gap2 = 8, inset = INSET) {
-  const x0 = Math.max(board.left, view.left) + inset;
-  const y0 = Math.max(board.top, view.top) + inset;
-  const x1 = Math.min(board.left + board.width, view.left + view.width) - inset;
-  const y1 = Math.min(board.top + board.height, view.top + view.height) - inset;
-  const { width: w, height: h } = panel;
-  const cx = anchor.left + anchor.width / 2;
-  const cy = anchor.top + anchor.height / 2;
-  const fits = (left, top) => left >= x0 && top >= y0 && left + w <= x1 && top + h <= y1;
-  const tryAt = (side, left, top) => fits(left, top) ? { side, left: left - board.left, top: top - board.top } : null;
-  const sideTop = clamp2(cy - TITLE_Y, y0, y1 - h);
-  const acrossLeft = clamp2(cx - w / 2, x0, x1 - w);
-  return tryAt("right", anchor.left + anchor.width + gap2, sideTop) ?? tryAt("left", anchor.left - gap2 - w, sideTop) ?? tryAt("below", acrossLeft, anchor.top + anchor.height + gap2) ?? tryAt("above", acrossLeft, anchor.top - gap2 - h);
-}
-function panelWidth(info) {
-  const facts = info.find(isFacts);
-  const wide = (b) => b.type === "chart" || b.type === "table" && b !== facts || (b.type === "row" || b.type === "section") && b.children.some(wide);
-  return info.some(wide) ? 480 : 340;
-}
-
-// src/core/info/InfoPanel.tsx
-import { jsx as jsx80, jsxs as jsxs70 } from "react/jsx-runtime";
-function BoardInfoPanel() {
-  const board = useContext42(InfoBoardContext);
-  useContext42(BoardWidth);
-  const open = board?.open;
-  if (!board?.wide || !open || open.mode !== "panel" || !open.anchor.isConnected) return null;
-  return /* @__PURE__ */ jsx80(InfoPanel, { open, onClose: board.close, onNoRoom: board.showPeek }, open.opening);
-}
-var NOTCH_INSET = 18;
-var boxOf = ({ left, top, width, height }) => ({ left, top, width, height });
-function slotOf(id) {
-  const at2 = id.lastIndexOf("#");
-  return at2 > 0 ? id.slice(0, at2) : null;
-}
-var samePlace = (a, b) => a.side === b.side && a.left === b.left && a.top === b.top && a.notch === b.notch;
-function InfoPanel({ open, onClose, onNoRoom }) {
-  const root = useRef25(null);
-  const title = useRef25(null);
-  const titleId = useId8();
-  const [at2, setAt] = useState36(null);
-  const anchor = useRef25(open.anchor);
-  anchor.current = open.anchor;
-  useLayoutEffect12(() => {
-    const panel = root.current;
-    const board = panel?.parentElement;
-    if (!panel || !board || !open.anchor.isConnected) return;
-    const a = open.anchor.getBoundingClientRect();
-    const b = board.getBoundingClientRect();
-    const p = panel.getBoundingClientRect();
-    const view = { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
-    const spot2 = placePanel(boxOf(a), boxOf(b), { width: p.width, height: p.height }, view);
-    if (!spot2) {
-      onNoRoom(open.id);
-      return;
-    }
-    const sideways = spot2.side === "right" || spot2.side === "left";
-    const notch = sideways ? a.top + a.height / 2 - b.top - spot2.top : a.left + a.width / 2 - b.left - spot2.left;
-    const next = { ...spot2, notch: clamp2(notch, NOTCH_INSET, (sideways ? p.height : p.width) - NOTCH_INSET) };
-    setAt((cur) => cur && samePlace(cur, next) ? cur : next);
-  });
-  const [, again] = useReducer2((n) => n + 1, 0);
-  useEffect11(() => {
-    const onScroll = (e) => {
-      const panel = root.current;
-      const board = panel?.parentElement;
-      if (board && e.target instanceof Node && board.contains(e.target) && !panel.contains(e.target)) again();
-    };
-    window.addEventListener("scroll", onScroll, true);
-    window.addEventListener("resize", again);
-    return () => {
-      window.removeEventListener("scroll", onScroll, true);
-      window.removeEventListener("resize", again);
-    };
-  }, []);
-  const shown = at2 !== null;
-  useLayoutEffect12(() => {
-    if (shown) title.current?.focus({ preventScroll: true });
-  }, [shown]);
-  useLayoutEffect12(() => {
-    const panel = root.current;
-    return () => {
-      const mark = anchor.current;
-      if (panel?.contains(document.activeElement) && mark.isConnected) mark.focus({ preventScroll: true });
-    };
-  }, []);
-  useEffect11(() => {
-    const layer = pushLayer();
-    const onKey = (e) => {
-      if (e.key !== "Escape" || !isTopLayer(layer)) return;
-      e.stopImmediatePropagation();
-      onClose();
-    };
-    const onPress = (e) => {
-      if (!isTopLayer(layer)) return;
-      const target = e.target;
-      if (target && (root.current?.contains(target) || anchor.current.contains(target))) return;
-      onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onPress, true);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onPress, true);
-      popLayer(layer);
-    };
-  }, [onClose]);
-  const style = {
-    width: panelWidth(open.info),
-    left: at2?.left ?? 0,
-    top: at2?.top ?? 0,
-    ...at2 ? { "--hb-info-notch": `${at2.notch}px` } : { visibility: "hidden" }
-  };
-  return /* @__PURE__ */ jsxs70(
-    "div",
-    {
-      ref: root,
-      className: "hb-info-panel",
-      role: "dialog",
-      "aria-modal": "false",
-      "aria-labelledby": titleId,
-      "data-side": at2?.side,
-      style,
-      children: [
-        /* @__PURE__ */ jsx80("span", { className: "hb-info-panel-notch", "aria-hidden": "true" }),
-        /* @__PURE__ */ jsx80(BlockSlot.Provider, { value: slotOf(open.id), children: /* @__PURE__ */ jsx80(
-          InfoContent,
-          {
-            title: open.title,
-            meta: open.meta,
-            info: open.info,
-            compact: false,
-            onClose,
-            titleId,
-            titleRef: title
-          }
-        ) })
-      ]
-    }
-  );
-}
-
 // src/core/Blocks.tsx
-import { jsx as jsx81, jsxs as jsxs71 } from "react/jsx-runtime";
+import { jsx as jsx90, jsxs as jsxs79 } from "react/jsx-runtime";
 var TEXT_BEARING = /* @__PURE__ */ new Set(["heading", "text", "stat", "callout"]);
 function BlockView({ block }) {
   const entry2 = REGISTRY[block.type];
   if (!entry2) return null;
   const { Component } = entry2;
-  const view = /* @__PURE__ */ jsx81(Contained, { block, children: /* @__PURE__ */ jsx81(Component, { block, draw: drawAll }) });
-  return ownsInfo(block) ? /* @__PURE__ */ jsx81(InfoCorner, { block, children: view }) : view;
+  const view = /* @__PURE__ */ jsx90(Contained, { block, children: /* @__PURE__ */ jsx90(Component, { block, draw: drawAll }) });
+  return ownsInfo(block) ? /* @__PURE__ */ jsx90(InfoCorner, { block, children: view }) : view;
 }
 function ownsInfo(block) {
   return !!infoOf(block).info?.length && !NO_OWN_INFO.has(block.type);
@@ -13531,7 +18079,7 @@ function InfoCorner({ block, children }) {
   const { info, infoTitle } = infoOf(block);
   const { has, mark, peek } = useInfo({ info, title: infoTitle ?? blockTitle(block), id: "block" });
   if (!has) return children;
-  return /* @__PURE__ */ jsxs71("div", { className: "hb-info-corner", children: [
+  return /* @__PURE__ */ jsxs79("div", { className: "hb-info-corner", children: [
     children,
     mark,
     peek
@@ -13547,14 +18095,14 @@ var Contained = class extends ReactComponent {
   }
   render() {
     if (!this.state.failed) return this.props.children;
-    return /* @__PURE__ */ jsx81("p", { className: "hb-block-failed", role: "note", children: "This part couldn't be drawn." });
+    return /* @__PURE__ */ jsx90("p", { className: "hb-block-failed", role: "note", children: "This part couldn't be drawn." });
   }
 };
 function blockKey(b, i, carried2) {
-  const asked = carriedKey(b);
-  if (asked !== void 0) {
-    noteMounted(b, asked);
-    return asked;
+  const asked2 = carriedKey(b);
+  if (asked2 !== void 0) {
+    noteMounted(b, asked2);
+    return asked2;
   }
   if (carried2) {
     const fresh = mintKey(b);
@@ -13565,9 +18113,9 @@ function blockKey(b, i, carried2) {
   return i;
 }
 function Slotted({ block, flat }) {
-  const parent = useContext43(BlockSlot);
+  const parent = useContext48(BlockSlot);
   const slot = parent === null ? flat : `${parent}/${flat}`;
-  return /* @__PURE__ */ jsx81(BlockSlot.Provider, { value: slot, children: /* @__PURE__ */ jsx81(Placed, { block }) });
+  return /* @__PURE__ */ jsx90(BlockSlot.Provider, { value: slot, children: /* @__PURE__ */ jsx90(Placed, { block }) });
 }
 function drawAll(blocks) {
   const seen = /* @__PURE__ */ new Map();
@@ -13576,19 +18124,19 @@ function drawAll(blocks) {
     const id = identityOf(b);
     const occ = seen.get(id) ?? 0;
     seen.set(id, occ + 1);
-    return /* @__PURE__ */ jsx81(Slotted, { block: b, flat: `${id}:${occ}` }, blockKey(b, i, carried2));
+    return /* @__PURE__ */ jsx90(Slotted, { block: b, flat: `${id}:${occ}` }, blockKey(b, i, carried2));
   });
 }
 function Placed({ block }) {
   const { board, text } = useBoardAlign();
   const at2 = alignOf(block) ?? board ?? "left";
   const ta = TEXT_BEARING.has(block.type) ? textAlignOf(block) ?? text ?? "left" : "left";
-  const view = /* @__PURE__ */ jsx81(BlockView, { block });
+  const view = /* @__PURE__ */ jsx90(BlockView, { block });
   if (at2 === "left" && ta === "left") return view;
   const cls = ["hb-place"];
   if (at2 !== "left") cls.push(`hb-place-${at2}`);
   if (ta !== "left") cls.push(`hb-ta-${ta}`);
-  return /* @__PURE__ */ jsx81(
+  return /* @__PURE__ */ jsx90(
     "div",
     {
       className: cls.join(" "),
@@ -13600,13 +18148,14 @@ function Placed({ block }) {
 }
 function Blocks({ blocks, boardAlign, boardTextAlign, live, boardFollowUps }) {
   const parts2 = showsSourceBlock(blocks) ? [] : provenanceParts(blocks);
-  const root = useRef26(null);
-  useEffect12(() => root.current ? installWheelPassthrough(root.current) : void 0, []);
-  return /* @__PURE__ */ jsx81(BoardAlign, { board: boardAlign, text: boardTextAlign, children: /* @__PURE__ */ jsx81(DrawBlocks.Provider, { value: drawAll, children: /* @__PURE__ */ jsx81(InfoBoard, { boardRef: root, children: /* @__PURE__ */ jsxs71("div", { className: "hb-blocks", ref: root, children: [
-    /* @__PURE__ */ jsx81(FlowLightBoard, { children: slotList2(drawAll(blocks)) }),
-    !!boardFollowUps?.length && /* @__PURE__ */ jsx81(FollowUps, { items: boardFollowUps }),
-    (parts2.length > 0 || live === true) && /* @__PURE__ */ jsx81(ProvenanceFooter, { parts: parts2, live }),
-    /* @__PURE__ */ jsx81(BoardInfoPanel, {})
+  const root = useRef35(null);
+  useEffect20(() => root.current ? installWheelPassthrough(root.current) : void 0, []);
+  return /* @__PURE__ */ jsx90(BoardAlign, { board: boardAlign, text: boardTextAlign, children: /* @__PURE__ */ jsx90(DrawBlocks.Provider, { value: drawAll, children: /* @__PURE__ */ jsx90(InfoBoard, { boardRef: root, children: /* @__PURE__ */ jsxs79("div", { className: "hb-blocks", ref: root, children: [
+    /* @__PURE__ */ jsx90(FlowLightBoard, { children: slotList2(drawAll(blocks)) }),
+    !!boardFollowUps?.length && /* @__PURE__ */ jsx90(FollowUps, { items: boardFollowUps }),
+    (parts2.length > 0 || live === true) && /* @__PURE__ */ jsx90(ProvenanceFooter, { parts: parts2, live }),
+    /* @__PURE__ */ jsx90(BoardInfoPanel, {}),
+    /* @__PURE__ */ jsx90(BoardInfoSheet, {})
   ] }) }) }) });
 }
 function showsSourceBlock(blocks) {
@@ -13640,19 +18189,19 @@ function ProvenanceFooter({ parts: parts2, live }) {
   const nodes = [];
   const join = (key, node) => {
     if (nodes.length) {
-      nodes.push(/* @__PURE__ */ jsx81("span", { className: "hb-provenance-dot", "aria-hidden": "true", children: "\xB7" }, `${key}-dot`));
+      nodes.push(/* @__PURE__ */ jsx90("span", { className: "hb-provenance-dot", "aria-hidden": "true", children: "\xB7" }, `${key}-dot`));
     }
-    nodes.push(/* @__PURE__ */ jsx81(Fragment32, { children: node }, key));
+    nodes.push(/* @__PURE__ */ jsx90(Fragment37, { children: node }, key));
   };
   for (const [i, word] of parts2.entries()) {
     if (i >= PROVENANCE_PARTS) {
-      join("more", /* @__PURE__ */ jsx81("span", { className: "hb-provenance-more", children: "\u2026" }));
+      join("more", /* @__PURE__ */ jsx90("span", { className: "hb-provenance-more", children: "\u2026" }));
       break;
     }
-    join(`part-${i}`, /* @__PURE__ */ jsx81("span", { className: IS_DATE.test(word) ? "hb-provenance-time" : "hb-provenance-source", children: word }));
+    join(`part-${i}`, /* @__PURE__ */ jsx90("span", { className: IS_DATE.test(word) ? "hb-provenance-time" : "hb-provenance-source", children: word }));
   }
-  if (live === true) join("live", /* @__PURE__ */ jsx81("span", { className: "hb-provenance-badge", "data-live": "live", children: "Live" }));
-  return /* @__PURE__ */ jsx81("div", { className: "hb-provenance", children: nodes });
+  if (live === true) join("live", /* @__PURE__ */ jsx90("span", { className: "hb-provenance-badge", "data-live": "live", children: "Live" }));
+  return /* @__PURE__ */ jsx90("div", { className: "hb-provenance", children: nodes });
 }
 
 // src/core/boardRoster.ts
@@ -13741,21 +18290,21 @@ function subscribe(id, cb) {
 }
 
 // src/core/LivingBoards.tsx
-import { useContext as useContext44, useEffect as useEffect13, useState as useState37 } from "react";
-import { jsx as jsx82, jsxs as jsxs72 } from "react/jsx-runtime";
+import { useContext as useContext49, useEffect as useEffect21, useState as useState47 } from "react";
+import { jsx as jsx91, jsxs as jsxs80 } from "react/jsx-runtime";
 var HISTORY_SHOWN = 4;
 function LiveRow({ id, version: version2, updatedAt, links, viewing, onShow, canReach }) {
   const older = version2 != null ? Array.from({ length: Math.min(version2 - 1, HISTORY_SHOWN) }, (_, i) => version2 - 1 - i) : [];
-  return /* @__PURE__ */ jsxs72("div", { className: "hb-live", "data-board": id, children: [
-    /* @__PURE__ */ jsxs72("div", { className: "hb-live-line", children: [
-      /* @__PURE__ */ jsx82("span", { className: "hb-live-mark", "aria-hidden": "true", children: "\u21BB" }),
-      version2 != null && /* @__PURE__ */ jsx82("span", { className: "hb-live-version", children: viewing === null ? `v${version2}` : `viewing v${viewing}` }),
-      updatedAt && viewing === null && /* @__PURE__ */ jsx82("span", { className: "hb-live-when", children: updatedAt.slice(0, 10) }),
-      /* @__PURE__ */ jsxs72("code", { className: "hb-live-addr", children: [
+  return /* @__PURE__ */ jsxs80("div", { className: "hb-live", "data-board": id, children: [
+    /* @__PURE__ */ jsxs80("div", { className: "hb-live-line", children: [
+      /* @__PURE__ */ jsx91("span", { className: "hb-live-mark", "aria-hidden": "true", children: "\u21BB" }),
+      version2 != null && /* @__PURE__ */ jsx91("span", { className: "hb-live-version", children: viewing === null ? `v${version2}` : `viewing v${viewing}` }),
+      updatedAt && viewing === null && /* @__PURE__ */ jsx91("span", { className: "hb-live-when", children: updatedAt.slice(0, 10) }),
+      /* @__PURE__ */ jsxs80("code", { className: "hb-live-addr", children: [
         "#",
         id
       ] }),
-      canReach && older.map((n) => /* @__PURE__ */ jsxs72(
+      canReach && older.map((n) => /* @__PURE__ */ jsxs80(
         "button",
         {
           type: "button",
@@ -13770,18 +18319,18 @@ function LiveRow({ id, version: version2, updatedAt, links, viewing, onShow, can
         },
         n
       )),
-      viewing !== null && /* @__PURE__ */ jsx82("button", { type: "button", className: "hb-live-back", onClick: () => onShow(null), children: "current" })
+      viewing !== null && /* @__PURE__ */ jsx91("button", { type: "button", className: "hb-live-back", onClick: () => onShow(null), children: "current" })
     ] }),
-    !!links?.length && /* @__PURE__ */ jsxs72("div", { className: "hb-links", children: [
-      /* @__PURE__ */ jsx82("span", { className: "hb-links-label", children: "linked across time \xB7 AI-suggested" }),
-      links.map((l) => /* @__PURE__ */ jsx82(LinkChip, { link: l }, l.id))
+    !!links?.length && /* @__PURE__ */ jsxs80("div", { className: "hb-links", children: [
+      /* @__PURE__ */ jsx91("span", { className: "hb-links-label", children: "linked across time \xB7 AI-suggested" }),
+      links.map((l) => /* @__PURE__ */ jsx91(LinkChip, { link: l }, l.id))
     ] })
   ] });
 }
 function LinkChip({ link }) {
-  const [open, setOpen] = useState37(false);
-  return /* @__PURE__ */ jsxs72("div", { className: "hb-link", children: [
-    /* @__PURE__ */ jsx82(
+  const [open, setOpen] = useState47(false);
+  return /* @__PURE__ */ jsxs80("div", { className: "hb-link", children: [
+    /* @__PURE__ */ jsx91(
       "button",
       {
         type: "button",
@@ -13792,14 +18341,14 @@ function LinkChip({ link }) {
         children: link.note ?? `#${link.id}`
       }
     ),
-    open && /* @__PURE__ */ jsx82(LinkedBoard, { link })
+    open && /* @__PURE__ */ jsx91(LinkedBoard, { link })
   ] });
 }
 function LinkedBoard({ link }) {
-  const actions = useContext44(BlockActions);
+  const actions = useContext49(BlockActions);
   const rest = actions.rest;
-  const [board, setBoard] = useState37("loading");
-  useEffect13(() => {
+  const [board, setBoard] = useState47("loading");
+  useEffect21(() => {
     if (!rest) {
       setBoard(null);
       return;
@@ -13817,41 +18366,41 @@ function LinkedBoard({ link }) {
     };
   }, [link.id, rest]);
   if (board === "loading") {
-    return /* @__PURE__ */ jsxs72("div", { className: "hb-linked hb-linked-loading", children: [
+    return /* @__PURE__ */ jsxs80("div", { className: "hb-linked hb-linked-loading", children: [
       "Fetching #",
       link.id,
       " from the store\u2026"
     ] });
   }
   if (!board) {
-    return /* @__PURE__ */ jsxs72("div", { className: "hb-linked hb-linked-gone", children: [
+    return /* @__PURE__ */ jsxs80("div", { className: "hb-linked hb-linked-gone", children: [
       "#",
       link.id,
       " is not a board on this machine."
     ] });
   }
-  return /* @__PURE__ */ jsxs72("div", { className: "hb-linked", "data-linked": link.id, children: [
-    /* @__PURE__ */ jsxs72("div", { className: "hb-linked-head", children: [
-      /* @__PURE__ */ jsx82("span", { "aria-hidden": "true", children: "\u25C8" }),
-      /* @__PURE__ */ jsx82("span", { children: link.note ? link.note : "linked board" }),
-      /* @__PURE__ */ jsxs72("code", { children: [
+  return /* @__PURE__ */ jsxs80("div", { className: "hb-linked", "data-linked": link.id, children: [
+    /* @__PURE__ */ jsxs80("div", { className: "hb-linked-head", children: [
+      /* @__PURE__ */ jsx91("span", { "aria-hidden": "true", children: "\u25C8" }),
+      /* @__PURE__ */ jsx91("span", { children: link.note ? link.note : "linked board" }),
+      /* @__PURE__ */ jsxs80("code", { children: [
         "#",
         link.id
       ] })
     ] }),
-    /* @__PURE__ */ jsx82(BlockActions.Provider, { value: { ...actions, blockId: link.id }, children: /* @__PURE__ */ jsx82(Blocks, { blocks: board }) })
+    /* @__PURE__ */ jsx91(BlockActions.Provider, { value: { ...actions, blockId: link.id }, children: /* @__PURE__ */ jsx91(Blocks, { blocks: board }) })
   ] });
 }
 function LivePointer({ id, address }) {
   const meta2 = getMeta(address);
-  return /* @__PURE__ */ jsxs72("div", { className: "hb-tag hb-live-pointer", "data-pointer": id, children: [
-    /* @__PURE__ */ jsx82("span", { className: "hb-live-mark", "aria-hidden": "true", children: "\u21BB" }),
-    /* @__PURE__ */ jsxs72("span", { children: [
+  return /* @__PURE__ */ jsxs80("div", { className: "hb-tag hb-live-pointer", "data-pointer": id, children: [
+    /* @__PURE__ */ jsx91("span", { className: "hb-live-mark", "aria-hidden": "true", children: "\u21BB" }),
+    /* @__PURE__ */ jsxs80("span", { children: [
       "The same live board",
       meta2.version ? ` \xB7 v${meta2.version}` : "",
       " \u2014 its live view is where its first tag stands above."
     ] }),
-    /* @__PURE__ */ jsxs72("code", { className: "hb-live-addr", children: [
+    /* @__PURE__ */ jsxs80("code", { className: "hb-live-addr", children: [
       "#",
       id
     ] })
@@ -13859,8 +18408,8 @@ function LivePointer({ id, address }) {
 }
 
 // src/host/ExportChrome.tsx
-import { useContext as useContext45, useEffect as useEffect14, useLayoutEffect as useLayoutEffect13, useRef as useRef27, useState as useState38 } from "react";
-import { Fragment as Fragment33, jsx as jsx83, jsxs as jsxs73 } from "react/jsx-runtime";
+import { useContext as useContext50, useEffect as useEffect22, useLayoutEffect as useLayoutEffect18, useRef as useRef36, useState as useState48 } from "react";
+import { Fragment as Fragment38, jsx as jsx92, jsxs as jsxs81 } from "react/jsx-runtime";
 var CONTAINER = ["row", "section", "grid", "columns", "tabs"];
 var EXPORT_BTN = 26;
 var EXPORT_INSET = 8;
@@ -13879,20 +18428,48 @@ function cornerOf(block, tag) {
   left = maxLeft >= minLeft ? Math.min(Math.max(left, minLeft), maxLeft) : minLeft;
   return { left: Math.max(left, 0), top: Math.max(top, 0) };
 }
+var MARK_END = 42;
+function markShift(mark, tag, moved = 0) {
+  const right = mark.right + moved;
+  const under = right > tag.right - MARK_END && mark.bottom > tag.top && mark.top < tag.top + GLOBAL_BAND - EXPORT_INSET;
+  return under ? Math.round(right - (tag.right - MARK_END)) : 0;
+}
+var MARK_HOLDERS = [
+  ".hb-kpi-info",
+  ".hb-tile-cell",
+  ".hb-photo-info",
+  ".hb-card-head",
+  ".hb-list-open",
+  ".hb-list-split",
+  ".hb-task-has",
+  ".hb-checklist-row-info"
+].join(", ");
+function clearMarks(board, host2) {
+  const tag = host2.getBoundingClientRect();
+  const expanded = board.closest(".hb-board-overlay") !== null;
+  for (const mark of board.querySelectorAll(`:is(${MARK_HOLDERS}) > .hb-info-mark`)) {
+    const holder = mark.parentElement;
+    const moved = parseFloat(holder.style.getPropertyValue("--hb-info-shift")) || 0;
+    const shift = expanded ? 0 : markShift(mark.getBoundingClientRect(), tag, moved);
+    if (shift === moved) continue;
+    if (shift) holder.style.setProperty("--hb-info-shift", `${shift}px`);
+    else holder.style.removeProperty("--hb-info-shift");
+  }
+}
 function useExportChrome(args) {
   const { blocks, stored: stored3, boardId: boardId2, drawnVersion, getBoard, getHost } = args;
-  const actions = useContext45(BlockActions);
-  const [found, setFound] = useState38([]);
-  const foundRef = useRef27([]);
-  const [pending, setPending] = useState38(false);
-  const pendingRef = useRef27(false);
-  const [lit, setLit] = useState38(null);
-  const [said, setSaid] = useState38(null);
-  const [open, setOpen] = useState38(false);
-  const menuEpoch = useRef27(0);
-  const [failed, setFailed] = useState38(null);
-  const menuButtonRef = useRef27(null);
-  const menuRef = useRef27(null);
+  const actions = useContext50(BlockActions);
+  const [found, setFound] = useState48([]);
+  const foundRef = useRef36([]);
+  const [pending, setPending] = useState48(false);
+  const pendingRef = useRef36(false);
+  const [lit, setLit] = useState48(null);
+  const [said, setSaid] = useState48(null);
+  const [open, setOpen] = useState48(false);
+  const menuEpoch = useRef36(0);
+  const [failed, setFailed] = useState48(null);
+  const menuButtonRef = useRef36(null);
+  const menuRef = useRef36(null);
   function scan() {
     const board = getBoard();
     const host2 = getHost();
@@ -13912,6 +18489,7 @@ function useExportChrome(args) {
       setUnresolved(false);
       return;
     }
+    clearMarks(board, host2);
     const out = [];
     const measure = (block, root, kind) => {
       const r = root.getBoundingClientRect();
@@ -13971,12 +18549,12 @@ function useExportChrome(args) {
     setUnresolved(unresolved);
     commit(out);
   }
-  const scanRef = useRef27(scan);
+  const scanRef = useRef36(scan);
   scanRef.current = scan;
-  useLayoutEffect13(() => {
+  useLayoutEffect18(() => {
     scanRef.current();
   }, [blocks, stored3]);
-  useEffect14(() => {
+  useEffect22(() => {
     const board = getBoard();
     if (!board) return;
     const observer = new MutationObserver(() => scanRef.current());
@@ -13997,7 +18575,7 @@ function useExportChrome(args) {
       window.removeEventListener("scroll", onScroll, true);
     };
   }, [getBoard]);
-  useEffect14(() => {
+  useEffect22(() => {
     if (!open) return;
     const away = (e) => {
       const node = e.target;
@@ -14017,7 +18595,7 @@ function useExportChrome(args) {
       window.removeEventListener("keydown", onKey);
     };
   }, [open]);
-  useEffect14(() => {
+  useEffect22(() => {
     if (open) menuRef.current?.querySelector("button[role='menuitem']")?.focus();
   }, [open]);
   const menuKeys = (e) => {
@@ -14104,7 +18682,7 @@ function useExportChrome(args) {
       setLit(null);
     }
   };
-  const menu = /* @__PURE__ */ jsx83(
+  const menu = /* @__PURE__ */ jsx92(
     "button",
     {
       ref: menuButtonRef,
@@ -14118,14 +18696,14 @@ function useExportChrome(args) {
         setOpen((o) => !o);
         setFailed(null);
       },
-      children: /* @__PURE__ */ jsx83(IconDownload, {})
+      children: /* @__PURE__ */ jsx92(IconDownload, {})
     }
   );
   const blurAway = (e) => {
     const to = e.relatedTarget;
     if (!to || !(menuRef.current?.contains(to) || menuButtonRef.current?.contains(to))) setOpen(false);
   };
-  const popover = open && /* @__PURE__ */ jsxs73(
+  const popover = open && /* @__PURE__ */ jsxs81(
     "div",
     {
       ref: menuRef,
@@ -14135,15 +18713,15 @@ function useExportChrome(args) {
       onKeyDown: menuKeys,
       onBlur: blurAway,
       children: [
-        /* @__PURE__ */ jsx83("button", { type: "button", role: "menuitem", onClick: () => void runBoard("markdown"), children: "Markdown" }),
-        /* @__PURE__ */ jsx83("button", { type: "button", role: "menuitem", onClick: () => void runBoard("json"), children: "JSON" }),
-        failed && /* @__PURE__ */ jsx83("div", { className: "hb-export-failed", role: "status", "aria-live": "polite", children: failed })
+        /* @__PURE__ */ jsx92("button", { type: "button", role: "menuitem", onClick: () => void runBoard("markdown"), children: "Markdown" }),
+        /* @__PURE__ */ jsx92("button", { type: "button", role: "menuitem", onClick: () => void runBoard("json"), children: "JSON" }),
+        failed && /* @__PURE__ */ jsx92("div", { className: "hb-export-failed", role: "status", "aria-live": "polite", children: failed })
       ]
     }
   );
   const saidAt = said ? found.indexOf(said) : -1;
-  const layer = /* @__PURE__ */ jsxs73("div", { className: "hb-export-layer", children: [
-    found.map((c, i) => /* @__PURE__ */ jsx83(
+  const layer = /* @__PURE__ */ jsxs81("div", { className: "hb-export-layer", children: [
+    found.map((c, i) => /* @__PURE__ */ jsx92(
       "button",
       {
         type: "button",
@@ -14153,11 +18731,11 @@ function useExportChrome(args) {
         style: { left: `${c.left}px`, top: `${c.top}px` },
         "aria-label": `Export ${c.kind === "table" ? "table" : "chart"}${c.name ? ` \u201C${c.name}\u201D` : ""} as ${c.kind === "table" ? "CSV" : "PNG"}`,
         onClick: () => void runBlock(c),
-        children: /* @__PURE__ */ jsx83(IconDownload, {})
+        children: /* @__PURE__ */ jsx92(IconDownload, {})
       },
       i
     )),
-    saidAt >= 0 && /* @__PURE__ */ jsx83(
+    saidAt >= 0 && /* @__PURE__ */ jsx92(
       "span",
       {
         className: "hb-export-said",
@@ -14168,14 +18746,14 @@ function useExportChrome(args) {
       }
     )
   ] });
-  const whole2 = /* @__PURE__ */ jsxs73(Fragment33, { children: [
+  const whole2 = /* @__PURE__ */ jsxs81(Fragment38, { children: [
     menu,
     popover
   ] });
   return { bind, menu: whole2, layer };
 }
 function IconDownload() {
-  return /* @__PURE__ */ jsx83(
+  return /* @__PURE__ */ jsx92(
     "svg",
     {
       width: "14",
@@ -14187,13 +18765,13 @@ function IconDownload() {
       strokeLinecap: "round",
       strokeLinejoin: "round",
       "aria-hidden": "true",
-      children: /* @__PURE__ */ jsx83("path", { d: "M12 4v10m0 0l-4-4m4 4l4-4M4 19h16" })
+      children: /* @__PURE__ */ jsx92("path", { d: "M12 4v10m0 0l-4-4m4 4l4-4M4 19h16" })
     }
   );
 }
 
 // src/host/BlockTag.tsx
-import { jsx as jsx84, jsxs as jsxs74 } from "react/jsx-runtime";
+import { jsx as jsx93, jsxs as jsxs82 } from "react/jsx-runtime";
 var ID_PATTERN = /^[0-9a-f]{8}$/;
 function isEnvelopeCarrying(data) {
   return typeof data === "object" && data !== null && !Array.isArray(data) && "stored" in data;
@@ -14207,23 +18785,23 @@ function committedVersion(data, said, viewing) {
 var NO_BLOCKS = [];
 function BlockTag({ id, streaming, load }) {
   const validId = typeof id === "string" && ID_PATTERN.test(id);
-  const actions = useContext46(BlockActions);
+  const actions = useContext51(BlockActions);
   const address = validId ? `${actions.sessionScope ?? ""}|${id}` : "";
-  const [state, setState] = useState39({ kind: "loading" });
-  const [viewing, setViewing] = useState39(null);
-  const [expanded, setExpanded] = useState39(false);
-  const hostRef = useRef28(null);
-  const expandRef = useRef28(null);
-  const closeRef = useRef28(null);
-  const drawn2 = useRef28(null);
-  const tagRef = useRef28(null);
-  const previousId = useRef28(id);
-  const self = useRef28(null);
+  const [state, setState] = useState49({ kind: "loading" });
+  const [viewing, setViewing] = useState49(null);
+  const [expanded, setExpanded] = useState49(false);
+  const hostRef = useRef37(null);
+  const expandRef = useRef37(null);
+  const closeRef = useRef37(null);
+  const drawn2 = useRef37(null);
+  const tagRef = useRef37(null);
+  const previousId = useRef37(id);
+  const self = useRef37(null);
   if (self.current === null) self.current = { token: /* @__PURE__ */ Symbol("hb-tag") };
-  const [role, setRole] = useState39("unknown");
-  const [refresh, setRefresh] = useState39(0);
+  const [role, setRole] = useState49("unknown");
+  const [refresh, setRefresh] = useState49(0);
   const [, force] = useReducer3((x) => x + 1, 0);
-  const [live, setLive] = useState39({});
+  const [live, setLive] = useState49({});
   if (previousId.current !== id) {
     previousId.current = id;
     setState({ kind: "loading" });
@@ -14234,7 +18812,7 @@ function BlockTag({ id, streaming, load }) {
     setLive({});
     drawn2.current = null;
   }
-  useLayoutEffect14(() => {
+  useLayoutEffect19(() => {
     if (!validId) return;
     const token = self.current.token;
     const claim2 = claim(address, token);
@@ -14256,11 +18834,11 @@ function BlockTag({ id, streaming, load }) {
       if (release(address, token)) forgetBlock(id);
     };
   }, [address, id, validId]);
-  useEffect15(() => {
+  useEffect23(() => {
     if (!validId || role !== "home") return;
     let alive = true;
-    const ask = viewing === null || !actions.rest ? load(id) : actions.rest(`/blocks/${id}?version=${viewing}`);
-    Promise.resolve(ask).then((data) => {
+    const ask2 = viewing === null || !actions.rest ? load(id) : actions.rest(`/blocks/${id}?version=${viewing}`);
+    Promise.resolve(ask2).then((data) => {
       const {
         blocks,
         version: boardVersion,
@@ -14328,10 +18906,10 @@ function BlockTag({ id, streaming, load }) {
     setExpanded(false);
     expandRef.current?.focus();
   };
-  useEffect15(() => {
+  useEffect23(() => {
     if (expanded) closeRef.current?.focus();
   }, [expanded]);
-  useEffect15(() => {
+  useEffect23(() => {
     if (!expanded) return;
     const layer = pushLayer();
     const onKey = (e) => {
@@ -14366,13 +18944,13 @@ function BlockTag({ id, streaming, load }) {
     getHost: () => tagRef.current
   });
   if (!validId && !streaming) return null;
-  if (role === "unknown") return /* @__PURE__ */ jsx84(Note, { text: "drawing\u2026", pulse: true });
-  if (role === "pointer") return /* @__PURE__ */ jsx84(LivePointer, { id, address });
-  if (state.kind === "loading") return /* @__PURE__ */ jsx84(Note, { text: "drawing\u2026", pulse: true });
+  if (role === "unknown") return /* @__PURE__ */ jsx93(Note, { text: "drawing\u2026", pulse: true });
+  if (role === "pointer") return /* @__PURE__ */ jsx93(LivePointer, { id, address });
+  if (state.kind === "loading") return /* @__PURE__ */ jsx93(Note, { text: "drawing\u2026", pulse: true });
   if (state.kind === "failed") return null;
-  return /* @__PURE__ */ jsxs74(BlockActions.Provider, { value: { ...actions, blockId: id }, children: [
-    /* @__PURE__ */ jsxs74("div", { className: "hb-tag", ref: tagRef, ...chrome.bind, children: [
-      /* @__PURE__ */ jsx84(
+  return /* @__PURE__ */ jsxs82(BlockActions.Provider, { value: { ...actions, blockId: id }, children: [
+    /* @__PURE__ */ jsxs82("div", { className: "hb-tag", ref: tagRef, ...chrome.bind, children: [
+      /* @__PURE__ */ jsx93(
         "button",
         {
           ref: expandRef,
@@ -14381,11 +18959,11 @@ function BlockTag({ id, streaming, load }) {
           "aria-label": "Expand board",
           "aria-haspopup": "dialog",
           onClick: () => setExpanded(true),
-          children: /* @__PURE__ */ jsx84(IconExpand, {})
+          children: /* @__PURE__ */ jsx93(IconExpand, {})
         }
       ),
       !expanded && chrome.menu,
-      /* @__PURE__ */ jsxs74(
+      /* @__PURE__ */ jsxs82(
         "div",
         {
           ref: hostRef,
@@ -14393,7 +18971,7 @@ function BlockTag({ id, streaming, load }) {
           ...expanded ? { role: "dialog", "aria-modal": "true", "aria-label": "Expanded board" } : {},
           onClick: expanded ? (e) => e.target === e.currentTarget && close() : void 0,
           children: [
-            expanded && /* @__PURE__ */ jsx84(
+            expanded && /* @__PURE__ */ jsx93(
               "button",
               {
                 ref: closeRef,
@@ -14401,10 +18979,10 @@ function BlockTag({ id, streaming, load }) {
                 className: "hb-overlay-close",
                 "aria-label": "Close expanded board",
                 onClick: close,
-                children: /* @__PURE__ */ jsx84(IconClose, {})
+                children: /* @__PURE__ */ jsx93(IconClose, {})
               }
             ),
-            /* @__PURE__ */ jsx84(
+            /* @__PURE__ */ jsx93(
               Blocks,
               {
                 blocks: state.blocks,
@@ -14418,7 +18996,7 @@ function BlockTag({ id, streaming, load }) {
       ),
       !expanded && chrome.layer
     ] }),
-    (live.version != null || live.links) && /* @__PURE__ */ jsx84(
+    (live.version != null || live.links) && /* @__PURE__ */ jsx93(
       LiveRow,
       {
         id,
@@ -14439,10 +19017,10 @@ function tabbableIn(root) {
   );
 }
 function Note({ text, pulse = false }) {
-  return /* @__PURE__ */ jsx84("div", { className: pulse ? "hb-state hb-pulse" : "hb-state", children: text });
+  return /* @__PURE__ */ jsx93("div", { className: pulse ? "hb-state hb-pulse" : "hb-state", children: text });
 }
 function IconExpand() {
-  return /* @__PURE__ */ jsx84(
+  return /* @__PURE__ */ jsx93(
     "svg",
     {
       width: "15",
@@ -14453,12 +19031,12 @@ function IconExpand() {
       strokeWidth: "2",
       strokeLinecap: "round",
       "aria-hidden": "true",
-      children: /* @__PURE__ */ jsx84("path", { d: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" })
+      children: /* @__PURE__ */ jsx93("path", { d: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" })
     }
   );
 }
 function IconClose() {
-  return /* @__PURE__ */ jsx84(
+  return /* @__PURE__ */ jsx93(
     "svg",
     {
       width: "16",
@@ -14469,24 +19047,24 @@ function IconClose() {
       strokeWidth: "2",
       strokeLinecap: "round",
       "aria-hidden": "true",
-      children: /* @__PURE__ */ jsx84("path", { d: "M6 6l12 12M18 6L6 18" })
+      children: /* @__PURE__ */ jsx93("path", { d: "M6 6l12 12M18 6L6 18" })
     }
   );
 }
 
 // src/host/spoken.tsx
-import { useCallback as useCallback5, useEffect as useEffect16, useMemo as useMemo14, useRef as useRef29, useState as useState40 } from "react";
-import { jsx as jsx85, jsxs as jsxs75 } from "react/jsx-runtime";
+import { useCallback as useCallback6, useEffect as useEffect24, useMemo as useMemo15, useRef as useRef38, useState as useState50 } from "react";
+import { jsx as jsx94, jsxs as jsxs83 } from "react/jsx-runtime";
 var NOTE_MS = 6e3;
 var REPEAT_MS = 1200;
 var SPOKEN = /* @__PURE__ */ new Set(["drafted", "blocked", "failed", "closed"]);
 function SpokenActions({ value, children }) {
-  const [said, setSaid] = useState40(null);
-  const timer = useRef29(void 0);
-  const last = useRef29(null);
-  useEffect16(() => () => clearTimeout(timer.current), []);
+  const [said, setSaid] = useState50(null);
+  const timer = useRef38(void 0);
+  const last = useRef38(null);
+  useEffect24(() => () => clearTimeout(timer.current), []);
   const inner = value.send;
-  const send = useCallback5((text, opts) => {
+  const send = useCallback6((text, opts) => {
     const now = Date.now();
     const before = last.current;
     if (before && before.text === text && now - before.at < REPEAT_MS) return before.answer;
@@ -14501,15 +19079,15 @@ function SpokenActions({ value, children }) {
     last.current = { text, at: now, answer };
     return answer;
   }, [inner]);
-  const spoken = useMemo14(() => ({ ...value, send }), [value, send]);
-  return /* @__PURE__ */ jsxs75(BlockActions.Provider, { value: spoken, children: [
+  const spoken = useMemo15(() => ({ ...value, send }), [value, send]);
+  return /* @__PURE__ */ jsxs83(BlockActions.Provider, { value: spoken, children: [
     children,
-    said && /* @__PURE__ */ jsx85("div", { className: "hb-send-note", role: "status", children: said })
+    said && /* @__PURE__ */ jsx94("div", { className: "hb-send-note", role: "status", children: said })
   ] });
 }
 
 // src/host/register.tsx
-import { jsx as jsx86 } from "react/jsx-runtime";
+import { jsx as jsx95 } from "react/jsx-runtime";
 function registerBlocksTag(ctx, { area, sendIn, fillIn: fillIn2 }) {
   const rests = /* @__PURE__ */ new Map();
   const restIn = (sessionId) => {
@@ -14528,11 +19106,11 @@ function registerBlocksTag(ctx, { area, sendIn, fillIn: fillIn2 }) {
       name: "blocks",
       render: ({ attrs, sessionId, streaming }) => {
         const rest = restIn(sessionId);
-        return /* @__PURE__ */ jsx86(
+        return /* @__PURE__ */ jsx95(
           SpokenActions,
           {
             value: { send: sendIn(sessionId), fill: fillIn2(sessionId), rest, blockId: attrs?.id, sessionScope: sessionId },
-            children: /* @__PURE__ */ jsx86(BlockTag, { id: attrs?.id, streaming: Boolean(streaming), load: (blockId) => rest(`/blocks/${blockId}`) })
+            children: /* @__PURE__ */ jsx95(BlockTag, { id: attrs?.id, streaming: Boolean(streaming), load: (blockId) => rest(`/blocks/${blockId}`) })
           }
         );
       }
@@ -14541,10 +19119,10 @@ function registerBlocksTag(ctx, { area, sendIn, fillIn: fillIn2 }) {
 }
 
 // src/live/DashboardView.tsx
-import { useCallback as useCallback6, useEffect as useEffect17, useRef as useRef30, useState as useState41 } from "react";
+import { useCallback as useCallback7, useEffect as useEffect25, useRef as useRef39, useState as useState51 } from "react";
 
 // src/live/RefreshBar.tsx
-import { jsx as jsx87, jsxs as jsxs76 } from "react/jsx-runtime";
+import { jsx as jsx96, jsxs as jsxs84 } from "react/jsx-runtime";
 function when(iso, now = /* @__PURE__ */ new Date()) {
   const at2 = new Date(iso);
   const time = at2.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -14552,15 +19130,15 @@ function when(iso, now = /* @__PURE__ */ new Date()) {
   return `${at2.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}, ${time}`;
 }
 function RefreshBar({ label: label2, at: at2, refreshing, error, schedule, onRefresh }) {
-  return /* @__PURE__ */ jsxs76("div", { className: "hb-refresh", role: "status", children: [
-    /* @__PURE__ */ jsx87("span", { className: "hb-refresh-label", children: label2 }),
-    /* @__PURE__ */ jsx87("span", { className: "hb-refresh-when", children: at2 ? `updated ${when(at2)}` : "not filled yet" }),
-    schedule && /* @__PURE__ */ jsxs76("span", { className: "hb-refresh-when", children: [
+  return /* @__PURE__ */ jsxs84("div", { className: "hb-refresh", role: "status", children: [
+    /* @__PURE__ */ jsx96("span", { className: "hb-refresh-label", children: label2 }),
+    /* @__PURE__ */ jsx96("span", { className: "hb-refresh-when", children: at2 ? `updated ${when(at2)}` : "not filled yet" }),
+    schedule && /* @__PURE__ */ jsxs84("span", { className: "hb-refresh-when", children: [
       "\xB7 refreshes ",
       schedule
     ] }),
-    error && /* @__PURE__ */ jsx87("span", { className: "hb-refresh-error", children: error }),
-    /* @__PURE__ */ jsxs76(
+    error && /* @__PURE__ */ jsx96("span", { className: "hb-refresh-error", children: error }),
+    /* @__PURE__ */ jsxs84(
       "button",
       {
         type: "button",
@@ -14569,7 +19147,7 @@ function RefreshBar({ label: label2, at: at2, refreshing, error, schedule, onRef
         onClick: onRefresh,
         "aria-label": refreshing ? "Refreshing" : `Refresh ${label2}`,
         children: [
-          /* @__PURE__ */ jsx87("span", { "aria-hidden": "true", children: "\u21BB" }),
+          /* @__PURE__ */ jsx96("span", { "aria-hidden": "true", children: "\u21BB" }),
           " ",
           refreshing ? "Refreshing\u2026" : "Refresh"
         ]
@@ -14579,7 +19157,7 @@ function RefreshBar({ label: label2, at: at2, refreshing, error, schedule, onRef
 }
 
 // src/live/DashboardView.tsx
-import { jsx as jsx88, jsxs as jsxs77 } from "react/jsx-runtime";
+import { jsx as jsx97, jsxs as jsxs85 } from "react/jsx-runtime";
 function snapshotOf(b) {
   if (b.snapshots) return b.snapshots;
   if (b.at !== void 0 || b.refreshing !== void 0) {
@@ -14608,11 +19186,11 @@ function signature(ids) {
   return (h >>> 0).toString(36);
 }
 function DashboardView({ load, fill, saveTicks, post, refreshNow = 0, refresh, refreshLabel = "Snapshot" }) {
-  const [board, setBoard] = useState41(null);
-  const [missing, setMissing] = useState41(false);
-  const live = useRef30(false);
-  const lastTicks = useRef30({});
-  const reload = useCallback6(async () => {
+  const [board, setBoard] = useState51(null);
+  const [missing, setMissing] = useState51(false);
+  const live = useRef39(false);
+  const lastTicks = useRef39({});
+  const reload = useCallback7(async () => {
     try {
       const next = await load();
       if (!next) return;
@@ -14634,10 +19212,10 @@ function DashboardView({ load, fill, saveTicks, post, refreshNow = 0, refresh, r
       setMissing(true);
     }
   }, [load]);
-  useEffect17(() => {
+  useEffect25(() => {
     if (refreshNow) void reload();
   }, [refreshNow, reload]);
-  useEffect17(() => {
+  useEffect25(() => {
     let stop = false;
     let timer;
     const tick = async () => {
@@ -14658,7 +19236,7 @@ function DashboardView({ load, fill, saveTicks, post, refreshNow = 0, refresh, r
     }
   };
   if (!board) {
-    return /* @__PURE__ */ jsx88("div", { className: "hb-blocks hb-dash", children: /* @__PURE__ */ jsx88("p", { className: "hb-dash-sub", children: missing ? "This page isn't in this profile. Switch back to the profile it was made in, or ask Hermes to make it here." : "Loading\u2026" }) });
+    return /* @__PURE__ */ jsx97("div", { className: "hb-blocks hb-dash", children: /* @__PURE__ */ jsx97("p", { className: "hb-dash-sub", children: missing ? "This page isn't in this profile. Switch back to the profile it was made in, or ask Hermes to make it here." : "Loading\u2026" }) });
   }
   const ids = checklistsByPath(board.blocks);
   const sig = signature(ids);
@@ -14685,12 +19263,12 @@ function DashboardView({ load, fill, saveTicks, post, refreshNow = 0, refresh, r
     if (Object.keys(ticks).length) await saveTicks(ticks);
     return { ok: true };
   };
-  return /* @__PURE__ */ jsxs77("div", { className: "hb-blocks hb-dash", children: [
-    board.blocks[0]?.type !== "briefing" && /* @__PURE__ */ jsxs77("header", { className: "hb-dash-head", children: [
-      /* @__PURE__ */ jsx88("div", { className: "hb-dash-date", children: board.at.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) }),
-      /* @__PURE__ */ jsx88("h1", { children: board.greeting ?? board.title ?? "Today" })
+  return /* @__PURE__ */ jsxs85("div", { className: "hb-blocks hb-dash", children: [
+    board.blocks[0]?.type !== "briefing" && /* @__PURE__ */ jsxs85("header", { className: "hb-dash-head", children: [
+      /* @__PURE__ */ jsx97("div", { className: "hb-dash-date", children: board.at.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) }),
+      /* @__PURE__ */ jsx97("h1", { children: board.greeting ?? board.title ?? "Today" })
     ] }),
-    refresh && board.snapshot && /* @__PURE__ */ jsx88(RefreshBar, { label: refreshLabel, ...board.snapshot, onRefresh: async () => {
+    refresh && board.snapshot && /* @__PURE__ */ jsx97(RefreshBar, { label: refreshLabel, ...board.snapshot, onRefresh: async () => {
       setBoard((b) => b ? { ...b, snapshot: { ...b.snapshot, refreshing: true, error: null } } : b);
       try {
         await refresh();
@@ -14698,7 +19276,7 @@ function DashboardView({ load, fill, saveTicks, post, refreshNow = 0, refresh, r
         void reload();
       }
     } }),
-    /* @__PURE__ */ jsx88(BlockActions.Provider, { value: { send, fill, rest, blockId: `dashboard-${sig}` }, children: /* @__PURE__ */ jsx88(Blocks, { blocks: board.blocks, live: board.live }, sig) })
+    /* @__PURE__ */ jsx97(BlockActions.Provider, { value: { send, fill, rest, blockId: `dashboard-${sig}` }, children: /* @__PURE__ */ jsx97(Blocks, { blocks: board.blocks, live: board.live }, sig) })
   ] });
 }
 
@@ -14730,7 +19308,7 @@ function pageRoutes(register, view) {
 }
 
 // src/live/register.tsx
-import { jsx as jsx89 } from "react/jsx-runtime";
+import { jsx as jsx98 } from "react/jsx-runtime";
 var POLL_MS = 5e3;
 var TODAY_PATH = "/genui-today";
 function registerLive(ctx, fill) {
@@ -14741,7 +19319,7 @@ function registerLive(ctx, fill) {
     area: "routes",
     title: "Today",
     data: { path: TODAY_PATH },
-    render: () => /* @__PURE__ */ jsx89(
+    render: () => /* @__PURE__ */ jsx98(
       DashboardView,
       {
         fill,
@@ -14779,7 +19357,7 @@ function registerLive(ctx, fill) {
       sync();
     }
   };
-  const syncPages = pageRoutes(ctx.register, (slug2) => /* @__PURE__ */ jsx89(
+  const syncPages = pageRoutes(ctx.register, (slug2) => /* @__PURE__ */ jsx98(
     DashboardView,
     {
       fill,
@@ -14830,15 +19408,15 @@ async function openAndFill(text, host2, { waitMs = 2e3, stepMs = 100 } = {}) {
 }
 
 // src/host/pageLayer.tsx
-import { jsx as jsx90, jsxs as jsxs78 } from "react/jsx-runtime";
+import { jsx as jsx99, jsxs as jsxs86 } from "react/jsx-runtime";
 var LAYER_CLASS = "hb-pr-layer";
 function pageLayer(sdk2) {
   const { Dialog, DialogContent, DialogTitle } = sdk2;
   if (!Dialog || !DialogContent || !DialogTitle) return void 0;
   return function Layer({ label: label2, onClose, children }) {
-    return /* @__PURE__ */ jsx90(Dialog, { open: true, onOpenChange: (open) => {
+    return /* @__PURE__ */ jsx99(Dialog, { open: true, onOpenChange: (open) => {
       if (!open) onClose();
-    }, children: /* @__PURE__ */ jsxs78(
+    }, children: /* @__PURE__ */ jsxs86(
       DialogContent,
       {
         className: LAYER_CLASS,
@@ -14850,7 +19428,7 @@ function pageLayer(sdk2) {
         },
         onCloseAutoFocus: (e) => e.preventDefault(),
         children: [
-          /* @__PURE__ */ jsx90(DialogTitle, { className: "hb-sr", children: label2 }),
+          /* @__PURE__ */ jsx99(DialogTitle, { className: "hb-sr", children: label2 }),
           children
         ]
       }
@@ -14859,13 +19437,13 @@ function pageLayer(sdk2) {
 }
 
 // src/prompts/register.tsx
-import { useEffect as useEffect20, useState as useState44 } from "react";
+import { useEffect as useEffect28, useState as useState54 } from "react";
 
 // src/prompts/PromptButton.tsx
-import { useCallback as useCallback7, useEffect as useEffect19, useLayoutEffect as useLayoutEffect15, useRef as useRef32, useState as useState43, useSyncExternalStore as useSyncExternalStore3 } from "react";
+import { useCallback as useCallback8, useEffect as useEffect27, useLayoutEffect as useLayoutEffect20, useRef as useRef41, useState as useState53, useSyncExternalStore as useSyncExternalStore3 } from "react";
 
 // src/prompts/PromptList.tsx
-import { useContext as useContext47, useEffect as useEffect18, useId as useId9, useRef as useRef31, useState as useState42 } from "react";
+import { useContext as useContext52, useEffect as useEffect26, useId as useId12, useRef as useRef40, useState as useState52 } from "react";
 
 // src/prompts/recipes.ts
 var BLOCK_NAMES = {
@@ -14888,7 +19466,16 @@ var BLOCK_NAMES = {
   calculator: "Calculator",
   streak: "Streak",
   heatmap: "Heatmap",
-  sections: "Sections + charts"
+  sections: "Sections + charts",
+  story: "Slides to swipe",
+  motion: "Numbers that play",
+  drawing: "Its own drawing",
+  notes: "Notes like a book",
+  video: "Video",
+  options: "Option cards",
+  gauge: "Gauge",
+  funnel: "Funnel",
+  pareto: "Pareto chart"
 };
 var DETECT = [
   ["up next", "upnext"],
@@ -14914,7 +19501,22 @@ var DETECT = [
   ["streak", "streak"],
   ["heatmap", "heatmap"],
   ["section", "sections"],
-  ["button", "buttons"]
+  ["button", "buttons"],
+  ["slides?\\b", "story"],
+  ["presentation", "story"],
+  ["bar race", "motion"],
+  ["race of", "motion"],
+  ["moving numbers", "motion"],
+  ["drawing", "drawing"],
+  ["animated picture", "drawing"],
+  ["like a book", "notes"],
+  ["study notes", "notes"],
+  ["page of a book", "notes"],
+  ["video", "video"],
+  ["option card", "options"],
+  ["gauge", "gauge"],
+  ["funnel", "funnel"],
+  ["pareto", "pareto"]
 ];
 var BLANK2 = /\[([^\]\n]+)\]/g;
 var blockName = (kind) => BLOCK_NAMES[kind] ?? kind;
@@ -14940,7 +19542,7 @@ function detectBlocks(text) {
   }
   return [...first].sort((a, b) => a[1] - b[1]).map(([kind]) => kind);
 }
-function titleOf(text) {
+function titleOf2(text) {
   const first = text.trim().split("\n")[0];
   const plain2 = first.replace(/\[|\]/g, "").trim();
   const clean2 = first.replace(/^(draw|make|write)\s+(a\s+)?(genui\s+)?(board|report)\s+(for|of|on|comparing)?\s*/i, "").replace(/\[|\]/g, "").replace(/ as a genui board\.?$/i, "").replace(/\.$/, "").trim() || plain2;
@@ -14951,7 +19553,7 @@ function titleOf(text) {
 function savedRecipe(text, index) {
   return {
     id: `mine-${index}`,
-    title: titleOf(text) || "Prompt",
+    title: titleOf2(text) || "Prompt",
     glyph: "\u2726",
     blocks: detectBlocks(text),
     fields: {},
@@ -14965,7 +19567,7 @@ function toRecipe(raw, index) {
   const fields = r.fields && typeof r.fields === "object" && !Array.isArray(r.fields) ? Object.fromEntries(Object.entries(r.fields).filter(([, v]) => isText(v))) : {};
   return {
     id: isText(r.id) ? r.id : `recipe-${index}`,
-    title: isText(r.title) ? r.title : titleOf(r.text),
+    title: isText(r.title) ? r.title : titleOf2(r.text),
     glyph: isText(r.glyph) ? r.glyph : "\u2726",
     blocks: Array.isArray(r.blocks) ? r.blocks.filter(isText) : detectBlocks(r.text),
     fields,
@@ -14974,14 +19576,14 @@ function toRecipe(raw, index) {
 }
 
 // src/prompts/Sketch.tsx
-import { Fragment as Fragment34, jsx as jsx91, jsxs as jsxs79 } from "react/jsx-runtime";
-var bars = (n, cls) => Array.from({ length: n }, (_, i) => /* @__PURE__ */ jsx91("i", { className: cls?.(i) }, i));
-var widths = (...w) => w.map((x, i) => /* @__PURE__ */ jsx91("i", { style: { width: `${x}%` } }, i));
-var LINE2 = /* @__PURE__ */ jsxs79("svg", { className: "hb-pr-sk-svg", viewBox: "0 0 200 46", preserveAspectRatio: "none", "aria-hidden": "true", children: [
-  /* @__PURE__ */ jsx91("polyline", { className: "hb-pr-sk-stroke", points: "4,36 50,26 100,30 150,12 196,18" }),
-  /* @__PURE__ */ jsx91("line", { className: "hb-pr-sk-axis", x1: "0", y1: "44", x2: "200", y2: "44" })
+import { Fragment as Fragment39, jsx as jsx100, jsxs as jsxs87 } from "react/jsx-runtime";
+var bars = (n, cls) => Array.from({ length: n }, (_, i) => /* @__PURE__ */ jsx100("i", { className: cls?.(i) }, i));
+var widths = (...w) => w.map((x, i) => /* @__PURE__ */ jsx100("i", { style: { width: `${x}%` } }, i));
+var LINE2 = /* @__PURE__ */ jsxs87("svg", { className: "hb-pr-sk-svg", viewBox: "0 0 200 46", preserveAspectRatio: "none", "aria-hidden": "true", children: [
+  /* @__PURE__ */ jsx100("polyline", { className: "hb-pr-sk-stroke", points: "4,36 50,26 100,30 150,12 196,18" }),
+  /* @__PURE__ */ jsx100("line", { className: "hb-pr-sk-axis", x1: "0", y1: "44", x2: "200", y2: "44" })
 ] });
-var BAR = /* @__PURE__ */ jsx91("svg", { className: "hb-pr-sk-svg", viewBox: "0 0 200 46", preserveAspectRatio: "none", "aria-hidden": "true", children: [30, 18, 24, 10].map((y, i) => /* @__PURE__ */ jsx91(
+var BAR = /* @__PURE__ */ jsx100("svg", { className: "hb-pr-sk-svg", viewBox: "0 0 200 46", preserveAspectRatio: "none", "aria-hidden": "true", children: [30, 18, 24, 10].map((y, i) => /* @__PURE__ */ jsx100(
   "rect",
   {
     className: i === 1 ? "hb-pr-sk-hot" : "hb-pr-sk-fill",
@@ -14993,40 +19595,92 @@ var BAR = /* @__PURE__ */ jsx91("svg", { className: "hb-pr-sk-svg", viewBox: "0 
   },
   i
 )) });
+var PLAY = /* @__PURE__ */ jsx100("svg", { className: "hb-pr-sk-play", viewBox: "0 0 20 20", "aria-hidden": "true", children: /* @__PURE__ */ jsx100("path", { d: "M6 4 L16 10 L6 16 Z" }) });
 var SHAPES2 = {
-  upnext: () => /* @__PURE__ */ jsx91("div", { className: "hb-pr-sk-strip", children: bars(7) }),
-  calendar: () => /* @__PURE__ */ jsx91("div", { className: "hb-pr-sk-cal", children: bars(16, (i) => [2, 5, 9, 12, 14].includes(i) ? "on" : void 0) }),
-  tabs: () => /* @__PURE__ */ jsxs79(Fragment34, { children: [
-    /* @__PURE__ */ jsx91("div", { className: "hb-pr-sk-tabs", children: bars(3) }),
-    /* @__PURE__ */ jsx91("div", { className: "hb-pr-sk-tl", children: widths(80, 65, 72) })
+  upnext: () => /* @__PURE__ */ jsx100("div", { className: "hb-pr-sk-strip", children: bars(7) }),
+  calendar: () => /* @__PURE__ */ jsx100("div", { className: "hb-pr-sk-cal", children: bars(16, (i) => [2, 5, 9, 12, 14].includes(i) ? "on" : void 0) }),
+  tabs: () => /* @__PURE__ */ jsxs87(Fragment39, { children: [
+    /* @__PURE__ */ jsx100("div", { className: "hb-pr-sk-tabs", children: bars(3) }),
+    /* @__PURE__ */ jsx100("div", { className: "hb-pr-sk-tl", children: widths(80, 65, 72) })
   ] }),
-  table: () => /* @__PURE__ */ jsx91("div", { className: "hb-pr-sk-tbl", children: bars(5) }),
-  tasks: () => /* @__PURE__ */ jsx91("div", { className: "hb-pr-sk-tbl", children: bars(5) }),
+  table: () => /* @__PURE__ */ jsx100("div", { className: "hb-pr-sk-tbl", children: bars(5) }),
+  tasks: () => /* @__PURE__ */ jsx100("div", { className: "hb-pr-sk-tbl", children: bars(5) }),
   line: () => LINE2,
   bar: () => BAR,
-  buttons: () => /* @__PURE__ */ jsx91("div", { className: "hb-pr-sk-btns", children: bars(3) }),
-  kpis: () => /* @__PURE__ */ jsx91("div", { className: "hb-pr-sk-kp", children: bars(4) }),
-  callout: () => /* @__PURE__ */ jsx91("div", { className: "hb-pr-sk-call" }),
-  tiles: () => /* @__PURE__ */ jsx91("div", { className: "hb-pr-sk-tiles", children: bars(3) }),
-  weather: () => /* @__PURE__ */ jsx91("div", { className: "hb-pr-sk-wx" }),
-  checklist: () => /* @__PURE__ */ jsx91("div", { className: "hb-pr-sk-chk", children: widths(70, 55, 62) }),
-  flow: () => /* @__PURE__ */ jsx91("div", { className: "hb-pr-sk-flow", children: [0, 1, 2, 3].flatMap((i) => i ? [/* @__PURE__ */ jsx91("b", { children: "\u203A" }, `b${i}`), /* @__PURE__ */ jsx91("i", {}, i)] : [/* @__PURE__ */ jsx91("i", {}, i)]) }),
-  flip: () => /* @__PURE__ */ jsx91("div", { className: "hb-pr-sk-flip", children: bars(3) }),
-  progress: () => /* @__PURE__ */ jsx91("div", { className: "hb-pr-sk-prog", children: /* @__PURE__ */ jsx91("i", {}) }),
-  calculator: () => /* @__PURE__ */ jsx91("div", { className: "hb-pr-sk-calc", children: [30, 55, 70].map((p) => /* @__PURE__ */ jsx91("i", { style: { "--p": `${p}%` } }, p)) }),
-  streak: () => /* @__PURE__ */ jsx91("div", { className: "hb-pr-sk-streak", children: bars(7, (i) => i < 4 ? "on" : void 0) }),
-  heatmap: () => /* @__PURE__ */ jsx91("div", { className: "hb-pr-sk-heat", children: bars(36, (i) => i % 5 === 0 ? "hot" : i % 3 === 0 ? "on" : void 0) }),
-  sections: () => /* @__PURE__ */ jsxs79(Fragment34, { children: [
-    /* @__PURE__ */ jsxs79("div", { className: "hb-pr-sk-sec", children: [
-      /* @__PURE__ */ jsx91("u", {}),
-      /* @__PURE__ */ jsx91("svg", { className: "hb-pr-sk-svg hb-pr-sk-short", viewBox: "0 0 200 24", preserveAspectRatio: "none", "aria-hidden": "true", children: /* @__PURE__ */ jsx91("polyline", { className: "hb-pr-sk-stroke", points: "4,20 60,12 120,15 196,4" }) })
+  buttons: () => /* @__PURE__ */ jsx100("div", { className: "hb-pr-sk-btns", children: bars(3) }),
+  kpis: () => /* @__PURE__ */ jsx100("div", { className: "hb-pr-sk-kp", children: bars(4) }),
+  callout: () => /* @__PURE__ */ jsx100("div", { className: "hb-pr-sk-call" }),
+  tiles: () => /* @__PURE__ */ jsx100("div", { className: "hb-pr-sk-tiles", children: bars(3) }),
+  weather: () => /* @__PURE__ */ jsx100("div", { className: "hb-pr-sk-wx" }),
+  checklist: () => /* @__PURE__ */ jsx100("div", { className: "hb-pr-sk-chk", children: widths(70, 55, 62) }),
+  flow: () => /* @__PURE__ */ jsx100("div", { className: "hb-pr-sk-flow", children: [0, 1, 2, 3].flatMap((i) => i ? [/* @__PURE__ */ jsx100("b", { children: "\u203A" }, `b${i}`), /* @__PURE__ */ jsx100("i", {}, i)] : [/* @__PURE__ */ jsx100("i", {}, i)]) }),
+  flip: () => /* @__PURE__ */ jsx100("div", { className: "hb-pr-sk-flip", children: bars(3) }),
+  progress: () => /* @__PURE__ */ jsx100("div", { className: "hb-pr-sk-prog", children: /* @__PURE__ */ jsx100("i", {}) }),
+  calculator: () => /* @__PURE__ */ jsx100("div", { className: "hb-pr-sk-calc", children: [30, 55, 70].map((p) => /* @__PURE__ */ jsx100("i", { style: { "--p": `${p}%` } }, p)) }),
+  streak: () => /* @__PURE__ */ jsx100("div", { className: "hb-pr-sk-streak", children: bars(7, (i) => i < 4 ? "on" : void 0) }),
+  heatmap: () => /* @__PURE__ */ jsx100("div", { className: "hb-pr-sk-heat", children: bars(36, (i) => i % 5 === 0 ? "hot" : i % 3 === 0 ? "on" : void 0) }),
+  sections: () => /* @__PURE__ */ jsxs87(Fragment39, { children: [
+    /* @__PURE__ */ jsxs87("div", { className: "hb-pr-sk-sec", children: [
+      /* @__PURE__ */ jsx100("u", {}),
+      /* @__PURE__ */ jsx100("svg", { className: "hb-pr-sk-svg hb-pr-sk-short", viewBox: "0 0 200 24", preserveAspectRatio: "none", "aria-hidden": "true", children: /* @__PURE__ */ jsx100("polyline", { className: "hb-pr-sk-stroke", points: "4,20 60,12 120,15 196,4" }) })
     ] }),
-    /* @__PURE__ */ jsx91("div", { className: "hb-pr-sk-sec", children: /* @__PURE__ */ jsx91("u", {}) })
+    /* @__PURE__ */ jsx100("div", { className: "hb-pr-sk-sec", children: /* @__PURE__ */ jsx100("u", {}) })
+  ] }),
+  story: () => /* @__PURE__ */ jsxs87(Fragment39, { children: [
+    /* @__PURE__ */ jsxs87("div", { className: "hb-pr-sk-slide", children: [
+      /* @__PURE__ */ jsx100("u", {}),
+      widths(62, 44)
+    ] }),
+    /* @__PURE__ */ jsx100("div", { className: "hb-pr-sk-dots", children: bars(5, (i) => i ? void 0 : "on") })
+  ] }),
+  motion: () => /* @__PURE__ */ jsxs87(Fragment39, { children: [
+    /* @__PURE__ */ jsx100("div", { className: "hb-pr-sk-race", children: widths(92, 74, 58, 36) }),
+    /* @__PURE__ */ jsxs87("div", { className: "hb-pr-sk-time", children: [
+      PLAY,
+      /* @__PURE__ */ jsx100("i", {})
+    ] })
+  ] }),
+  drawing: () => /* @__PURE__ */ jsxs87("svg", { className: "hb-pr-sk-art", viewBox: "0 0 200 56", "aria-hidden": "true", children: [
+    /* @__PURE__ */ jsx100("circle", { className: "hb-pr-sk-hot", cx: "156", cy: "16", r: "9" }),
+    /* @__PURE__ */ jsx100("path", { className: "hb-pr-sk-fill", d: "M14 48 L58 14 L84 34 L104 20 L142 48 Z" }),
+    /* @__PURE__ */ jsx100("path", { className: "hb-pr-sk-stroke", d: "M8 50 q12 -7 24 0 t24 0 t24 0 t24 0 t24 0 t24 0 t24 0 t16 0" })
+  ] }),
+  notes: () => /* @__PURE__ */ jsxs87("div", { className: "hb-pr-sk-book", children: [
+    /* @__PURE__ */ jsxs87("div", { children: [
+      /* @__PURE__ */ jsx100("u", {}),
+      widths(100, 92, 96)
+    ] }),
+    /* @__PURE__ */ jsx100("div", { children: widths(96, 100, 88, 60) })
+  ] }),
+  video: () => /* @__PURE__ */ jsx100("div", { className: "hb-pr-sk-video", children: PLAY }),
+  options: () => /* @__PURE__ */ jsx100("div", { className: "hb-pr-sk-opts", children: [0, 1, 2].map((i) => /* @__PURE__ */ jsxs87("div", { className: i === 1 ? "on" : void 0, children: [
+    /* @__PURE__ */ jsx100("u", {}),
+    widths(80, 60)
+  ] }, i)) }),
+  gauge: () => /* @__PURE__ */ jsxs87("svg", { className: "hb-pr-sk-art", viewBox: "0 0 200 56", "aria-hidden": "true", children: [
+    /* @__PURE__ */ jsx100("path", { className: "hb-pr-sk-arc", d: "M58 50 A42 42 0 0 1 142 50" }),
+    /* @__PURE__ */ jsx100("path", { className: "hb-pr-sk-arc on", d: "M58 50 A42 42 0 0 1 121 13.6" })
+  ] }),
+  funnel: () => /* @__PURE__ */ jsx100("div", { className: "hb-pr-sk-funnel", children: widths(100, 72, 46, 26) }),
+  pareto: () => /* @__PURE__ */ jsxs87("svg", { className: "hb-pr-sk-svg", viewBox: "0 0 200 46", preserveAspectRatio: "none", "aria-hidden": "true", children: [
+    [12, 24, 33, 38].map((y, i) => /* @__PURE__ */ jsx100(
+      "rect",
+      {
+        className: i ? "hb-pr-sk-fill" : "hb-pr-sk-hot",
+        x: 12 + i * 48,
+        y,
+        width: "30",
+        height: 44 - y,
+        rx: "3"
+      },
+      i
+    )),
+    /* @__PURE__ */ jsx100("polyline", { className: "hb-pr-sk-stroke", points: "27,12 75,7 123,4 171,2" })
   ] })
 };
 function Sketch({ blocks }) {
   if (!blocks.length) return null;
-  return /* @__PURE__ */ jsx91("div", { className: "hb-pr-sketch", role: "group", "aria-label": "What the board looks like", children: blocks.map((kind, i) => /* @__PURE__ */ jsx91(
+  return /* @__PURE__ */ jsx100("div", { className: "hb-pr-sketch", role: "group", "aria-label": "What the board looks like", children: blocks.map((kind, i) => /* @__PURE__ */ jsx100(
     "div",
     {
       className: "hb-pr-sb",
@@ -15034,14 +19688,14 @@ function Sketch({ blocks }) {
       "data-name": blockName(kind),
       role: "img",
       "aria-label": blockName(kind),
-      children: SHAPES2[kind]?.() ?? /* @__PURE__ */ jsx91("div", { className: "hb-pr-sk-tbl", children: bars(2) })
+      children: SHAPES2[kind]?.() ?? /* @__PURE__ */ jsx100("div", { className: "hb-pr-sk-tbl", children: bars(2) })
     },
     `${i}:${kind}`
   )) });
 }
 
 // src/prompts/PromptList.tsx
-import { Fragment as Fragment35, jsx as jsx92, jsxs as jsxs80 } from "react/jsx-runtime";
+import { Fragment as Fragment40, jsx as jsx101, jsxs as jsxs88 } from "react/jsx-runtime";
 var HOVER_MS = 120;
 var MAX_PROMPTS = 50;
 var MAX_CHARS = 2e3;
@@ -15055,31 +19709,31 @@ var meta = (item) => [
   item.index !== void 0 ? "saved by you" : ""
 ].filter(Boolean).join(" \xB7 ");
 function filledText(text, values) {
-  return splitBlanks(text).map((part, i) => i % 2 ? /* @__PURE__ */ jsx92("span", { className: "hb-pr-blank", children: own(values, part)?.trim() || part }, i) : part);
+  return splitBlanks(text).map((part2, i) => i % 2 ? /* @__PURE__ */ jsx101("span", { className: "hb-pr-blank", children: own(values, part2)?.trim() || part2 }, i) : part2);
 }
 function PromptList({ store: store2, onClose, narrow = false, onePane = narrow }) {
-  const { fill } = useContext47(BlockActions);
-  const [lists, setLists] = useState42(null);
-  const [loadError, setLoadError] = useState42(null);
-  const [tab, setTab] = useState42("recipes");
-  const [sel, setSel] = useState42(0);
-  const [detail, setDetail] = useState42(false);
-  const [editing, setEditing] = useState42(null);
-  const [confirming, setConfirming] = useState42(false);
-  const [saving, setSaving] = useState42(false);
-  const [error, setError] = useState42(null);
-  const [values, setValues] = useState42({});
-  const root = useRef31(null);
-  const listBox = useRef31(null);
-  const box = useRef31(null);
-  const screenRef = useRef31(null);
-  const keyed = useRef31(false);
-  const hoverTimer = useRef31(void 0);
-  useEffect18(() => () => {
+  const { fill } = useContext52(BlockActions);
+  const [lists, setLists] = useState52(null);
+  const [loadError, setLoadError] = useState52(null);
+  const [tab, setTab] = useState52("recipes");
+  const [sel, setSel] = useState52(0);
+  const [detail, setDetail] = useState52(false);
+  const [editing, setEditing] = useState52(null);
+  const [confirming, setConfirming] = useState52(false);
+  const [saving, setSaving] = useState52(false);
+  const [error, setError] = useState52(null);
+  const [values, setValues] = useState52({});
+  const root = useRef40(null);
+  const listBox = useRef40(null);
+  const box = useRef40(null);
+  const screenRef = useRef40(null);
+  const keyed = useRef40(false);
+  const hoverTimer = useRef40(void 0);
+  useEffect26(() => () => {
     if (hoverTimer.current) clearTimeout(hoverTimer.current);
   }, []);
-  const uid = useId9();
-  useEffect18(() => {
+  const uid = useId12();
+  useEffect26(() => {
     let live = true;
     store2.load().then((got) => {
       if (!live) return;
@@ -15091,13 +19745,13 @@ function PromptList({ store: store2, onClose, narrow = false, onePane = narrow }
     };
   }, [store2]);
   const loaded = lists !== null;
-  useEffect18(() => {
+  useEffect26(() => {
     if (!loaded || narrow) return;
     const at3 = document.activeElement;
     if (!at3 || at3 === document.body || at3 === root.current?.parentElement) listBox.current?.focus({ preventScroll: true });
   }, [loaded, narrow]);
   const isEditing = editing !== null;
-  useEffect18(() => {
+  useEffect26(() => {
     if (isEditing) box.current?.focus();
   }, [isEditing]);
   const mine = lists?.mine ?? [];
@@ -15105,13 +19759,13 @@ function PromptList({ store: store2, onClose, narrow = false, onePane = narrow }
   const at2 = Math.min(sel, items.length - 1);
   const current = at2 >= 0 ? items[at2] : void 0;
   const showDetail = onePane && detail && current !== void 0 && !editing;
-  const wasDetail = useRef31(false);
-  useEffect18(() => {
+  const wasDetail = useRef40(false);
+  useEffect26(() => {
     if (showDetail) screenRef.current?.focus({ preventScroll: true });
     else if (wasDetail.current && !editing) listBox.current?.focus({ preventScroll: true });
     wasDetail.current = showDetail;
   }, [showDetail, editing]);
-  useEffect18(() => {
+  useEffect26(() => {
     if (!keyed.current) return;
     keyed.current = false;
     listBox.current?.querySelector("[aria-selected='true']")?.scrollIntoView?.({ block: "nearest" });
@@ -15142,7 +19796,7 @@ function PromptList({ store: store2, onClose, narrow = false, onePane = narrow }
       setSaving(false);
     }
   };
-  const draft = useRef31(editing);
+  const draft = useRef40(editing);
   draft.current = editing;
   const save = async () => {
     if (!editing || !editing.text.trim()) return;
@@ -15221,10 +19875,10 @@ function PromptList({ store: store2, onClose, narrow = false, onePane = narrow }
     }
   };
   const full = mine.length >= MAX_PROMPTS;
-  const errorLine = error && /* @__PURE__ */ jsx92("div", { className: "hb-pr-error", role: "alert", children: error });
-  const head = /* @__PURE__ */ jsxs80("div", { className: "hb-pr-tabs", children: [
-    /* @__PURE__ */ jsxs80("span", { className: "hb-pr-tablist", role: "tablist", children: [
-      /* @__PURE__ */ jsx92(
+  const errorLine = error && /* @__PURE__ */ jsx101("div", { className: "hb-pr-error", role: "alert", children: error });
+  const head = /* @__PURE__ */ jsxs88("div", { className: "hb-pr-tabs", children: [
+    /* @__PURE__ */ jsxs88("span", { className: "hb-pr-tablist", role: "tablist", children: [
+      /* @__PURE__ */ jsx101(
         "button",
         {
           type: "button",
@@ -15235,7 +19889,7 @@ function PromptList({ store: store2, onClose, narrow = false, onePane = narrow }
           children: "Recipes"
         }
       ),
-      /* @__PURE__ */ jsxs80(
+      /* @__PURE__ */ jsxs88(
         "button",
         {
           type: "button",
@@ -15245,13 +19899,13 @@ function PromptList({ store: store2, onClose, narrow = false, onePane = narrow }
           onClick: () => switchTab("mine"),
           children: [
             "My prompts",
-            mine.length > 0 ? /* @__PURE__ */ jsx92("span", { className: "hb-pr-count", children: mine.length }) : null
+            mine.length > 0 ? /* @__PURE__ */ jsx101("span", { className: "hb-pr-count", children: mine.length }) : null
           ]
         }
       )
     ] }),
-    /* @__PURE__ */ jsx92("span", { className: "hb-pr-grow" }),
-    /* @__PURE__ */ jsx92(
+    /* @__PURE__ */ jsx101("span", { className: "hb-pr-grow" }),
+    /* @__PURE__ */ jsx101(
       "button",
       {
         type: "button",
@@ -15263,17 +19917,17 @@ function PromptList({ store: store2, onClose, narrow = false, onePane = narrow }
         children: "+"
       }
     ),
-    narrow && /* @__PURE__ */ jsx92("button", { type: "button", className: "hb-pr-icon", "aria-label": "Close", onClick: () => onClose(true), children: "\u2715" })
+    narrow && /* @__PURE__ */ jsx101("button", { type: "button", className: "hb-pr-icon", "aria-label": "Close", onClick: () => onClose(true), children: "\u2715" })
   ] });
   const pointAt = (i) => {
     if (hoverTimer.current) clearTimeout(hoverTimer.current);
     hoverTimer.current = i === null || i === at2 ? void 0 : setTimeout(() => choose(i), HOVER_MS);
   };
   const lit = editing?.index === null ? -1 : at2;
-  const rows = loadError ? /* @__PURE__ */ jsx92("div", { className: "hb-pr-empty", children: loadError }) : !lists ? /* @__PURE__ */ jsx92("div", { className: "hb-pr-empty", children: "Loading\u2026" }) : items.length === 0 ? /* @__PURE__ */ jsxs80("div", { className: "hb-pr-empty", children: [
+  const rows = loadError ? /* @__PURE__ */ jsx101("div", { className: "hb-pr-empty", children: loadError }) : !lists ? /* @__PURE__ */ jsx101("div", { className: "hb-pr-empty", children: "Loading\u2026" }) : items.length === 0 ? /* @__PURE__ */ jsxs88("div", { className: "hb-pr-empty", children: [
     "Nothing saved yet. Paste a prompt you like and it stays here.",
-    /* @__PURE__ */ jsx92("div", { children: /* @__PURE__ */ jsx92("button", { type: "button", className: "hb-pr-btn", onClick: startNew, children: "+ New prompt" }) })
-  ] }) : /* @__PURE__ */ jsx92(
+    /* @__PURE__ */ jsx101("div", { children: /* @__PURE__ */ jsx101("button", { type: "button", className: "hb-pr-btn", onClick: startNew, children: "+ New prompt" }) })
+  ] }) : /* @__PURE__ */ jsx101(
     "div",
     {
       ref: listBox,
@@ -15284,7 +19938,7 @@ function PromptList({ store: store2, onClose, narrow = false, onePane = narrow }
       "aria-activedescendant": lit >= 0 ? `${uid}-${lit}` : void 0,
       onKeyDown: onListKey,
       onMouseLeave: () => pointAt(null),
-      children: items.map((item, i) => /* @__PURE__ */ jsxs80(
+      children: items.map((item, i) => /* @__PURE__ */ jsxs88(
         "div",
         {
           id: `${uid}-${i}`,
@@ -15302,10 +19956,10 @@ function PromptList({ store: store2, onClose, narrow = false, onePane = narrow }
             if (!onePane) use(item);
           },
           children: [
-            /* @__PURE__ */ jsx92("span", { className: "hb-pr-glyph-box", "aria-hidden": "true", children: item.glyph }),
-            /* @__PURE__ */ jsxs80("span", { className: "hb-pr-rowtext", children: [
-              /* @__PURE__ */ jsx92("span", { className: "hb-pr-title", children: item.title }),
-              /* @__PURE__ */ jsx92("span", { className: "hb-pr-sub", children: blocksLine(item) })
+            /* @__PURE__ */ jsx101("span", { className: "hb-pr-glyph-box", "aria-hidden": "true", children: item.glyph }),
+            /* @__PURE__ */ jsxs88("span", { className: "hb-pr-rowtext", children: [
+              /* @__PURE__ */ jsx101("span", { className: "hb-pr-title", children: item.title }),
+              /* @__PURE__ */ jsx101("span", { className: "hb-pr-sub", children: blocksLine(item) })
             ] })
           ]
         },
@@ -15316,13 +19970,13 @@ function PromptList({ store: store2, onClose, narrow = false, onePane = narrow }
   const preview = (item) => {
     const vals = valuesOf(item);
     const words = blanks(item.text);
-    return /* @__PURE__ */ jsxs80(Fragment35, { children: [
-      words.length > 0 && /* @__PURE__ */ jsx92("div", { className: "hb-pr-fields", children: words.map((word) => {
+    return /* @__PURE__ */ jsxs88(Fragment40, { children: [
+      words.length > 0 && /* @__PURE__ */ jsx101("div", { className: "hb-pr-fields", children: words.map((word) => {
         const label2 = own(item.fields, word);
         const value = own(vals, word) ?? word;
-        return /* @__PURE__ */ jsxs80("label", { className: "hb-pr-field", children: [
-          label2 && /* @__PURE__ */ jsx92("span", { className: "hb-pr-flabel", children: label2 }),
-          /* @__PURE__ */ jsx92(
+        return /* @__PURE__ */ jsxs88("label", { className: "hb-pr-field", children: [
+          label2 && /* @__PURE__ */ jsx101("span", { className: "hb-pr-flabel", children: label2 }),
+          /* @__PURE__ */ jsx101(
             "input",
             {
               "aria-label": label2 || word,
@@ -15340,18 +19994,18 @@ function PromptList({ store: store2, onClose, narrow = false, onePane = narrow }
           )
         ] }, word);
       }) }),
-      /* @__PURE__ */ jsx92(Sketch, { blocks: item.blocks }),
-      /* @__PURE__ */ jsxs80("details", { className: "hb-pr-fold", children: [
-        /* @__PURE__ */ jsx92("summary", { children: "Full prompt" }),
-        /* @__PURE__ */ jsx92("div", { className: "hb-pr-full", children: filledText(item.text, vals) })
+      /* @__PURE__ */ jsx101(Sketch, { blocks: item.blocks }),
+      /* @__PURE__ */ jsxs88("details", { className: "hb-pr-fold", children: [
+        /* @__PURE__ */ jsx101("summary", { children: "Full prompt" }),
+        /* @__PURE__ */ jsx101("div", { className: "hb-pr-full", children: filledText(item.text, vals) })
       ] })
     ] });
   };
-  const bar = (item) => /* @__PURE__ */ jsx92("div", { className: "hb-pr-bar", children: confirming && item.index !== void 0 ? /* @__PURE__ */ jsxs80(Fragment35, { children: [
-    /* @__PURE__ */ jsx92("span", { className: "hb-pr-ask", children: "Delete this prompt?" }),
-    /* @__PURE__ */ jsx92("span", { className: "hb-pr-grow" }),
-    /* @__PURE__ */ jsx92("button", { type: "button", className: "hb-pr-btn", disabled: saving, onClick: () => setConfirming(false), children: "Keep" }),
-    /* @__PURE__ */ jsx92(
+  const bar = (item) => /* @__PURE__ */ jsx101("div", { className: "hb-pr-bar", children: confirming && item.index !== void 0 ? /* @__PURE__ */ jsxs88(Fragment40, { children: [
+    /* @__PURE__ */ jsx101("span", { className: "hb-pr-ask", children: "Delete this prompt?" }),
+    /* @__PURE__ */ jsx101("span", { className: "hb-pr-grow" }),
+    /* @__PURE__ */ jsx101("button", { type: "button", className: "hb-pr-btn", disabled: saving, onClick: () => setConfirming(false), children: "Keep" }),
+    /* @__PURE__ */ jsx101(
       "button",
       {
         type: "button",
@@ -15361,8 +20015,8 @@ function PromptList({ store: store2, onClose, narrow = false, onePane = narrow }
         children: "Delete"
       }
     )
-  ] }) : /* @__PURE__ */ jsxs80(Fragment35, { children: [
-    item.index === void 0 ? /* @__PURE__ */ jsx92(
+  ] }) : /* @__PURE__ */ jsxs88(Fragment40, { children: [
+    item.index === void 0 ? /* @__PURE__ */ jsx101(
       "button",
       {
         type: "button",
@@ -15372,32 +20026,32 @@ function PromptList({ store: store2, onClose, narrow = false, onePane = narrow }
         onClick: () => void saveCopy(item),
         children: "Save a copy"
       }
-    ) : /* @__PURE__ */ jsxs80(Fragment35, { children: [
-      /* @__PURE__ */ jsx92("button", { type: "button", className: "hb-pr-btn", disabled: saving, onClick: () => startEdit(item), children: "Edit" }),
-      /* @__PURE__ */ jsx92("button", { type: "button", className: "hb-pr-btn", disabled: saving, onClick: () => setConfirming(true), children: "Delete" })
+    ) : /* @__PURE__ */ jsxs88(Fragment40, { children: [
+      /* @__PURE__ */ jsx101("button", { type: "button", className: "hb-pr-btn", disabled: saving, onClick: () => startEdit(item), children: "Edit" }),
+      /* @__PURE__ */ jsx101("button", { type: "button", className: "hb-pr-btn", disabled: saving, onClick: () => setConfirming(true), children: "Delete" })
     ] }),
-    /* @__PURE__ */ jsx92("span", { className: "hb-pr-grow" }),
-    /* @__PURE__ */ jsxs80("button", { type: "button", className: "hb-pr-btn hb-pr-primary hb-pr-use", onClick: () => use(item), children: [
+    /* @__PURE__ */ jsx101("span", { className: "hb-pr-grow" }),
+    /* @__PURE__ */ jsxs88("button", { type: "button", className: "hb-pr-btn hb-pr-primary hb-pr-use", onClick: () => use(item), children: [
       "Use prompt",
-      !onePane && /* @__PURE__ */ jsx92("kbd", { "aria-hidden": "true", children: "\u21B5" })
+      !onePane && /* @__PURE__ */ jsx101("kbd", { "aria-hidden": "true", children: "\u21B5" })
     ] })
   ] }) });
   const paste = (() => {
     if (!editing) return null;
     const canSave = Boolean(editing.text.trim()) && !saving;
     const title = editing.index === null ? "New prompt" : "Edit prompt";
-    const cancelBtn = /* @__PURE__ */ jsx92("button", { type: "button", className: "hb-pr-btn", onClick: cancel, children: "Cancel" });
-    const saveBtn = /* @__PURE__ */ jsx92("button", { type: "button", className: "hb-pr-btn hb-pr-primary", disabled: !canSave, onClick: () => void save(), children: "Save" });
-    return /* @__PURE__ */ jsxs80("div", { className: "hb-pr-paste", children: [
-      /* @__PURE__ */ jsxs80("div", { className: "hb-pr-addhead", children: [
+    const cancelBtn = /* @__PURE__ */ jsx101("button", { type: "button", className: "hb-pr-btn", onClick: cancel, children: "Cancel" });
+    const saveBtn = /* @__PURE__ */ jsx101("button", { type: "button", className: "hb-pr-btn hb-pr-primary", disabled: !canSave, onClick: () => void save(), children: "Save" });
+    return /* @__PURE__ */ jsxs88("div", { className: "hb-pr-paste", children: [
+      /* @__PURE__ */ jsxs88("div", { className: "hb-pr-addhead", children: [
         narrow && cancelBtn,
-        /* @__PURE__ */ jsxs80("span", { className: "hb-pr-phead", children: [
-          /* @__PURE__ */ jsx92("b", { children: title }),
-          !narrow && /* @__PURE__ */ jsx92("span", { children: "Put the parts you change in [brackets]" })
+        /* @__PURE__ */ jsxs88("span", { className: "hb-pr-phead", children: [
+          /* @__PURE__ */ jsx101("b", { children: title }),
+          !narrow && /* @__PURE__ */ jsx101("span", { children: "Put the parts you change in [brackets]" })
         ] }),
         narrow && saveBtn
       ] }),
-      /* @__PURE__ */ jsx92(
+      /* @__PURE__ */ jsx101(
         "textarea",
         {
           ref: box,
@@ -15411,11 +20065,11 @@ function PromptList({ store: store2, onClose, narrow = false, onePane = narrow }
         }
       ),
       errorLine,
-      !narrow && /* @__PURE__ */ jsxs80("div", { className: "hb-pr-bar", children: [
-        /* @__PURE__ */ jsxs80("span", { className: "hb-pr-hint", children: [
-          /* @__PURE__ */ jsx92("kbd", { children: "\u2318\u21B5" }),
+      !narrow && /* @__PURE__ */ jsxs88("div", { className: "hb-pr-bar", children: [
+        /* @__PURE__ */ jsxs88("span", { className: "hb-pr-hint", children: [
+          /* @__PURE__ */ jsx101("kbd", { children: "\u2318\u21B5" }),
           " saves \xB7 ",
-          /* @__PURE__ */ jsx92("kbd", { children: "Esc" }),
+          /* @__PURE__ */ jsx101("kbd", { children: "Esc" }),
           " goes back"
         ] }),
         cancelBtn,
@@ -15426,15 +20080,15 @@ function PromptList({ store: store2, onClose, narrow = false, onePane = narrow }
   const cls = `hb-prompts${narrow ? " hb-pr-narrow" : ""}${onePane ? " hb-pr-onepane" : " hb-pr-split"}`;
   if (onePane) {
     const covered = Boolean(editing) || showDetail;
-    return /* @__PURE__ */ jsxs80("div", { ref: root, className: cls, children: [
-      /* @__PURE__ */ jsxs80("div", { className: "hb-pr-under", inert: covered, "aria-hidden": covered || void 0, children: [
+    return /* @__PURE__ */ jsxs88("div", { ref: root, className: cls, children: [
+      /* @__PURE__ */ jsxs88("div", { className: "hb-pr-under", inert: covered, "aria-hidden": covered || void 0, children: [
         head,
         rows,
         !covered && errorLine
       ] }),
-      editing ? /* @__PURE__ */ jsx92("div", { className: "hb-pr-screen", children: paste }) : showDetail && current ? /* @__PURE__ */ jsxs80("div", { ref: screenRef, className: "hb-pr-screen", role: "group", "aria-label": current.title, tabIndex: -1, children: [
-        /* @__PURE__ */ jsxs80("div", { className: "hb-pr-dhead", children: [
-          /* @__PURE__ */ jsx92(
+      editing ? /* @__PURE__ */ jsx101("div", { className: "hb-pr-screen", children: paste }) : showDetail && current ? /* @__PURE__ */ jsxs88("div", { ref: screenRef, className: "hb-pr-screen", role: "group", "aria-label": current.title, tabIndex: -1, children: [
+        /* @__PURE__ */ jsxs88("div", { className: "hb-pr-dhead", children: [
+          /* @__PURE__ */ jsx101(
             "button",
             {
               type: "button",
@@ -15448,12 +20102,12 @@ function PromptList({ store: store2, onClose, narrow = false, onePane = narrow }
               children: "\u2039"
             }
           ),
-          /* @__PURE__ */ jsxs80("span", { className: "hb-pr-phead", children: [
-            /* @__PURE__ */ jsx92("b", { children: current.title }),
-            /* @__PURE__ */ jsx92("span", { children: meta(current) })
+          /* @__PURE__ */ jsxs88("span", { className: "hb-pr-phead", children: [
+            /* @__PURE__ */ jsx101("b", { children: current.title }),
+            /* @__PURE__ */ jsx101("span", { children: meta(current) })
           ] })
         ] }),
-        /* @__PURE__ */ jsxs80("div", { className: "hb-pr-scroll", children: [
+        /* @__PURE__ */ jsxs88("div", { className: "hb-pr-scroll", children: [
           preview(current),
           errorLine
         ] }),
@@ -15461,21 +20115,21 @@ function PromptList({ store: store2, onClose, narrow = false, onePane = narrow }
       ] }) : null
     ] });
   }
-  return /* @__PURE__ */ jsxs80("div", { ref: root, className: cls, children: [
+  return /* @__PURE__ */ jsxs88("div", { ref: root, className: cls, children: [
     head,
-    /* @__PURE__ */ jsxs80("div", { className: "hb-pr-body", children: [
-      /* @__PURE__ */ jsx92("div", { className: "hb-pr-left", children: rows }),
-      /* @__PURE__ */ jsx92("div", { className: "hb-pr-pane", children: paste ?? (current ? /* @__PURE__ */ jsxs80(Fragment35, { children: [
-        /* @__PURE__ */ jsxs80("div", { className: "hb-pr-scroll", children: [
-          /* @__PURE__ */ jsxs80("div", { className: "hb-pr-phead", children: [
-            /* @__PURE__ */ jsx92("b", { children: current.title }),
-            /* @__PURE__ */ jsx92("span", { children: meta(current) })
+    /* @__PURE__ */ jsxs88("div", { className: "hb-pr-body", children: [
+      /* @__PURE__ */ jsx101("div", { className: "hb-pr-left", children: rows }),
+      /* @__PURE__ */ jsx101("div", { className: "hb-pr-pane", children: paste ?? (current ? /* @__PURE__ */ jsxs88(Fragment40, { children: [
+        /* @__PURE__ */ jsxs88("div", { className: "hb-pr-scroll", children: [
+          /* @__PURE__ */ jsxs88("div", { className: "hb-pr-phead", children: [
+            /* @__PURE__ */ jsx101("b", { children: current.title }),
+            /* @__PURE__ */ jsx101("span", { children: meta(current) })
           ] }),
           preview(current),
           errorLine
         ] }),
         bar(current)
-      ] }) : lists && !loadError ? /* @__PURE__ */ jsx92("div", { className: "hb-pr-empty", children: "Your saved prompts show here, with their blanks as fields." }) : null) })
+      ] }) : lists && !loadError ? /* @__PURE__ */ jsx101("div", { className: "hb-pr-empty", children: "Your saved prompts show here, with their blanks as fields." }) : null) })
     ] })
   ] });
 }
@@ -15557,14 +20211,14 @@ function installTouchTaps(root) {
 }
 
 // src/prompts/PromptButton.tsx
-import { jsx as jsx93, jsxs as jsxs81 } from "react/jsx-runtime";
+import { jsx as jsx102, jsxs as jsxs89 } from "react/jsx-runtime";
 var GAP3 = 8;
 var SPIN_MS = 1e3;
 var WIDTH = 640;
 var HEIGHT2 = 440;
 var TWO_PANES = 560;
 function useNarrow(viewport) {
-  const follow = useCallback7(
+  const follow = useCallback8(
     (fn) => (viewport?.listen ?? viewport?.subscribe)?.call(viewport, fn) ?? (() => {
     }),
     [viewport]
@@ -15582,32 +20236,32 @@ function pin(el, x, y) {
 function PromptButton({ store: store2, fill, viewport, spin, layer: Layer }) {
   const narrow = useNarrow(viewport);
   const paged = narrow && Boolean(Layer);
-  const [open, setOpen] = useState43(false);
-  const [spinning, setSpinning] = useState43(() => spin?.() ?? false);
-  const [again, setAgain] = useState43(false);
-  const [onePane, setOnePane] = useState43(false);
-  const button = useRef32(null);
-  const panel = useRef32(null);
-  const scrim = useRef32(null);
-  const anchor = useRef32(null);
+  const [open, setOpen] = useState53(false);
+  const [spinning, setSpinning] = useState53(() => spin?.() ?? false);
+  const [again, setAgain] = useState53(false);
+  const [onePane, setOnePane] = useState53(false);
+  const button = useRef41(null);
+  const panel = useRef41(null);
+  const scrim = useRef41(null);
+  const anchor = useRef41(null);
   const actions = { send: async () => "nowhere", fill };
-  useEffect19(() => {
+  useEffect27(() => {
     if (!spinning) return;
     const done = setTimeout(() => setSpinning(false), SPIN_MS);
     return () => clearTimeout(done);
   }, [spinning, again]);
-  useEffect19(() => anchor.current ? installTouchTaps(anchor.current) : void 0, []);
+  useEffect27(() => anchor.current ? installTouchTaps(anchor.current) : void 0, []);
   const close = (refocus = false) => {
     setOpen(false);
     if (refocus) button.current?.focus();
   };
-  const pagedRef = useCallback7((el) => {
+  const pagedRef = useCallback8((el) => {
     panel.current = el;
     return el ? installTouchTaps(el) : void 0;
   }, []);
-  useLayoutEffect15(() => {
+  useLayoutEffect20(() => {
     if (!open || paged || !panel.current) return;
-    const place2 = () => {
+    const place3 = () => {
       const el = panel.current;
       if (!el) return;
       if (narrow) {
@@ -15623,12 +20277,12 @@ function PromptButton({ store: store2, fill, viewport, spin, layer: Layer }) {
       setOnePane(width < TWO_PANES);
       pin(el, Math.max(GAP3, Math.min(b.right - width, window.innerWidth - width - GAP3)), b.top - GAP3);
     };
-    place2();
+    place3();
     panel.current.focus({ preventScroll: true });
-    window.addEventListener("resize", place2);
-    return () => window.removeEventListener("resize", place2);
+    window.addEventListener("resize", place3);
+    return () => window.removeEventListener("resize", place3);
   }, [open, narrow, paged]);
-  useEffect19(() => {
+  useEffect27(() => {
     if (!open) return;
     const outside = (e) => {
       const t = e.target;
@@ -15645,12 +20299,12 @@ function PromptButton({ store: store2, fill, viewport, spin, layer: Layer }) {
       document.removeEventListener("keydown", esc2);
     };
   }, [open]);
-  const list = /* @__PURE__ */ jsx93(BlockActions.Provider, { value: actions, children: /* @__PURE__ */ jsx93(PromptList, { store: store2, narrow, onePane: narrow || onePane, onClose: (refocus) => close(refocus) }) });
+  const list = /* @__PURE__ */ jsx102(BlockActions.Provider, { value: actions, children: /* @__PURE__ */ jsx102(PromptList, { store: store2, narrow, onePane: narrow || onePane, onClose: (refocus) => close(refocus) }) });
   return (
     // Hermes wraps the chat in a menu that opens on a 0.7s touch hold or a right click. To React the sheet sits in
     // the message box, wherever it is drawn, so a still finger on the ✦ or in the sheet opened that menu unseen, and
     // it took the next tap, which closed the sheet. A finger's press and a right click stop here; a mouse press goes on.
-    /* @__PURE__ */ jsxs81(
+    /* @__PURE__ */ jsxs89(
       "span",
       {
         ref: anchor,
@@ -15660,7 +20314,7 @@ function PromptButton({ store: store2, fill, viewport, spin, layer: Layer }) {
         },
         onContextMenu: (e) => e.stopPropagation(),
         children: [
-          /* @__PURE__ */ jsx93(
+          /* @__PURE__ */ jsx102(
             "button",
             {
               ref: button,
@@ -15675,7 +20329,7 @@ function PromptButton({ store: store2, fill, viewport, spin, layer: Layer }) {
                 if (spinning) setAgain((was) => !was);
                 setSpinning(true);
               },
-              children: /* @__PURE__ */ jsxs81(
+              children: /* @__PURE__ */ jsxs89(
                 "svg",
                 {
                   className: spinning ? `hb-pr-glyph hb-pr-spin${again ? " hb-pr-again" : ""}` : "hb-pr-glyph",
@@ -15683,14 +20337,14 @@ function PromptButton({ store: store2, fill, viewport, spin, layer: Layer }) {
                   "aria-hidden": "true",
                   onAnimationEnd: () => setSpinning(false),
                   children: [
-                    /* @__PURE__ */ jsx93("path", { d: "M8 1.2c.4 3.3 1.5 4.4 4.8 4.8-3.3.4-4.4 1.5-4.8 4.8-.4-3.3-1.5-4.4-4.8-4.8 3.3-.4 4.4-1.5 4.8-4.8z" }),
-                    /* @__PURE__ */ jsx93("path", { d: "M12.8 10.2c.2 1.4.7 1.9 2.1 2.1-1.4.2-1.9.7-2.1 2.1-.2-1.4-.7-1.9-2.1-2.1 1.4-.2 1.9-.7 2.1-2.1z" })
+                    /* @__PURE__ */ jsx102("path", { d: "M8 1.2c.4 3.3 1.5 4.4 4.8 4.8-3.3.4-4.4 1.5-4.8 4.8-.4-3.3-1.5-4.4-4.8-4.8 3.3-.4 4.4-1.5 4.8-4.8z" }),
+                    /* @__PURE__ */ jsx102("path", { d: "M12.8 10.2c.2 1.4.7 1.9 2.1 2.1-1.4.2-1.9.7-2.1 2.1-.2-1.4-.7-1.9-2.1-2.1 1.4-.2 1.9-.7 2.1-2.1z" })
                   ]
                 }
               )
             }
           ),
-          open && paged && Layer && /* @__PURE__ */ jsx93(Layer, { label: "Prompt ideas", onClose: () => close(true), children: /* @__PURE__ */ jsx93(
+          open && paged && Layer && /* @__PURE__ */ jsx102(Layer, { label: "Prompt ideas", onClose: () => close(true), children: /* @__PURE__ */ jsx102(
             "div",
             {
               ref: pagedRef,
@@ -15700,8 +20354,8 @@ function PromptButton({ store: store2, fill, viewport, spin, layer: Layer }) {
               children: list
             }
           ) }),
-          open && narrow && !paged && /* @__PURE__ */ jsx93("div", { ref: scrim, className: "hb-pr-scrim", onClick: () => close() }),
-          open && !paged && /* @__PURE__ */ jsx93(
+          open && narrow && !paged && /* @__PURE__ */ jsx102("div", { ref: scrim, className: "hb-pr-scrim", onClick: () => close() }),
+          open && !paged && /* @__PURE__ */ jsx102(
             "div",
             {
               ref: panel,
@@ -15725,7 +20379,7 @@ function PromptButton({ store: store2, fill, viewport, spin, layer: Layer }) {
 }
 
 // src/prompts/register.tsx
-import { jsx as jsx94 } from "react/jsx-runtime";
+import { jsx as jsx103 } from "react/jsx-runtime";
 var PROMPTS_AREA = "composer.actions";
 var SPIN_SEEN_KEY = "promptButtonSpinSeen";
 function registerPrompts(ctx, { fill, viewport, layer }) {
@@ -15757,12 +20411,12 @@ function registerPrompts(ctx, { fill, viewport, layer }) {
     id: "hermes-genui-prompts",
     area: PROMPTS_AREA,
     title: "Prompt ideas",
-    render: () => /* @__PURE__ */ jsx94(PromptSlot, { store: store2, fill, viewport, spin: takeSpin, layer })
+    render: () => /* @__PURE__ */ jsx103(PromptSlot, { store: store2, fill, viewport, spin: takeSpin, layer })
   });
 }
 function PromptSlot({ store: store2, ...rest }) {
-  const [shown, setShown] = useState44(null);
-  useEffect20(() => {
+  const [shown, setShown] = useState54(null);
+  useEffect28(() => {
     let live = true;
     store2.load().then(
       (lists) => {
@@ -15776,7 +20430,7 @@ function PromptSlot({ store: store2, ...rest }) {
       live = false;
     };
   }, [store2]);
-  return shown ? /* @__PURE__ */ jsx94(PromptButton, { store: store2, ...rest }) : null;
+  return shown ? /* @__PURE__ */ jsx103(PromptButton, { store: store2, ...rest }) : null;
 }
 
 // src/styles/tokens.css
@@ -15969,7 +20623,7 @@ var tokens_default = `/* Hermes GenUI: every class starts with hb- so nothing le
 `;
 
 // src/styles/shared.css
-var shared_default = "/* Pieces several blocks share: cards, chips, pill buttons and the motion they use. */\n/* A block that threw while drawing: a quiet one-line note in its place (core/Blocks.tsx). */\n/* :is(.hb-blocks, .hb-tag) p.x outranks the Desktop rule font-size: inherit on every p, li, blockquote and pre\n   in a reply (0,2,0), so a block keeps its own paragraph size there; .x alone still draws it anywhere else. */\n.hb-block-failed, :is(.hb-blocks, .hb-tag) p.hb-block-failed {\n  margin: 0;\n  font-size: calc(12 * var(--hb-px, 1px));\n  line-height: calc(18 * var(--hb-px, 1px));\n  color: var(--hb-muted);\n}\n/* Cards */\n.hb-card {\n  background: var(--hb-card);\n  border: 1px solid var(--hb-line);\n  border-radius: 16px;\n  padding: 14px 16px;\n}\n.hb-card-title {\n  font-size: calc(16 * var(--hb-px, 1px));\n  line-height: calc(22 * var(--hb-px, 1px));\n  font-weight: 700;\n  letter-spacing: -0.01em;\n}\n/* Chips */\n.hb-chip {\n  display: inline-flex;\n  align-items: center;\n  align-self: flex-start;\n  gap: 4px;\n  padding: 2px 9px;\n  border-radius: 999px;\n  font-size: calc(12 * var(--hb-px, 1px));\n  font-weight: 600;\n  line-height: calc(18 * var(--hb-px, 1px));\n  font-variant-numeric: tabular-nums;\n  white-space: nowrap;\n}\n.hb-chip-soft { background: var(--hb-accent-soft); color: var(--hb-accent-ink); }\n.hb-chip-good { background: color-mix(in srgb, var(--hb-good) 14%, transparent); color: var(--hb-good); }\n.hb-chip-warn { background: color-mix(in srgb, var(--hb-warn) 13%, transparent); color: var(--hb-warn); }\n.hb-chip-plain { background: var(--hb-well); color: var(--hb-ink-2); }\n/* Pill buttons that act (actions, button, a form's Send): soft for buttons in a reply, solid for a form's Send. */\n.hb-pill {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  min-height: 36px;\n  max-width: 100%;\n  padding: 7px 14px;\n  border: 0;\n  border-radius: 999px;\n  background: var(--hb-accent-soft);\n  color: var(--hb-accent-ink);\n  font: inherit;\n  font-size: calc(13.5 * var(--hb-px, 1px));\n  font-weight: 600;\n  line-height: calc(18 * var(--hb-px, 1px));\n  text-align: left;\n  text-decoration: none;\n  cursor: pointer;\n  transition: background 0.15s ease, transform 0.1s var(--hb-ease-out);\n}\n.hb-pill svg { flex: none; }\n.hb-pill:hover { background: color-mix(in srgb, var(--hb-accent) 22%, transparent); }\n.hb-pill:active { transform: scale(0.97); }\n.hb-pill:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; }\n.hb-pill-solid { background: var(--hb-accent); color: var(--hb-on-accent); }\n.hb-pill-solid:hover { background: color-mix(in srgb, var(--hb-accent) 86%, #000); }\n.hb-pill:disabled { opacity: 0.45; cursor: default; transform: none; }\n.hb-pill-solid:disabled:hover { background: var(--hb-accent); }\n/* Motion: a panel appearing (section, tabs, photo overlay) and a bar growing (bar, progress). */\n.hb-appear { animation: hb-appear 0.22s var(--hb-ease-out); }\n@keyframes hb-appear { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }\n@keyframes hb-grow { from { transform: scaleX(0); } }\n@media (prefers-reduced-motion: reduce) {\n  .hb-pill { transition: none; }\n  .hb-appear { animation: none; }\n}\n";
+var shared_default = "/* Pieces several blocks share: cards, chips, pill buttons and the motion they use. */\n/* A block that threw while drawing: a quiet one-line note in its place (core/Blocks.tsx). */\n/* :is(.hb-blocks, .hb-tag) p.x outranks the Desktop rule font-size: inherit on every p, li, blockquote and pre\n   in a reply (0,2,0), so a block keeps its own paragraph size there; .x alone still draws it anywhere else. */\n.hb-block-failed, :is(.hb-blocks, .hb-tag) p.hb-block-failed {\n  margin: 0;\n  font-size: calc(12 * var(--hb-px, 1px));\n  line-height: calc(18 * var(--hb-px, 1px));\n  color: var(--hb-muted);\n}\n/* What Hermes Desktop gives the lists, quotes, headings, table heads and links of a reply (a margin, a line at the side,\n   another weight), set back to what a browser gives them. :where() weighs nothing, so every rule of a block goes first;\n   over the host's own rules it is styles/aboveHost.ts that puts it. */\n:where(.hb-blocks, .hb-tag) :where(li) { margin-block: 0; padding-inline-start: 0; }\n:where(.hb-blocks, .hb-tag) :where(blockquote) { padding-inline-start: 0; border-inline-start: 0; }\n:where(.hb-blocks, .hb-tag) :where(h1, h2, h3, h4) { line-height: inherit; color: inherit; }\n:where(.hb-blocks, .hb-tag) :where(th) { font-weight: bold; color: inherit; }\n:where(.hb-blocks, .hb-tag) :where(a) { text-underline-offset: auto; }\n/* Cards */\n.hb-card {\n  background: var(--hb-card);\n  border: 1px solid var(--hb-line);\n  border-radius: 16px;\n  padding: 14px 16px;\n}\n.hb-card-title {\n  font-size: calc(16 * var(--hb-px, 1px));\n  line-height: calc(22 * var(--hb-px, 1px));\n  font-weight: 700;\n  letter-spacing: -0.01em;\n}\n/* Chips */\n.hb-chip {\n  display: inline-flex;\n  align-items: center;\n  align-self: flex-start;\n  gap: 4px;\n  padding: 2px 9px;\n  border-radius: 999px;\n  font-size: calc(12 * var(--hb-px, 1px));\n  font-weight: 600;\n  line-height: calc(18 * var(--hb-px, 1px));\n  font-variant-numeric: tabular-nums;\n  white-space: nowrap;\n}\n.hb-chip-soft { background: var(--hb-accent-soft); color: var(--hb-accent-ink); }\n.hb-chip-good { background: color-mix(in srgb, var(--hb-good) 14%, transparent); color: var(--hb-good); }\n.hb-chip-warn { background: color-mix(in srgb, var(--hb-warn) 13%, transparent); color: var(--hb-warn); }\n.hb-chip-plain { background: var(--hb-well); color: var(--hb-ink-2); }\n/* Pill buttons that act (actions, button, a form's Send): soft for buttons in a reply, solid for a form's Send. */\n.hb-pill {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  min-height: 36px;\n  max-width: 100%;\n  padding: 7px 14px;\n  border: 0;\n  border-radius: 999px;\n  background: var(--hb-accent-soft);\n  color: var(--hb-accent-ink);\n  font: inherit;\n  font-size: calc(13.5 * var(--hb-px, 1px));\n  font-weight: 600;\n  line-height: calc(18 * var(--hb-px, 1px));\n  text-align: left;\n  text-decoration: none;\n  cursor: pointer;\n  transition: background 0.15s ease, transform 0.1s var(--hb-ease-out);\n}\n.hb-pill svg { flex: none; }\n.hb-pill:hover { background: color-mix(in srgb, var(--hb-accent) 22%, transparent); }\n.hb-pill:active { transform: scale(0.97); }\n.hb-pill:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; }\n.hb-pill-solid { background: var(--hb-accent); color: var(--hb-on-accent); }\n.hb-pill-solid:hover { background: color-mix(in srgb, var(--hb-accent) 86%, #000); }\n.hb-pill:disabled { opacity: 0.45; cursor: default; transform: none; }\n.hb-pill-solid:disabled:hover { background: var(--hb-accent); }\n/* Motion: a panel appearing (section, tabs, photo overlay) and a bar growing (bar, progress). */\n.hb-appear { animation: hb-appear 0.22s var(--hb-ease-out); }\n@keyframes hb-appear { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }\n@keyframes hb-grow { from { transform: scaleX(0); } }\n@media (prefers-reduced-motion: reduce) {\n  .hb-pill { transition: none; }\n  .hb-appear { animation: none; }\n}\n";
 
 // src/host/blockTag.css
 var blockTag_default = `/* The block tag's own states */
@@ -16253,6 +20907,9 @@ var blockTag_default = `/* The block tag's own states */
   white-space: normal;
   overflow-wrap: anywhere;
 }
+/* While a details sheet is up (core/info/InfoSheet.tsx) the board's tools rest. A tap on a touch screen leaves the
+   board "hovered", which would light them under the sheet's dim. (After the hover rules above, so it wins.) */
+.hb-tag:has(.hb-info-sheet-layer) :is(.hb-expand, .hb-export, .hb-export-layer) { opacity: 0; pointer-events: none; }
 /* Where a tap went when it did not reach the chat (host/spoken.tsx): one quiet line under the board. It sits in the
    reply beside the board, outside .hb-blocks and .hb-tag, and is a div, not a paragraph, so the host rules for
    reply paragraphs (their font size and gap) never reach it. */
@@ -16269,7 +20926,76 @@ var source_default = ".hb-source { font-size: calc(11.5 * var(--hb-px, 1px)); co
 var callout_default = ".hb-callout strong { color: var(--hb-ink); font-weight: 650; }\n.hb-callout {\n  display: flex;\n  gap: 10px;\n  padding: 11px 14px;\n  border-radius: 14px;\n  font-size: calc(13.5 * var(--hb-px, 1px));\n  line-height: calc(19 * var(--hb-px, 1px));\n}\n.hb-callout-icon { flex: none; margin-top: 1px; }\n.hb-callout-body { min-width: 0; color: var(--hb-ink-2); }\n.hb-callout-title { font-weight: 700; color: var(--hb-ink); }\n.hb-callout-info { background: var(--hb-accent-soft); }\n.hb-callout-info .hb-callout-icon { color: var(--hb-accent-ink); }\n.hb-callout-tip { background: color-mix(in srgb, var(--hb-good) 11%, transparent); }\n.hb-callout-tip .hb-callout-icon { color: var(--hb-good); }\n.hb-callout-warn { background: color-mix(in srgb, var(--hb-warn) 10%, transparent); }\n.hb-callout-warn .hb-callout-icon { color: var(--hb-warn); }\n";
 
 // src/blocks/kpis/kpis.css
-var kpis_default = "/* Headline numbers */\n/* Cards keep a readable width (130-200px) instead of stretching across a wide chat. */\n.hb-kpis {\n  display: grid;\n  grid-template-columns: repeat(auto-fill, minmax(130px, 200px));\n  gap: 8px;\n}\n.hb-kpi { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; }\n.hb-kpi-label { font-size: calc(12 * var(--hb-px, 1px)); font-weight: 500; color: var(--hb-muted); }\n.hb-kpi-value {\n  font-size: calc(22 * var(--hb-px, 1px));\n  line-height: 1.2;\n  font-weight: 650;\n  letter-spacing: -0.01em;\n  font-variant-numeric: tabular-nums;\n  overflow-wrap: anywhere;\n}\n.hb-kpi-value-text { font-size: calc(15 * var(--hb-px, 1px)); font-weight: 700; }\n/* A value nobody measured: the words in the quiet text colour, so the card doesn't read as a figure. */\n.hb-kpi-value-empty { font-size: calc(15 * var(--hb-px, 1px)); font-weight: 600; color: var(--hb-muted); }\n.hb-kpi-change { font-size: calc(12 * var(--hb-px, 1px)); font-weight: 600; font-variant-numeric: tabular-nums; }\n.hb-kpi-up { color: var(--hb-good); }\n.hb-kpi-down { color: var(--hb-warn); }\n.hb-kpi-flat { color: var(--hb-muted); }\n/* A card where a fall is the good news (invert_tone): the two directions keep their class and swap their tone. */\n.hb-kpi-change.hb-kpi-invert.hb-kpi-up { color: var(--hb-warn); }\n.hb-kpi-change.hb-kpi-invert.hb-kpi-down { color: var(--hb-good); }\n.hb-kpi-spark { display: block; width: 100%; height: 28px; margin-top: 6px; overflow: visible; }\n.hb-kpi-spark path {\n  fill: none;\n  stroke: var(--hb-chart-1);\n  stroke-width: 1.75;\n  stroke-linejoin: round;\n  stroke-linecap: round;\n  vector-effect: non-scaling-stroke;\n}\n/* A tile with details: a tap anywhere on it opens them, the \u24D8 is in its top-right corner (the label keeps clear of it),\n   and the open details take the one place after the row (core/info/ItemPeek.tsx). */\n.hb-kpi-info { position: relative; cursor: pointer; }\n.hb-kpi-info > .hb-kpi-label { padding-inline-end: 22px; }\n.hb-kpi-info > .hb-info-mark { position: absolute; top: 8px; right: 8px; }\n";
+var kpis_default = `/* Headline numbers */
+/* Keep the grid for short rows, older engines and surfaces with their own tracks. */
+.hb-kpis {
+  --hb-kpi-gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 200px));
+  gap: var(--hb-kpi-gap);
+}
+/* At 500px three 130px cards fit, but auto-fill counts 200px tracks and leaves one card alone.
+   When a full line won't fit, stack three cards or pair four. Round the shortfall UP to a full
+   line: even a fractional pixel short must switch all the cards together. Round the minimum to
+   whole pixels first so the fit test and the sum of the actual card widths agree at larger fonts. */
+@supports (flex-basis: round(up, 1px - 100%, 1px)) {
+  .hb-kpis:not(:where(.hb-dash *, .hb-story-block *, .hb-notes-figure *)):has(> :is(:nth-child(3), :nth-child(4)):last-child) {
+    display: flex;
+    flex-wrap: wrap;
+    --hb-kpi-min: round(up, 130 * var(--hb-px, 1px), 1px);
+    --hb-kpi-fit: calc(3 * var(--hb-kpi-min) + 2 * var(--hb-kpi-gap));
+    --hb-kpi-fallback: 100%;
+    &:has(> :nth-child(4)) {
+      --hb-kpi-fit: calc(4 * var(--hb-kpi-min) + 3 * var(--hb-kpi-gap));
+      --hb-kpi-fallback: calc((100% - var(--hb-kpi-gap)) / 2);
+    }
+    & > .hb-kpi {
+      --hb-kpi-shortfall: round(up, var(--hb-kpi-fit) - 100%, var(--hb-kpi-fit));
+      flex: 1 1 max(var(--hb-kpi-min), min(var(--hb-kpi-fallback), var(--hb-kpi-shortfall)));
+      max-width: calc(200 * var(--hb-px, 1px));
+    }
+  }
+}
+.hb-kpi { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; }
+.hb-kpi-label { font-size: calc(12 * var(--hb-px, 1px)); font-weight: 500; color: var(--hb-muted); }
+.hb-kpi-value {
+  font-size: calc(22 * var(--hb-px, 1px));
+  line-height: 1.2;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+/* Counting up: the figure keeps its place unseen, and the count is laid over it. Only the figure takes room, so a
+   count that is for a moment wider than its figure never changes the tile's size. */
+.hb-kpi-value-counting { position: relative; }
+.hb-kpi-value-counting > [aria-hidden="true"] { position: absolute; left: 0; top: 0; white-space: nowrap; }
+.hb-kpi-settled { opacity: 0; }
+.hb-kpi-value-text { font-size: calc(15 * var(--hb-px, 1px)); font-weight: 700; }
+/* A value nobody measured: the words in the quiet text colour, so the card doesn't read as a figure. */
+.hb-kpi-value-empty { font-size: calc(15 * var(--hb-px, 1px)); font-weight: 600; color: var(--hb-muted); }
+.hb-kpi-change { font-size: calc(12 * var(--hb-px, 1px)); font-weight: 600; font-variant-numeric: tabular-nums; }
+.hb-kpi-up { color: var(--hb-good); }
+.hb-kpi-down { color: var(--hb-warn); }
+.hb-kpi-flat { color: var(--hb-muted); }
+/* A card where a fall is the good news (invert_tone): the two directions keep their class and swap their tone. */
+.hb-kpi-change.hb-kpi-invert.hb-kpi-up { color: var(--hb-warn); }
+.hb-kpi-change.hb-kpi-invert.hb-kpi-down { color: var(--hb-good); }
+.hb-kpi-spark { display: block; width: 100%; height: 28px; margin-top: 6px; overflow: visible; }
+.hb-kpi-spark path {
+  fill: none;
+  stroke: var(--hb-chart-1);
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+/* A tile with details: a tap anywhere on it opens them, the \u24D8 is in its top-right corner (the label keeps clear of it),
+   and the open details take the one place after the row (core/info/ItemPeek.tsx). */
+.hb-kpi-info { position: relative; cursor: pointer; }
+.hb-kpi-info > .hb-kpi-label { padding-inline-end: calc(22px + var(--hb-info-shift, 0px)); }
+.hb-kpi-info > .hb-info-mark { position: absolute; top: 8px; right: calc(8px + var(--hb-info-shift, 0px)); }
+`;
 
 // src/blocks/cards/cards.css
 var cards_default = `/* Cards: a compact wall of project cards. One border, one radius, one padding per card \u2014 no nested panels. A 2-up grid
@@ -16467,12 +21193,12 @@ var cards_default = `/* Cards: a compact wall of project cards. One border, one 
 /* A card with details: a tap on its body opens them (its buttons and links keep their own), the \u24D8 ends its head row, and
    the open details take a row of their own right after it, the notch under the \u24D8 (ItemPeek.tsx). */
 .hb-card-open { cursor: pointer; }
-.hb-card-head > .hb-info-mark { margin: -1px -4px -1px 0; }
+.hb-card-head > .hb-info-mark { margin: -1px calc(var(--hb-info-shift, 0px) - 4px) -1px 0; }
 .hb-cards > .hb-info-peek-at > .hb-info-peek { grid-column: 1 / -1; margin-top: 0; }
 `;
 
 // src/blocks/tasks/tasks.css
-var tasks_default = "/* Tasks: work-order / action-item cards. */\n.hb-tasks { margin: 0; padding: 14px 16px 10px; }\n.hb-task-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }\n.hb-task-hit { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left; background: none; border: 0; padding: 6px 8px; border-radius: 10px; font: inherit; color: inherit; }\nbutton.hb-task-hit { cursor: pointer; }\nbutton.hb-task-hit:hover { background: var(--hb-well); }\n.hb-task-box { flex: none; width: 18px; text-align: center; font-size: calc(13 * var(--hb-px, 1px)); font-weight: 700; line-height: calc(20 * var(--hb-px, 1px)); }\n.hb-task-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }\n.hb-task-title { font-size: calc(13.5 * var(--hb-px, 1px)); font-weight: 600; line-height: calc(19 * var(--hb-px, 1px)); }\n.hb-task-done { text-decoration: line-through; color: var(--hb-muted); }\n.hb-task-meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: calc(11 * var(--hb-px, 1px)); color: var(--hb-muted); }\n.hb-task-owner { color: var(--hb-ink-2); }\n.hb-task-prio { text-transform: uppercase; letter-spacing: 0.03em; font-weight: 700; font-size: calc(10 * var(--hb-px, 1px)); }\n.hb-task-note { font-size: calc(11.5 * var(--hb-px, 1px)); color: var(--hb-ink-2); }\n/* A task with details: the \u24D8 ends its row, level with the title; the open details take a line of their own under it,\n   the notch under the \u24D8. A task without `run` opens them on a tap anywhere. */\n.hb-task-has { display: flex; flex-wrap: wrap; align-items: flex-start; }\n.hb-task-has > .hb-task-hit { flex: 1 1 0; width: auto; min-width: 0; }\n.hb-task-has > .hb-info-mark { margin: 4px 8px 0 0; }\n.hb-task-has > .hb-info-peek { flex: 1 0 100%; margin: 4px 0 8px; }\n.hb-task-open { cursor: pointer; }\n.hb-task-open:hover { background: var(--hb-well); }\n";
+var tasks_default = "/* Tasks: work-order / action-item cards. */\n.hb-tasks { margin: 0; padding: 14px 16px 10px; }\n.hb-task-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }\n.hb-task-hit { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left; background: none; border: 0; padding: 6px 8px; border-radius: 10px; font: inherit; color: inherit; }\nbutton.hb-task-hit { cursor: pointer; }\nbutton.hb-task-hit:hover { background: var(--hb-well); }\n.hb-task-box { flex: none; width: 18px; text-align: center; font-size: calc(13 * var(--hb-px, 1px)); font-weight: 700; line-height: calc(20 * var(--hb-px, 1px)); }\n.hb-task-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }\n.hb-task-title { font-size: calc(13.5 * var(--hb-px, 1px)); font-weight: 600; line-height: calc(19 * var(--hb-px, 1px)); }\n.hb-task-done { text-decoration: line-through; color: var(--hb-muted); }\n.hb-task-meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: calc(11 * var(--hb-px, 1px)); color: var(--hb-muted); }\n.hb-task-owner { color: var(--hb-ink-2); }\n.hb-task-prio { text-transform: uppercase; letter-spacing: 0.03em; font-weight: 700; font-size: calc(10 * var(--hb-px, 1px)); }\n.hb-task-note { font-size: calc(11.5 * var(--hb-px, 1px)); color: var(--hb-ink-2); }\n/* A task with details: the \u24D8 ends its row, level with the title; the open details take a line of their own under it,\n   the notch under the \u24D8. A task without `run` opens them on a tap anywhere. */\n.hb-task-has { display: flex; flex-wrap: wrap; align-items: flex-start; }\n.hb-task-has > .hb-task-hit { flex: 1 1 0; width: auto; min-width: 0; }\n.hb-task-has > .hb-info-mark { margin: 4px calc(8px + var(--hb-info-shift, 0px)) 0 0; }\n.hb-task-has > .hb-info-peek { flex: 1 0 100%; margin: 4px 0 8px; }\n.hb-task-open { cursor: pointer; }\n.hb-task-open:hover { background: var(--hb-well); }\n";
 
 // src/blocks/result/result.css
 var result_default = "/* Result: a delivered result card. */\n.hb-result { margin: 0; padding: 14px 16px 12px; border: 1px solid var(--hb-line); border-radius: 14px; background: var(--hb-card); }\n.hb-result-title { font-size: calc(14 * var(--hb-px, 1px)); font-weight: 650; margin-bottom: 6px; }\n/* :is(.hb-blocks, .hb-tag) p.x outranks the Desktop rule font-size: inherit on every p, li, blockquote and pre\n   in a reply (0,2,0), so a block keeps its own paragraph size there; .x alone still draws it anywhere else. */\n.hb-result-body, :is(.hb-blocks, .hb-tag) p.hb-result-body { margin: 0; font-size: calc(13.5 * var(--hb-px, 1px)); line-height: 1.5; color: var(--hb-ink); white-space: pre-wrap; }\n.hb-result-sources { margin: 10px 0 0; padding: 0 0 0 16px; font-size: calc(11.5 * var(--hb-px, 1px)); color: var(--hb-muted); }\n.hb-result-sources a { color: var(--hb-accent-ink); }\n.hb-result-model { margin-top: 8px; font-size: calc(10.5 * var(--hb-px, 1px)); color: var(--hb-muted); }\n";
@@ -16481,7 +21207,7 @@ var result_default = "/* Result: a delivered result card. */\n.hb-result { margi
 var suggestions_default = "/* Suggestions: proposed changes to accept or skip. */\n.hb-suggestions { margin: 0; padding: 14px 16px 10px; }\n.hb-sug-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }\n.hb-sug { display: flex; flex-direction: column; gap: 3px; padding: 9px 11px; border: 1px solid var(--hb-line); border-radius: 10px; background: var(--hb-card); }\n.hb-sug-text { font-size: calc(13.5 * var(--hb-px, 1px)); font-weight: 600; }\n.hb-sug-reason { font-size: calc(12 * var(--hb-px, 1px)); color: var(--hb-muted); }\n.hb-sug-actions { display: flex; gap: 8px; margin-top: 4px; }\n.hb-sug-btn { padding: 3px 11px; border-radius: 8px; font: inherit; font-size: calc(12 * var(--hb-px, 1px)); font-weight: 600; cursor: pointer; border: 1px solid var(--hb-line); background: transparent; }\n.hb-sug-accept { color: var(--hb-good); border-color: color-mix(in srgb, var(--hb-good) 45%, transparent); }\n.hb-sug-accept:hover { background: color-mix(in srgb, var(--hb-good) 12%, transparent); }\n.hb-sug-skip { color: var(--hb-muted); }\n.hb-sug-skip:hover { background: var(--hb-well); }\n.hb-sug-btn:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; }\n";
 
 // src/blocks/timeline/timeline.css
-var timeline_default = "/* Timeline */\n.hb-timeline { display: flex; flex-direction: column; gap: 14px; }\n.hb-timeline-group { display: flex; flex-direction: column; }\n.hb-timeline-group > .hb-chip { margin-bottom: 10px; }\n.hb-stop { display: grid; grid-template-columns: 46px 22px 1fr; column-gap: 8px; }\n.hb-stop-time {\n  padding-top: 2px;\n  text-align: right;\n  font-size: calc(12.5 * var(--hb-px, 1px));\n  font-weight: 600;\n  color: var(--hb-muted);\n  font-variant-numeric: tabular-nums;\n}\n.hb-stop-rail { display: flex; flex-direction: column; align-items: center; }\n.hb-stop-dot {\n  display: grid;\n  place-items: center;\n  flex: none;\n  width: 22px;\n  height: 22px;\n  border-radius: 999px;\n  background: var(--hb-accent-soft);\n  color: var(--hb-accent-ink);\n}\n.hb-stop-pip { width: 6px; height: 6px; border-radius: 999px; background: var(--hb-accent); }\n.hb-stop-line { flex: 1; width: 1px; margin: 4px 0; background: var(--hb-line); }\n.hb-stop-body { min-width: 0; }\n.hb-stop-body-gap { padding-bottom: 14px; }\n.hb-stop-title { font-size: calc(14.5 * var(--hb-px, 1px)); line-height: calc(21 * var(--hb-px, 1px)); font-weight: 600; }\n.hb-stop-place {\n  display: flex;\n  align-items: center;\n  gap: 4px;\n  margin-top: 1px;\n  font-size: calc(12.5 * var(--hb-px, 1px));\n  color: var(--hb-muted);\n}\n.hb-stop-note { margin-top: 3px; font-size: calc(13 * var(--hb-px, 1px)); line-height: calc(18 * var(--hb-px, 1px)); color: var(--hb-ink-2); }\n/* A stop with details: the \u24D8 sits after the title, a tap anywhere on the stop opens them, and the open details sit\n   under the stop, in line with the rail. */\n.hb-stop-open { cursor: pointer; }\n.hb-stop-title .hb-info-mark { margin-inline-start: 6px; margin-block: -2px; }\n.hb-timeline-group > .hb-info-peek { margin: 0 0 14px 54px; }\n";
+var timeline_default = '/* Timeline */\n.hb-timeline { display: flex; flex-direction: column; gap: 14px; }\n.hb-timeline-group { display: flex; flex-direction: column; }\n.hb-timeline-group > .hb-chip { margin-bottom: 10px; }\n.hb-stop { display: grid; grid-template-columns: 46px 22px 1fr; column-gap: 8px; }\n/* Times that are long words ("Afternoon") get a column that holds one whole. */\n.hb-timeline[data-times="words"] .hb-stop { grid-template-columns: calc(68 * var(--hb-px, 1px)) 22px 1fr; }\n.hb-timeline[data-times="words"] .hb-info-peek { margin-left: calc(76 * var(--hb-px, 1px)); }\n.hb-stop-time {\n  padding-top: 2px;\n  text-align: right;\n  font-size: calc(12.5 * var(--hb-px, 1px));\n  font-weight: 600;\n  color: var(--hb-muted);\n  font-variant-numeric: tabular-nums;\n}\n.hb-stop-rail { display: flex; flex-direction: column; align-items: center; }\n.hb-stop-dot {\n  display: grid;\n  place-items: center;\n  flex: none;\n  width: 22px;\n  height: 22px;\n  border-radius: 999px;\n  background: var(--hb-accent-soft);\n  color: var(--hb-accent-ink);\n}\n.hb-stop-pip { width: 6px; height: 6px; border-radius: 999px; background: var(--hb-accent); }\n.hb-stop-line { flex: 1; width: 1px; margin: 4px 0; background: var(--hb-line); }\n.hb-stop-body { min-width: 0; }\n.hb-stop-body-gap { padding-bottom: 14px; }\n.hb-stop-title { font-size: calc(14.5 * var(--hb-px, 1px)); line-height: calc(21 * var(--hb-px, 1px)); font-weight: 600; }\n.hb-stop-place {\n  display: flex;\n  align-items: center;\n  gap: 4px;\n  margin-top: 1px;\n  font-size: calc(12.5 * var(--hb-px, 1px));\n  color: var(--hb-muted);\n}\n.hb-stop-note { margin-top: 3px; font-size: calc(13 * var(--hb-px, 1px)); line-height: calc(18 * var(--hb-px, 1px)); color: var(--hb-ink-2); }\n/* A stop with details: the \u24D8 sits after the title, a tap anywhere on the stop opens them, and the open details sit\n   under the stop, in line with the rail. */\n.hb-stop-open { cursor: pointer; }\n.hb-stop-title .hb-info-mark { margin-inline-start: 6px; margin-block: -2px; }\n.hb-timeline-group > .hb-info-peek { margin: 0 0 14px 54px; }\n';
 
 // src/blocks/layout/layout.css
 var layout_default = "/* Containers. A row's small cards (stats, badges) end at the same height; a tall block never sits in a row\n   (layout/read.ts draws that row as a stack). */\n.hb-row { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }\n.hb-row-cell { flex: 1 1 140px; min-width: 0; display: flex; flex-direction: column; }\n.hb-row-cell > * { flex: 1; }\n/* A block placed inside a row cell: the wrapper takes the flex:1 above and the block fills it, ending at the same\n   height it would have sitting there directly. */\n.hb-row-cell > .hb-place > * { height: 100%; }\n/* Grid: each cell keeps its block's own height, top-aligned in its row. */\n.hb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; align-items: start; }\n.hb-grid-cell { min-width: 0; display: flex; flex-direction: column; }\n.hb-row-cell-own { flex: none; align-self: center; }\n.hb-section { display: flex; flex-direction: column; gap: 8px; }\n.hb-section-body { display: flex; flex-direction: column; gap: 10px; }\n.hb-section .hb-card { background: var(--hb-well); border-color: transparent; }\n.hb-section-toggle {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  width: 100%;\n  padding: 0;\n  border: 0;\n  background: none;\n  color: inherit;\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n}\n.hb-section-toggle .hb-card-title { flex: 1; min-width: 0; }\n.hb-chevron { flex: none; color: var(--hb-muted); transition: transform 0.2s var(--hb-ease-out); }\n.hb-chevron-open { transform: rotate(90deg); }\n/* Tabs: underlined tab buttons in a bar that scrolls sideways when they don't fit, above one panel of blocks. */\n.hb-tabs { display: flex; flex-direction: column; gap: 10px; min-width: 0; }\n.hb-tab-bar {\n  display: flex;\n  gap: 2px;\n  overflow-x: auto;\n  overflow-y: hidden;\n  scrollbar-width: none;\n  border-bottom: 1px solid var(--hb-line);\n}\n.hb-tab-bar::-webkit-scrollbar { display: none; }\n.hb-tab {\n  flex: none;\n  margin-bottom: -1px;\n  padding: 7px 12px 8px;\n  border: 0;\n  border-bottom: 2px solid transparent;\n  border-radius: 8px 8px 0 0;\n  background: none;\n  color: var(--hb-muted);\n  font: inherit;\n  font-size: calc(13.5 * var(--hb-px, 1px));\n  font-weight: 600;\n  white-space: nowrap;\n  cursor: pointer;\n  transition: color 0.15s, border-color 0.15s, background 0.15s;\n}\n.hb-tab:hover { color: var(--hb-ink-2); background: var(--hb-well); }\n.hb-tab-on, .hb-tab-on:hover { color: var(--hb-accent-ink); border-bottom-color: var(--hb-accent); background: none; }\n.hb-tab:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: -2px; }\n.hb-tab-badge { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 99px;\n  background: var(--hb-well); color: var(--hb-ink-2); font-size: calc(11 * var(--hb-px, 1px)); line-height: calc(18 * var(--hb-px, 1px)); text-align: center;\n  font-variant-numeric: tabular-nums; vertical-align: 1px; }\n.hb-tab-on .hb-tab-badge { background: var(--hb-accent); color: var(--hb-on-accent); }\n.hb-tab-panel { display: flex; flex-direction: column; gap: 10px; min-width: 0; }\n\n/* Columns: dashboards side by side, each block at its own height (a short card beside a tall one stays short). */\n.hb-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 10px; align-items: start; }\n.hb-column { min-width: 0; display: flex; flex-direction: column; gap: 10px; }\n/* Beside other blocks a table's card fills its column or cell (on its own it hugs its columns); a place around it\n   changes nothing about that. */\n:is(.hb-column, .hb-grid-cell) > .hb-table-card,\n:is(.hb-column, .hb-grid-cell) > .hb-place > .hb-table-card { width: auto; }\n";
@@ -16870,7 +21596,7 @@ var images_default = `/* Photos */
    control keeps the bottom-right). In a sideways strip the open details take the one place after it; in the grid
    they are a row right after the photo's own row (spanning every column, the photo's row filled first), so on a
    phone, where the grid is one column, they open under the photo tapped. */
-.hb-photo-info > .hb-info-mark { position: absolute; top: 8px; right: 8px; z-index: 1; }
+.hb-photo-info > .hb-info-mark { position: absolute; top: 8px; right: calc(8px + var(--hb-info-shift, 0px)); z-index: 1; }
 .hb-photo-info > .hb-info-mark:not([aria-expanded="true"]) { color: #fff; background: rgba(12, 8, 24, 0.42); backdrop-filter: blur(6px); }
 .hb-photos .hb-info-peeks > .hb-info-peek-at > .hb-info-peek { margin-top: 0; }
 .hb-photos-grid .hb-photo-strip:has(> .hb-info-peek-at) { grid-auto-flow: row dense; }
@@ -16878,7 +21604,7 @@ var images_default = `/* Photos */
 `;
 
 // src/blocks/table/table.css
-var table_default = "/* Tables */\n/* A table keeps its natural width (columns close together); the card hugs it. It scrolls inside the card: sideways\n   when wider than the chat, down past 520px with the header kept in view. */\n.hb-table-card { width: fit-content; max-width: 100%; padding: 4px 0 0; overflow: hidden; }\n.hb-table-caption { padding: 10px 16px 2px; }\n/* A structured table puts its caption in a real caption element, which would take its size from the table and so\n   from the Desktop rule that sets every table in a reply to the smaller tool size. It carries the grid size itself. */\n.hb-table-structured .hb-table-caption { font-size: calc(13 * var(--hb-px, 1px)); }\n.hb-table-scroll { max-height: 520px; overflow: auto; }\n.hb-table {\n  border-collapse: separate;\n  border-spacing: 0;\n  font-size: calc(13.5 * var(--hb-px, 1px));\n  line-height: calc(20 * var(--hb-px, 1px));\n  font-variant-numeric: tabular-nums;\n}\n/* With 3 or more columns, a narrow chat scrolls the table rather than squeezing every column. */\n.hb-table-wide { min-width: 420px; }\n/* The size sits on the cells, not only on the table: Desktop gives every <table> in a reply its own smaller\n   tool size (redesign.css, .aui-md table), which cells would otherwise inherit. */\n.hb-table th, .hb-table td {\n  font-size: calc(13.5 * var(--hb-px, 1px));\n  height: 36px;\n  padding: 8px 12px;\n  border: 0;\n  border-bottom: 1px solid var(--hb-line);\n  background: none;\n  text-align: left;\n  vertical-align: middle;\n  white-space: nowrap;\n}\n/* The header stays in view as the rows scroll; it is painted like the card so rows don't show through. */\n.hb-table th {\n  position: sticky;\n  top: 0;\n  z-index: 1;\n  height: 34px;\n  padding: 0;\n  border-bottom-color: var(--hb-line-strong);\n  background: linear-gradient(var(--hb-card), var(--hb-card)), var(--hb-surface);\n}\n.hb-table th button {\n  display: flex;\n  align-items: center;\n  gap: 4px;\n  width: 100%;\n  height: 34px;\n  padding: 0 12px;\n  border: 0;\n  background: none;\n  color: var(--hb-muted);\n  font: inherit;\n  font-size: calc(11.5 * var(--hb-px, 1px));\n  font-weight: 600;\n  letter-spacing: 0.04em;\n  text-transform: uppercase;\n  white-space: nowrap;\n  cursor: pointer;\n}\n.hb-table th.hb-num button { justify-content: flex-end; }\n.hb-table .hb-first, .hb-table th.hb-first button { padding-left: 16px; }\n.hb-table td:last-child, .hb-table th:last-child button { padding-right: 16px; }\n.hb-table tbody tr:last-child td { border-bottom: 0; }\n.hb-table td.hb-first { font-weight: 600; }\n.hb-table td.hb-num { text-align: right; }\n.hb-table td.hb-wrap { min-width: 180px; white-space: normal; }\n/* Sorting: a faint \u2195 on the header under the pointer, \u2191 or \u2193 on the sorted one. */\n.hb-sort { opacity: 0; font-weight: 400; letter-spacing: 0; transition: opacity 0.12s var(--hb-ease-out); }\n.hb-table th:hover .hb-sort, .hb-table th button:focus-visible .hb-sort { opacity: 0.6; }\n.hb-table th.hb-sorted .hb-sort { opacity: 1; color: var(--hb-ink-2); }\n/* The best row: an accent edge on its first cell and a chip; the best column: an accent line under its header. */\n.hb-table tr.hb-best td.hb-first { box-shadow: inset 3px 0 0 var(--hb-accent); }\n.hb-table th.hb-best-col { box-shadow: inset 0 -2px 0 var(--hb-accent); }\n.hb-table .hb-chip { margin-left: 8px; vertical-align: 1px; padding: 0 7px; font-size: calc(11 * var(--hb-px, 1px)); line-height: calc(16 * var(--hb-px, 1px)); letter-spacing: 0; text-transform: none; }\n.hb-table th .hb-chip { margin-left: 4px; }\n/* Changes: green for a rise, orange for a fall, with a small bar growing from the middle. */\n.hb-table td.hb-up { color: var(--hb-good); }\n.hb-table td.hb-down { color: var(--hb-warn); }\n.hb-mini { display: inline-block; position: relative; width: 56px; height: 8px; margin-right: 8px; vertical-align: 0; }\n.hb-mini-zero { position: absolute; top: -3px; bottom: -3px; left: 50%; width: 1px; background: var(--hb-line-strong); }\n.hb-mini-bar { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: currentColor; }\n.hb-table td.hb-table-empty { color: var(--hb-muted); font-weight: 400; text-align: center; }\n@media (prefers-reduced-motion: reduce) { .hb-sort { transition: none; } }\n.hb-section .hb-table-card { background: none; border: 0; }\n/* Structured tables: typed columns, local filter, pages, aggregates and source chips. */\n/* Wider than the chat (a phone), the table scrolls sideways inside its card instead of being cut off. */\n.hb-table-structured .hb-table-x { overflow-x: auto; overflow-y: hidden; }\n.hb-table-structured .hb-table-grid > tbody > tr > td.hb-wrap { overflow-wrap: anywhere; }\n.hb-table-structured .hb-table-grid { width: 100%; border-collapse: collapse; font-size: calc(13 * var(--hb-px, 1px)); }\n/* The cell size is set on the cells of the grid itself, not on every cell below the card: a plain table opened in\n   the details of a row is still a plain table and keeps its 13.5. */\n.hb-table-grid > :is(thead, tbody, tfoot) > tr > td { font-size: calc(13 * var(--hb-px, 1px)); }\n.hb-table-structured th, .hb-table-structured td { padding: 7px 10px; border-bottom: 1px solid var(--hb-line); text-align: left; vertical-align: top; }\n.hb-table-structured th { color: var(--hb-ink-2); font-size: calc(11.5 * var(--hb-px, 1px)); font-weight: 700; }\n.hb-table-structured .hb-align-right { text-align: right; font-variant-numeric: tabular-nums; }\n.hb-table-structured .hb-align-center { text-align: center; }\n.hb-table-structured tfoot td { color: var(--hb-ink-2); font-weight: 600; border-top: 1px solid var(--hb-line-strong); }\n.hb-table-aggregate-label { color: var(--hb-muted); font-size: calc(11 * var(--hb-px, 1px)); font-weight: 400; }\n.hb-table-sources { display: flex; flex-wrap: wrap; gap: 3px 8px; }\n.hb-table-sources a { color: var(--hb-accent-ink); text-decoration: underline; text-underline-offset: 2px; }\n.hb-table-source-hint { margin-left: 4px; color: var(--hb-muted); }\n.hb-table-bar { display: flex; align-items: center; gap: 6px; min-width: 90px; }\n.hb-table-bar-fill { display: block; flex: 1 1 auto; height: 6px; border-radius: 999px; background: var(--hb-accent); }\n.hb-table-bar-value { flex: none; font-variant-numeric: tabular-nums; }\n.hb-table-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 8px; }\n.hb-table-tools input { min-width: 140px; max-width: 240px; padding: 5px 9px; border: 1px solid var(--hb-line-strong); border-radius: 8px; background: var(--hb-well); color: var(--hb-ink); font: inherit; font-size: calc(12 * var(--hb-px, 1px)); }\n.hb-table-tools input:focus-visible, .hb-table-pages button:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; }\n.hb-table-pages { display: flex; align-items: center; gap: 8px; color: var(--hb-muted); font-size: calc(11.5 * var(--hb-px, 1px)); }\n.hb-table-pages button { min-width: 26px; min-height: 26px; border: 1px solid var(--hb-line-strong); border-radius: 8px; background: var(--hb-well); color: var(--hb-ink); cursor: pointer; }\n.hb-table-pages button:disabled { opacity: 0.4; cursor: default; }\n/* The interactive card hugs its table. Both rows below it fill the card without contributing a width of their\n   own, so the search field, the send pill and the page buttons wrap INSIDE the hug: opting in costs the tick\n   column, never the width of a control, and a narrow card grows taller instead of wider. Scoped to the card\n   that asked for ticks, so a plain structured table keeps #41's geometry exactly. */\n.hb-table-interactive .hb-table-tools { width: 0; min-width: 100%; }\n.hb-table-interactive .hb-table-tools input { flex: 1 1 140px; min-width: 0; }\n/* The tick column: one checkbox, vertically centred, with the full row still clickable through its label-free cell. */\n.hb-table-structured .hb-pick { width: 1%; padding-right: 0; vertical-align: middle; }\n.hb-table-structured .hb-pick input { width: 15px; height: 15px; margin: 0; cursor: pointer; accent-color: var(--hb-accent); }\n.hb-table-structured .hb-pick input:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; }\n.hb-table-send { flex: none; }\n/* The word after a tap WRAPS: a card hugging a narrow table grows taller rather than ever cutting the recovery\n   instructions off, and it costs no width because it is pinned to the card it was given. The region is always\n   there (and always announced); empty, it takes no space at all. */\n.hb-table-status { width: 0; min-width: 100%; color: var(--hb-ink-2); font-size: calc(12 * var(--hb-px, 1px)); line-height: calc(17 * var(--hb-px, 1px));\n  white-space: normal; overflow-wrap: anywhere; }\n.hb-table-status:not(:empty) { padding: 4px 16px 10px; }\n/* A row with details: a tap on it opens them (not on its tick box or a link), in a row of their own under it. The\n   first column stays in view while the table scrolls sideways, painted like the sticky header (the card's colour on\n   the page's) so cells don't show through: the card's colour and a picked row's tint can both be see-through, and on\n   a phone a tapped row stays hovered. Its header sits over the headers that slide under it. */\n.hb-table-structured .hb-table-row-open { cursor: pointer; }\n.hb-table-structured .hb-table-row-open:hover > td { background: var(--hb-well); }\n.hb-table-structured .hb-table-sticky-first { position: sticky; left: 0; z-index: 1;\n  background: linear-gradient(var(--hb-card), var(--hb-card)), var(--hb-surface); }\n.hb-table-structured .hb-table-row-open:hover > td.hb-table-sticky-first {\n  background: linear-gradient(var(--hb-well), var(--hb-well)), linear-gradient(var(--hb-card), var(--hb-card)), var(--hb-surface); }\n.hb-table-structured th.hb-table-sticky-first { z-index: 2; }\n.hb-table-structured .hb-table-sticky-first .hb-info-mark { margin-inline-start: 6px; margin-block: -2px; }\n.hb-table-structured .hb-info-peek-row > td { padding: 0 8px 10px; border-bottom: 1px solid var(--hb-line); cursor: auto; }\n/* While a row's details are open, the card fills the board (a narrow table's details get the board's width, not the\n   table's) and is their size container: the details are as wide as the part of the table in view (100cqw) and stay put\n   at its left edge while a wide table scrolls sideways. */\n.hb-table-structured:has(.hb-info-peek-row) { width: 100%; container-type: inline-size; }\n.hb-table-structured .hb-info-peek-row .hb-info-peek { margin-top: 4px; white-space: normal; position: sticky; left: 8px;\n  box-sizing: border-box; width: calc(100cqw - 16px); }\n";
+var table_default = "/* Tables */\n/* A table keeps its natural width (columns close together); the card hugs it. It scrolls inside the card: sideways\n   when wider than the chat, down past 520px with the header kept in view. */\n.hb-table-card { width: fit-content; max-width: 100%; padding: 4px 0 0; overflow: hidden; }\n.hb-table-caption { padding: 10px 16px 2px; }\n/* A structured table puts its caption in a real caption element, which would take its size from the table and so\n   from the Desktop rule that sets every table in a reply to the smaller tool size. It carries the grid size itself. */\n.hb-table-structured .hb-table-caption { font-size: calc(13 * var(--hb-px, 1px)); }\n.hb-table-scroll { max-height: 520px; overflow: auto; }\n.hb-table {\n  border-collapse: separate;\n  border-spacing: 0;\n  font-size: calc(13.5 * var(--hb-px, 1px));\n  line-height: calc(20 * var(--hb-px, 1px));\n  font-variant-numeric: tabular-nums;\n}\n/* With 3 or more columns, a narrow chat scrolls the table rather than squeezing every column. */\n.hb-table-wide { min-width: 420px; }\n/* The size sits on the cells, not only on the table: Desktop gives every <table> in a reply its own smaller\n   tool size (redesign.css, .aui-md table), which cells would otherwise inherit. */\n.hb-table th, .hb-table td {\n  font-size: calc(13.5 * var(--hb-px, 1px));\n  height: 36px;\n  padding: 8px 12px;\n  border: 0;\n  border-bottom: 1px solid var(--hb-line);\n  background: none;\n  text-align: left;\n  vertical-align: middle;\n  white-space: nowrap;\n}\n/* The header stays in view as the rows scroll; it is painted like the card so rows don't show through. */\n.hb-table th {\n  position: sticky;\n  top: 0;\n  z-index: 1;\n  height: 34px;\n  padding: 0;\n  border-bottom-color: var(--hb-line-strong);\n  background: linear-gradient(var(--hb-card), var(--hb-card)), var(--hb-surface);\n}\n.hb-table th button {\n  display: flex;\n  align-items: center;\n  gap: 4px;\n  width: 100%;\n  height: 34px;\n  padding: 0 12px;\n  border: 0;\n  background: none;\n  color: var(--hb-muted);\n  font: inherit;\n  font-size: calc(11.5 * var(--hb-px, 1px));\n  font-weight: 600;\n  letter-spacing: 0.04em;\n  text-transform: uppercase;\n  white-space: nowrap;\n  cursor: pointer;\n}\n.hb-table th.hb-num button { justify-content: flex-end; }\n.hb-table .hb-first, .hb-table th.hb-first button { padding-left: 16px; }\n.hb-table td:last-child, .hb-table th:last-child button { padding-right: 16px; }\n.hb-table tbody tr:last-child td { border-bottom: 0; }\n.hb-table td.hb-first { font-weight: 600; }\n.hb-table td.hb-num { text-align: right; }\n.hb-table td.hb-wrap { min-width: 180px; white-space: normal; }\n/* Sorting: a faint \u2195 on the header under the pointer, \u2191 or \u2193 on the sorted one. */\n.hb-sort { opacity: 0; font-weight: 400; letter-spacing: 0; transition: opacity 0.12s var(--hb-ease-out); }\n.hb-table th:hover .hb-sort, .hb-table th button:focus-visible .hb-sort { opacity: 0.6; }\n.hb-table th.hb-sorted .hb-sort { opacity: 1; color: var(--hb-ink-2); }\n/* The best row: an accent edge on its first cell and a chip; the best column: an accent line under its header. */\n.hb-table tr.hb-best td.hb-first { box-shadow: inset 3px 0 0 var(--hb-accent); }\n.hb-table th.hb-best-col { box-shadow: inset 0 -2px 0 var(--hb-accent); }\n.hb-table .hb-chip { margin-left: 8px; vertical-align: 1px; padding: 0 7px; font-size: calc(11 * var(--hb-px, 1px)); line-height: calc(16 * var(--hb-px, 1px)); letter-spacing: 0; text-transform: none; }\n.hb-table th .hb-chip { margin-left: 4px; }\n/* Changes: green for a rise, orange for a fall, with a small bar growing from the middle. */\n.hb-table td.hb-up { color: var(--hb-good); }\n.hb-table td.hb-down { color: var(--hb-warn); }\n.hb-mini { display: inline-block; position: relative; width: 56px; height: 8px; margin-right: 8px; vertical-align: 0; }\n.hb-mini-zero { position: absolute; top: -3px; bottom: -3px; left: 50%; width: 1px; background: var(--hb-line-strong); }\n.hb-mini-bar { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: currentColor; }\n.hb-table td.hb-table-empty { color: var(--hb-muted); font-weight: 400; text-align: center; }\n@media (prefers-reduced-motion: reduce) { .hb-sort { transition: none; } }\n.hb-section .hb-table-card { background: none; border: 0; }\n/* Structured tables: typed columns, local filter, pages, aggregates and source chips. */\n/* Wider than the chat (a phone), the table scrolls sideways inside its card instead of being cut off. */\n.hb-table-structured .hb-table-x { overflow-x: auto; overflow-y: hidden; }\n.hb-table-structured .hb-table-grid > tbody > tr > td.hb-wrap { overflow-wrap: anywhere; }\n.hb-table-structured .hb-table-grid { width: 100%; border-collapse: collapse; font-size: calc(13 * var(--hb-px, 1px)); }\n/* The cell size is set on the cells of the grid itself, not on every cell below the card: a plain table opened in\n   the details of a row is still a plain table and keeps its 13.5. */\n.hb-table-grid > :is(thead, tbody, tfoot) > tr > td { font-size: calc(13 * var(--hb-px, 1px)); }\n.hb-table-structured th, .hb-table-structured td { padding: 7px 10px; border-bottom: 1px solid var(--hb-line); text-align: left; vertical-align: top; }\n.hb-table-structured th { color: var(--hb-ink-2); font-size: calc(11.5 * var(--hb-px, 1px)); font-weight: 700; }\n.hb-table-structured .hb-align-right { text-align: right; font-variant-numeric: tabular-nums; }\n.hb-table-structured .hb-align-center { text-align: center; }\n.hb-table-structured tfoot td { color: var(--hb-ink-2); font-weight: 600; border-top: 1px solid var(--hb-line-strong); }\n.hb-table-aggregate-label { color: var(--hb-muted); font-size: calc(11 * var(--hb-px, 1px)); font-weight: 400; }\n.hb-table-sources { display: flex; flex-wrap: wrap; gap: 3px 8px; }\n.hb-table-sources a { color: var(--hb-accent-ink); text-decoration: underline; text-underline-offset: 2px; }\n.hb-table-source-hint { margin-left: 4px; color: var(--hb-muted); }\n.hb-table-bar { display: flex; align-items: center; gap: 6px; min-width: 90px; }\n/* The track is as long in every row, so a bar's share of it can be compared with the rows above and below. */\n.hb-table-bar-track { flex: 1 1 60px; min-width: 48px; height: 6px; border-radius: 999px; background: var(--hb-well); overflow: hidden; }\n.hb-table-bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--hb-accent); }\n.hb-table-bar-value { flex: none; text-align: right; font-variant-numeric: tabular-nums; }\n.hb-table-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 8px; }\n.hb-table-tools input { min-width: 140px; max-width: 240px; padding: 5px 9px; border: 1px solid var(--hb-line-strong); border-radius: 8px; background: var(--hb-well); color: var(--hb-ink); font: inherit; font-size: calc(12 * var(--hb-px, 1px)); }\n.hb-table-tools input:focus-visible, .hb-table-pages button:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; }\n.hb-table-pages { display: flex; align-items: center; gap: 8px; color: var(--hb-muted); font-size: calc(11.5 * var(--hb-px, 1px)); }\n.hb-table-pages button { min-width: 26px; min-height: 26px; border: 1px solid var(--hb-line-strong); border-radius: 8px; background: var(--hb-well); color: var(--hb-ink); cursor: pointer; }\n.hb-table-pages button:disabled { opacity: 0.4; cursor: default; }\n/* The interactive card hugs its table. Both rows below it fill the card without contributing a width of their\n   own, so the search field, the send pill and the page buttons wrap INSIDE the hug: opting in costs the tick\n   column, never the width of a control, and a narrow card grows taller instead of wider. Scoped to the card\n   that asked for ticks, so a plain structured table keeps #41's geometry exactly. */\n.hb-table-interactive .hb-table-tools { width: 0; min-width: 100%; }\n.hb-table-interactive .hb-table-tools input { flex: 1 1 140px; min-width: 0; }\n/* The tick column: one checkbox, vertically centred, with the full row still clickable through its label-free cell. */\n.hb-table-structured .hb-pick { width: 1%; padding-right: 0; vertical-align: middle; }\n.hb-table-structured .hb-pick input { width: 15px; height: 15px; margin: 0; cursor: pointer; accent-color: var(--hb-accent); }\n.hb-table-structured .hb-pick input:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; }\n.hb-table-send { flex: none; }\n/* The word after a tap WRAPS: a card hugging a narrow table grows taller rather than ever cutting the recovery\n   instructions off, and it costs no width because it is pinned to the card it was given. The region is always\n   there (and always announced); empty, it takes no space at all. */\n.hb-table-status { width: 0; min-width: 100%; color: var(--hb-ink-2); font-size: calc(12 * var(--hb-px, 1px)); line-height: calc(17 * var(--hb-px, 1px));\n  white-space: normal; overflow-wrap: anywhere; }\n.hb-table-status:not(:empty) { padding: 4px 16px 10px; }\n/* A row with details: a tap on it opens them (not on its tick box or a link), in a row of their own under it. The\n   first column stays in view while the table scrolls sideways, painted like the sticky header (the card's colour on\n   the page's) so cells don't show through: the card's colour and a picked row's tint can both be see-through, and on\n   a phone a tapped row stays hovered. Its header sits over the headers that slide under it. */\n.hb-table-structured .hb-table-row-open { cursor: pointer; }\n.hb-table-structured .hb-table-row-open:hover > td { background: var(--hb-well); }\n.hb-table-structured .hb-table-sticky-first { position: sticky; left: 0; z-index: 1;\n  background: linear-gradient(var(--hb-card), var(--hb-card)), var(--hb-surface); }\n.hb-table-structured .hb-table-row-open:hover > td.hb-table-sticky-first {\n  background: linear-gradient(var(--hb-well), var(--hb-well)), linear-gradient(var(--hb-card), var(--hb-card)), var(--hb-surface); }\n.hb-table-structured th.hb-table-sticky-first { z-index: 2; }\n.hb-table-structured .hb-table-sticky-first .hb-info-mark { margin-inline-start: 6px; margin-block: -2px; }\n.hb-table-structured .hb-info-peek-row > td { padding: 0 8px 10px; border-bottom: 1px solid var(--hb-line); cursor: auto; }\n/* While a row's details are open, the card fills the board (a narrow table's details get the board's width, not the\n   table's) and is their size container: the details are as wide as the part of the table in view (100cqw) and stay put\n   at its left edge while a wide table scrolls sideways. */\n.hb-table-structured:has(.hb-info-peek-row) { width: 100%; container-type: inline-size; }\n.hb-table-structured .hb-info-peek-row .hb-info-peek { margin-top: 4px; white-space: normal; position: sticky; left: 8px;\n  box-sizing: border-box; width: calc(100cqw - 16px); }\n";
 
 // src/blocks/list/list.css
 var list_default = `/* List */
@@ -16902,7 +21628,8 @@ var list_default = `/* List */
 .hb-list-split { display: flex; align-items: center; border-top: 1px solid var(--hb-line); }
 .hb-list > .hb-list-split:first-child, .hb-list-heading + .hb-list-split { border-top: 0; }
 .hb-list-split > .hb-list-row { flex: 1 1 auto; min-width: 0; border-top: 0; padding-inline-end: 10px; }
-.hb-list-split > .hb-info-mark { margin-inline-end: 16px; }
+.hb-list-split > .hb-info-mark { margin-inline-end: calc(16px + var(--hb-info-shift, 0px)); }
+.hb-list-open > .hb-info-mark { margin-inline-end: var(--hb-info-shift, 0px); }
 /* The open details sit under their row, inset like the row's own padding, the notch over the \u24D8. */
 .hb-list > .hb-info-peek { margin: 4px 12px 10px; }
 .hb-list-rank {
@@ -16986,7 +21713,2031 @@ var list_default = `/* List */
 var heatmap_default = "/* Heatmap */\n.hb-heatmap { display: flex; flex-direction: column; gap: 8px; }\n.hb-heat-grid { display: grid; gap: 4px; align-items: center; }\n.hb-heat-col {\n  overflow: hidden;\n  text-align: center;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-size: calc(11 * var(--hb-px, 1px));\n  font-weight: 600;\n  color: var(--hb-muted);\n}\n.hb-heat-row {\n  max-width: 96px;\n  padding-right: 6px;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font-size: calc(12 * var(--hb-px, 1px));\n  font-weight: 600;\n}\n.hb-heat-cell {\n  display: grid;\n  place-items: center;\n  min-width: 0;\n  height: 32px;\n  margin: 0;\n  padding: 0 2px;\n  overflow: hidden;\n  border: 0;\n  border-radius: 8px;\n  color: var(--hb-ink);\n  font: inherit;\n  font-size: calc(11.5 * var(--hb-px, 1px));\n  font-weight: 600;\n  line-height: 1;\n  font-variant-numeric: tabular-nums;\n  cursor: pointer;\n}\n.hb-heat-cell:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 1px; }\n.hb-heat-picked { font-size: calc(12.5 * var(--hb-px, 1px)); color: var(--hb-muted); font-variant-numeric: tabular-nums; }\n.hb-heat-picked b { font-weight: 600; color: var(--hb-ink); }\n";
 
 // src/blocks/flip/flip.css
-var flip_default = "/* Flash cards: a grid of cards, each turning over in 3D on a tap to a softly tinted answer. A card grows with its\n   text: both faces sit in one grid cell, so the longer side sets its height, and the cards in a row share the row's. */\n.hb-flip { display: flex; flex-direction: column; gap: 8px; }\n/* At most --hb-flip-cols columns (set from the card count so the last row isn't a lone card), at least 200px each. */\n.hb-flip-grid {\n  display: grid;\n  grid-template-columns: repeat(auto-fill, minmax(max(200px, calc((100% - (var(--hb-flip-cols, 4) - 1) * 10px) / var(--hb-flip-cols, 4))), 1fr));\n  gap: 10px;\n}\n.hb-flip-card {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  min-width: 0;\n  margin: 0;\n  padding: 0;\n  border: 0;\n  background: none;\n  color: inherit;\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n  perspective: 1000px;\n}\n.hb-flip-inner {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  min-height: 150px;\n  transform-style: preserve-3d;\n  transition: transform 0.5s var(--hb-ease-out);\n}\n/* A photo on any card makes every card at least as tall as a photo card needs, so the rows stay even. */\n.hb-flip-tall .hb-flip-inner { min-height: 220px; }\n.hb-flip-turned { transform: rotateY(180deg); }\n.hb-flip-face {\n  grid-area: 1 / 1;\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  overflow: hidden;\n  padding: 12px 14px;\n  border-radius: 12px;\n  border: 1px solid var(--hb-line);\n  backface-visibility: hidden;\n  -webkit-backface-visibility: hidden;\n}\n.hb-flip-front { background: var(--hb-card); }\n.hb-flip-card:hover .hb-flip-front { border-color: var(--hb-line-strong); }\n/* The answer side: a soft wash of the accent over the page colour, text in the normal ink. */\n.hb-flip-back {\n  transform: rotateY(180deg);\n  background: linear-gradient(var(--hb-accent-soft), var(--hb-accent-soft)), var(--hb-surface);\n  border-color: color-mix(in srgb, var(--hb-accent) 30%, transparent);\n}\n.hb-flip-card:focus-visible .hb-flip-face { outline: 2px solid var(--hb-accent); outline-offset: 2px; }\n.hb-flip-label {\n  font-size: calc(11 * var(--hb-px, 1px));\n  font-weight: 600;\n  letter-spacing: 0.06em;\n  text-transform: uppercase;\n  color: var(--hb-muted);\n  font-variant-numeric: tabular-nums;\n}\n.hb-flip-back .hb-flip-label { color: var(--hb-accent-ink); }\n.hb-flip-question, .hb-flip-answer { flex: 1; display: flex; align-items: center; min-height: 0; }\n.hb-flip-question { font-size: calc(14.5 * var(--hb-px, 1px)); line-height: 1.35; font-weight: 600; }\n.hb-flip-answer { font-size: calc(13.5 * var(--hb-px, 1px)); line-height: 1.45; }\n.hb-flip-foot { display: flex; justify-content: space-between; font-size: calc(11.5 * var(--hb-px, 1px)); color: var(--hb-muted); }\n.hb-flip-back img { display: block; flex: none; width: calc(100% + 28px); height: 96px; margin: -12px -14px 4px; object-fit: cover; }\n@media (prefers-reduced-motion: reduce) {\n  .hb-flip-inner, .hb-flip-turned { transition: none; transform: none; }\n  .hb-flip-face, .hb-flip-back { transform: none; backface-visibility: visible; -webkit-backface-visibility: visible; transition: opacity 0.2s var(--hb-ease-out); }\n  .hb-flip-inner:not(.hb-flip-turned) .hb-flip-back, .hb-flip-turned .hb-flip-front { opacity: 0; }\n}\n";
+var flip_default = "/* Flash cards: a grid of cards, each turning over in 3D on a tap to a softly tinted answer. A card grows with its\n   text: both faces sit in one grid cell, so the longer side sets its height, and the cards in a row share the row's. */\n.hb-flip { display: flex; flex-direction: column; gap: 8px; }\n/* At most --hb-flip-cols columns (set from the card count so the last row isn't a lone card), at least 200px each. */\n.hb-flip-grid {\n  display: grid;\n  grid-template-columns: repeat(auto-fill, minmax(max(200px, calc((100% - (var(--hb-flip-cols, 4) - 1) * 10px) / var(--hb-flip-cols, 4))), 1fr));\n  gap: 10px;\n}\n.hb-flip-card {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  min-width: 0;\n  margin: 0;\n  padding: 0;\n  border: 0;\n  background: none;\n  color: inherit;\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n  perspective: 1000px;\n}\n.hb-flip-inner {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  min-height: 150px;\n  transform-style: preserve-3d;\n  transition: transform 0.5s var(--hb-ease-out);\n}\n/* A photo on any card makes every card at least as tall as a photo card needs, so the rows stay even. */\n.hb-flip-tall .hb-flip-inner { min-height: 220px; }\n.hb-flip-turned { transform: rotateY(180deg); }\n.hb-flip-face {\n  grid-area: 1 / 1;\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  overflow: hidden;\n  padding: 12px 14px;\n  border-radius: 12px;\n  border: 1px solid var(--hb-line);\n  backface-visibility: hidden;\n  -webkit-backface-visibility: hidden;\n}\n.hb-flip-front { background: var(--hb-card); }\n.hb-flip-card:hover .hb-flip-front { border-color: var(--hb-line-strong); }\n/* The answer side: a soft wash of the accent over the page colour, text in the normal ink. */\n.hb-flip-back {\n  transform: rotateY(180deg);\n  background: linear-gradient(var(--hb-accent-soft), var(--hb-accent-soft)), var(--hb-surface);\n  border-color: color-mix(in srgb, var(--hb-accent) 30%, transparent);\n}\n.hb-flip-card:focus-visible .hb-flip-face { outline: 2px solid var(--hb-accent); outline-offset: 2px; }\n.hb-flip-label {\n  font-size: calc(11 * var(--hb-px, 1px));\n  font-weight: 600;\n  letter-spacing: 0.06em;\n  text-transform: uppercase;\n  color: var(--hb-muted);\n  font-variant-numeric: tabular-nums;\n}\n.hb-flip-back .hb-flip-label { color: var(--hb-accent-ink); }\n.hb-flip-question, .hb-flip-answer { flex: 1; display: flex; align-items: center; min-height: 0; overflow-wrap: anywhere; }\n.hb-flip-question { font-size: calc(14.5 * var(--hb-px, 1px)); line-height: 1.35; font-weight: 600; }\n.hb-flip-answer { font-size: calc(13.5 * var(--hb-px, 1px)); line-height: 1.45; }\n.hb-flip-foot { display: flex; justify-content: space-between; font-size: calc(11.5 * var(--hb-px, 1px)); color: var(--hb-muted); }\n.hb-flip-back img { display: block; flex: none; width: calc(100% + 28px); height: 96px; margin: -12px -14px 4px; object-fit: cover; }\n@media (prefers-reduced-motion: reduce) {\n  .hb-flip-inner, .hb-flip-turned { transition: none; transform: none; }\n  .hb-flip-face, .hb-flip-back { transform: none; backface-visibility: visible; -webkit-backface-visibility: visible; transition: opacity 0.2s var(--hb-ease-out); }\n  .hb-flip-inner:not(.hb-flip-turned) .hb-flip-back, .hb-flip-turned .hb-flip-front { opacity: 0; }\n}\n";
+
+// src/blocks/story/story.css
+var story_default = `/* A story (Story.tsx): slides like a presentation's. A slide is a stage measured in units of its own width: --hb-story-u
+   is one of them (1/960 of a wide slide), so the same slide fills a chat card and a projector. How a slide is laid out
+   is on it as data-layout (layouts.ts); the theme's colours are in themes.css.
+   Every motion starts from data-on, which the story sets on the slide it rests on. What arrives on a slide is animated
+   from where it comes to where it is (fill: backwards), so once it is there nothing is left on it: a transform that
+   stayed would hold a chart's full-window detail inside the slide. */
+.hb-story { display: flex; flex-direction: column; gap: 8px; color: var(--hb-ink); }
+.hb-story-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-width: 880px;
+  border: 1px solid var(--hb-line);
+  border-radius: 14px;
+  background: var(--hb-story-paper, var(--hb-card));
+  transition: background-color 0.28s ease;
+}
+.hb-place-center > .hb-story > .hb-story-card { margin-inline: auto; }
+.hb-place-right > .hb-story > .hb-story-card { margin-inline-start: auto; }
+
+/* Where you are: one thin piece per slide, filled up to the one shown. Each is a button 14px tall for the finger. */
+.hb-story-progress { display: flex; gap: 4px; padding: 6px 14px 0; }
+.hb-story-seg {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  height: 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.hb-story-seg::before {
+  content: "";
+  flex: 1;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--hb-line-strong);
+  transition: background-color 0.3s ease;
+}
+.hb-story-seg-done::before { background: var(--hb-ink); }
+.hb-story-seg:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 1px; border-radius: 4px; }
+
+/* The stage. The slides lie on each other in a stack that stays where it is, while the row under it scrolls and stops
+   (one empty pane per slide). Story.tsx hands each slide --hb-story-shown as the row moves: 1 when the row is on it, 0
+   from half-way to its neighbour, so one slide is gone before the next comes. */
+.hb-story-track {
+  display: grid;
+  grid-template-columns: repeat(var(--hb-story-count), 100%);
+  grid-template-rows: 100%;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  outline: none;
+}
+.hb-story-card[data-shape="tall"] > .hb-story-track { aspect-ratio: 4 / 5; }
+.hb-story-track::-webkit-scrollbar { display: none; }
+.hb-story-track:focus-visible { box-shadow: inset 0 0 0 2px var(--hb-accent); }
+.hb-story-showing .hb-story-track:focus-visible { box-shadow: none; }
+.hb-story-pane { grid-row: 1; scroll-snap-align: center; scroll-snap-stop: always; }
+.hb-story-stack {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  display: grid;
+  grid-template: 100% / 100%;
+  width: calc(100% / var(--hb-story-count));
+  height: 100%;
+  min-width: 0;
+}
+.hb-story-slide { position: relative; grid-area: 1 / 1; min-width: 0; min-height: 0; overflow: hidden; opacity: var(--hb-story-shown, 0); }
+.hb-story-slide[data-on="true"] { z-index: 1; }
+
+/* --- What is on a slide ------------------------------------------------------------------------------------------- */
+.hb-story-body {
+  --hb-story-tight: 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* The foot of the slide is its footer's: what scrolls stops above it. */
+  height: calc(100% - 44 * var(--hb-story-u));
+  padding: calc(46 * var(--hb-story-u)) calc(60 * var(--hb-story-u)) calc(6 * var(--hb-story-u));
+  overflow-x: hidden;
+  overflow-y: auto;
+  /* A slide scrolled to its end does not pull the page behind it. */
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+}
+.hb-story-slide[data-dense="true"] .hb-story-body {
+  --hb-story-tight: 0.84;
+  padding-block: calc(32 * var(--hb-story-u)) calc(4 * var(--hb-story-u));
+}
+.hb-story-title, :is(.hb-blocks, .hb-tag) h3.hb-story-title {
+  margin: 0;
+  max-width: 100%;
+  font-family: var(--hb-story-face, inherit);
+  font-size: calc(var(--hb-story-title, 34) * var(--hb-story-tight) * var(--hb-story-u));
+  line-height: 1.14;
+  font-weight: var(--hb-story-weight, 680);
+  letter-spacing: var(--hb-story-track-in, -0.025em);
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  color: var(--hb-ink);
+}
+.hb-story-text, :is(.hb-blocks, .hb-tag) p.hb-story-text {
+  margin: calc(10 * var(--hb-story-tight) * var(--hb-story-u)) 0 0;
+  max-width: 46ch;
+  font-family: var(--hb-story-text-face, inherit);
+  font-size: calc(var(--hb-story-words, 19) * var(--hb-story-tight) * var(--hb-story-u));
+  line-height: 1.42;
+  text-wrap: pretty;
+  color: var(--hb-ink-2);
+}
+.hb-story-foot { margin-top: calc(24 * var(--hb-story-tight) * var(--hb-story-u)); }
+.hb-story-foot > .hb-pill { min-height: 32px; padding: 0 calc(16 * var(--hb-story-u)); font-size: max(12.5px, calc(15 * var(--hb-story-u))); }
+.hb-story-footer {
+  position: absolute;
+  right: calc(60 * var(--hb-story-u));
+  bottom: calc(18 * var(--hb-story-u));
+  left: calc(60 * var(--hb-story-u));
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: max(10px, calc(11.5 * var(--hb-story-u)));
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  color: var(--hb-muted);
+}
+.hb-story-footer > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* A slide still too full scrolls: its last lines fade, so it shows there is more. */
+.hb-story-slide[data-scrolls="true"]::after { content: ""; position: absolute; right: 0; bottom: calc(44 * var(--hb-story-u)); left: 0; height: calc(28 * var(--hb-story-u)); background: linear-gradient(transparent, var(--hb-story-paper, var(--hb-surface))); pointer-events: none; }
+
+/* title, section, statement: words alone, on the left, in the middle of the height. (A title slide has no footer.) */
+.hb-story-slide[data-layout="title"] .hb-story-body { height: 100%; padding-bottom: calc(46 * var(--hb-story-u)); }
+.hb-story-slide:is([data-layout="title"], [data-layout="section"], [data-layout="statement"]) .hb-story-body { justify-content: safe center; }
+.hb-story-slide[data-layout="title"] { --hb-story-title: 68; --hb-story-words: 25; --hb-story-weight: 720; }
+.hb-story-slide[data-layout="title"] .hb-story-title { line-height: 1.04; max-width: 15ch; }
+.hb-story-slide[data-layout="title"] .hb-story-text { margin-top: calc(18 * var(--hb-story-u)); max-width: 36ch; text-wrap: balance; }
+/* The closing slide is a little quieter than the opening one. */
+.hb-story-slide[data-layout="title"]:last-child:not(:first-child) { --hb-story-title: 52; --hb-story-words: 22; }
+.hb-story-slide[data-layout="title"]:last-child:not(:first-child) .hb-story-title { max-width: 20ch; }
+.hb-story-slide[data-layout="section"] { --hb-story-title: 52; }
+.hb-story-slide[data-layout="statement"] { --hb-story-title: 48; --hb-story-words: 22; }
+.hb-story-slide[data-layout="statement"] .hb-story-title { max-width: 21ch; }
+.hb-story-slide[data-layout="statement"] .hb-story-text { margin-top: calc(18 * var(--hb-story-u)); }
+.hb-story-words-rule { display: block; width: calc(64 * var(--hb-story-u)); height: max(3px, calc(4 * var(--hb-story-u))); margin-bottom: calc(26 * var(--hb-story-u)); background: var(--hb-accent); transform-origin: left; }
+.hb-story-by, :is(.hb-blocks, .hb-tag) p.hb-story-by { margin: calc(34 * var(--hb-story-u)) 0 0; font-size: max(11px, calc(15 * var(--hb-story-u))); line-height: 1.4; color: var(--hb-muted); }
+.hb-story-section { display: block; margin-bottom: calc(12 * var(--hb-story-u)); font-size: calc(16 * var(--hb-story-u)); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--hb-accent-ink); }
+
+/* number: one figure as large as the slide allows; what it is above it, what it means at the foot. */
+.hb-story-slide[data-layout="number"] { --hb-story-title: 25; --hb-story-words: 19; }
+.hb-story-slide[data-layout="number"] .hb-story-title { color: var(--hb-accent-ink); }
+.hb-story-slide[data-layout="number"] .hb-story-text { max-width: 60ch; }
+.hb-story-figure { flex: 1; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.hb-story-figure-number {
+  font-family: var(--hb-story-face, inherit);
+  font-size: calc(var(--hb-story-size, 100) * var(--hb-story-tight) * var(--hb-story-u));
+  line-height: 1.05;
+  font-weight: var(--hb-story-weight, 700);
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+  color: var(--hb-ink);
+}
+.hb-story-figure-rule { width: calc(56 * var(--hb-story-u)); height: max(3px, calc(4 * var(--hb-story-u))); margin-top: calc(14 * var(--hb-story-u)); background: var(--hb-accent); transform-origin: left; }
+.hb-story-figure-label { font-family: var(--hb-story-text-face, inherit); margin-top: calc(16 * var(--hb-story-u)); font-size: calc(24 * var(--hb-story-tight) * var(--hb-story-u)); line-height: 1.35; color: var(--hb-ink-2); }
+
+/* points: one under another, each marked with a short dash; what explains a point is under it, quieter. */
+.hb-story-points, :is(.hb-blocks, .hb-tag) ul.hb-story-points {
+  --hb-story-point: 27;
+  display: flex;
+  flex-direction: column;
+  gap: calc(20 * var(--hb-story-tight) * var(--hb-story-u));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hb-story-points[data-many="true"], :is(.hb-blocks, .hb-tag) ul.hb-story-points[data-many="true"] { --hb-story-point: 22; gap: calc(14 * var(--hb-story-tight) * var(--hb-story-u)); }
+.hb-story-slide[data-layout="points"] .hb-story-points { flex: 1; justify-content: center; padding-top: calc(16 * var(--hb-story-u)); }
+.hb-story-point, :is(.hb-blocks, .hb-tag) li.hb-story-point {
+  position: relative;
+  font-family: var(--hb-story-text-face, inherit);
+  margin: 0;
+  padding: 0 0 0 calc(32 * var(--hb-story-u));
+  font-size: calc(var(--hb-story-point) * var(--hb-story-tight) * var(--hb-story-u));
+  line-height: 1.28;
+  color: var(--hb-ink);
+}
+.hb-story-point::marker { content: ""; }
+.hb-story-point::before {
+  content: "";
+  position: absolute;
+  top: calc(0.64em - 1.5px);
+  left: 0;
+  width: calc(15 * var(--hb-story-u));
+  height: max(2px, calc(3 * var(--hb-story-u)));
+  background: var(--hb-accent);
+}
+.hb-story-point-head { display: block; }
+.hb-story-point-detail { display: block; margin-top: 0.2em; font-size: 0.68em; line-height: 1.4; color: var(--hb-muted); }
+.hb-story-point > span { transition: opacity 0.26s var(--hb-ease-out), transform 0.26s var(--hb-ease-out); }
+/* A point that waits shows its dash, so the room sees how many are to come. */
+.hb-story-point[data-out="false"]::before { opacity: 0.3; }
+.hb-story-point[data-out="false"] > span { opacity: 0; transform: translateY(calc(8 * var(--hb-story-u))); transition-duration: 0.12s; }
+
+/* visual and compare: the words, then what the slide shows. Beside each other, the words take a little over a third. */
+.hb-story-blocks { flex: 1; display: flex; flex-direction: column; justify-content: safe center; gap: calc(16 * var(--hb-story-u)); min-width: 0; min-height: 0; margin-top: calc(18 * var(--hb-story-tight) * var(--hb-story-u)); }
+.hb-story-block { min-width: 0; font-size: calc(14 * var(--hb-px, 1px)); }
+.hb-story-card:not([data-shape="tall"]) .hb-story-slide[data-beside="true"] .hb-story-body { flex-direction: row; align-items: center; gap: calc(44 * var(--hb-story-u)); }
+.hb-story-card:not([data-shape="tall"]) .hb-story-slide[data-beside="true"] .hb-story-words { flex: 0 0 36%; min-width: 0; }
+.hb-story-card:not([data-shape="tall"]) .hb-story-slide[data-beside="true"] .hb-story-blocks { align-self: stretch; margin-top: 0; }
+/* A film is what the slide is for: it takes a little more. */
+.hb-story-card:not([data-shape="tall"]) .hb-story-slide[data-beside="true"]:has(.hb-motion) .hb-story-words { flex-basis: 30%; }
+/* A video too, and it is as large as the room it stands in allows, whichever way it is shaped: the block takes the whole
+   room, and the video is measured from it (cqw, cqh), less the lines under it. */
+.hb-story-card:not([data-shape="tall"]) .hb-story-slide[data-beside="true"]:has(.hb-video) .hb-story-words { flex-basis: 30%; }
+.hb-story-card:not([data-shape="tall"]) .hb-story-block[data-kind="video"] { flex: 1 1 0; align-self: stretch; min-height: calc(230 * var(--hb-story-u)); container-type: size; }
+.hb-story-card:not([data-shape="tall"]) .hb-story-block[data-kind="video"] .hb-video {
+  --hb-video-wide: min(100cqw, calc((100cqh - var(--hb-video-lines) * 20 * var(--hb-px, 1px) - 12px) * var(--hb-video-ratio)));
+  height: 100%;
+  justify-content: center;
+}
+/* A low block (a row of boxes, a bar) sits a little above the middle, nearer its words. */
+.hb-story-card:not([data-shape="tall"]) .hb-story-slide[data-beside="false"] .hb-story-blocks:has(> :is([data-kind="flow"], [data-kind="progress"], [data-kind="kpis"]):only-child) { padding-bottom: calc(56 * var(--hb-story-u)); }
+.hb-story-slide[data-beside="true"] .hb-story-points { --hb-story-point: 20; gap: calc(14 * var(--hb-story-tight) * var(--hb-story-u)); margin-top: calc(20 * var(--hb-story-u)); }
+.hb-story-card:not([data-shape="tall"]) .hb-story-slide[data-layout="compare"] .hb-story-blocks { flex-direction: row; align-items: center; justify-content: center; gap: calc(32 * var(--hb-story-u)); }
+.hb-story-slide[data-layout="compare"] .hb-story-block { flex: 1 1 0; }
+
+/* The slide has the title; one a block brings is a quiet label over it. */
+.hb-story-block :is(.hb-card-title, .hb-list-heading) { font-size: calc(12.5 * var(--hb-px, 1px)); font-weight: 600; letter-spacing: 0; color: var(--hb-muted); }
+/* A block on a slide has the slide for its ground: drawings lose their card, tiles and tables keep theirs. */
+.hb-story-block > .hb-chart, .hb-story-block > .hb-info-corner > .hb-chart,
+.hb-story-block > :is(.hb-motion, .hb-flow, .hb-drawing, .hb-timeline) { max-width: none; padding: 0; border: 0; background: none; box-shadow: none; }
+.hb-story-block .hb-kpis { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: calc(14 * var(--hb-story-u)); }
+.hb-story-block .hb-kpi { padding: calc(18 * var(--hb-story-u)) calc(18 * var(--hb-story-u)); }
+.hb-story-block .hb-table-card { width: 100%; }
+.hb-story-block .hb-table { width: 100%; min-width: 0; }
+.hb-story-block .hb-table :is(td:not(.hb-num), th, th button) { min-width: 0; white-space: normal; }
+.hb-story-card[data-shape="tall"] .hb-story-block .hb-table { font-size: calc(12 * var(--hb-px, 1px)); }
+.hb-story-card[data-shape="tall"] .hb-story-block .hb-table :is(td, th) { min-width: 0; padding-inline: 6px; white-space: normal; overflow-wrap: break-word; }
+.hb-story-block .hb-table-caption { white-space: normal; }
+/* A column's name may take two lines; its button grows with it. */
+.hb-story-block .hb-table th button { height: auto; min-height: 34px; padding-block: 6px; line-height: 1.3; text-align: left; }
+.hb-story-card[data-shape="tall"] .hb-story-block .hb-table th button { padding-inline: 0; }
+.hb-story-block .hb-table :is(td, th) { height: calc(34 * var(--hb-px, 1px)); }
+.hb-story-card:not([data-shape="tall"]) .hb-story-slide[data-dense="true"] .hb-story-block .hb-table :is(td, th) { height: calc(27 * var(--hb-px, 1px)); padding-block: 3px; }
+.hb-story-card:not([data-shape="tall"]) .hb-story-slide[data-dense="true"] .hb-story-block .hb-table th button { min-height: 0; padding-block: 3px; }
+.hb-story-block .hb-table-scroll { max-height: none; }
+/* A calculator with a chart: what is set on the left, what comes of it on the right. */
+.hb-story-card:not([data-shape="tall"]) .hb-story-block > .hb-calc:has(> .hb-chart) { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: calc(36 * var(--hb-story-u)); align-items: center; max-width: none; padding: 0; border: 0; background: none; box-shadow: none; }
+.hb-story-card:not([data-shape="tall"]) .hb-story-block > .hb-calc:has(> .hb-chart) > * { grid-column: 1; }
+.hb-story-card:not([data-shape="tall"]) .hb-story-block > .hb-calc:has(> .hb-chart) > .hb-chart { grid-column: 2; grid-row: 1 / span 12; margin: 0; padding: 0; border: 0; }
+/* A ring takes a little under half its place, so the names beside it keep their words whole. */
+.hb-story-card:not([data-shape="tall"]) .hb-story-block .hb-pie-svg { width: 44%; height: auto; }
+/* A long timeline runs on in a second column. */
+.hb-story-card:not([data-shape="tall"]) .hb-story-block:is([data-timeline="two"], [data-timeline="crowded"], [data-timeline="packed"]) > .hb-timeline { display: block; columns: 2; column-gap: calc(40 * var(--hb-story-u)); }
+.hb-story-card:not([data-shape="tall"]) .hb-story-block[data-timeline="packed"] > .hb-timeline { columns: 3; column-gap: calc(24 * var(--hb-story-u)); }
+.hb-story-block .hb-timeline .hb-stop { break-inside: avoid; }
+.hb-story-block .hb-timeline-group { display: block; }
+.hb-story-block .hb-timeline:has(.hb-timeline-group ~ .hb-timeline-group) .hb-timeline-group { break-inside: avoid; }
+.hb-story-block .hb-timeline > .hb-card-title { margin-bottom: calc(8 * var(--hb-px, 1px)); }
+.hb-story-block:is([data-timeline="crowded"], [data-timeline="packed"]) .hb-stop-note { display: none; }
+.hb-story-block[data-timeline="packed"] .hb-stop-place { display: none; }
+.hb-story-card:not([data-shape="tall"]) .hb-story-block[data-timeline="packed"] .hb-stop { grid-template-columns: calc(48 * var(--hb-px, 1px)) 22px 1fr; }
+.hb-story-block .hb-timeline-group > .hb-chip { display: inline-block; break-after: avoid; }
+.hb-story-block .hb-timeline-group + .hb-timeline-group { margin-top: calc(10 * var(--hb-px, 1px)); }
+.hb-story-block .hb-stop { grid-template-columns: calc(74 * var(--hb-px, 1px)) 22px 1fr; }
+.hb-story-block .hb-stop-time { overflow-wrap: normal; }
+/* A flow's boxes have the slide's height to breathe in, and what they hold keeps inside them. */
+.hb-story-card:not([data-shape="tall"]) .hb-story-block .hb-flow-node { min-height: calc(128 * var(--hb-story-u)); gap: calc(10 * var(--hb-story-u)); padding: calc(14 * var(--hb-story-u)) calc(10 * var(--hb-story-u)); }
+.hb-story-block .hb-flow-chip { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; font-family: inherit; }
+/* What opens a box is offered to the pointer, not shown to a room. */
+.hb-story-block .hb-flow-node:not(:hover, :focus-visible, [aria-expanded="true"]) .hb-flow-more { opacity: 0; }
+.hb-story-block .hb-flow-icon { width: calc(26 * var(--hb-px, 1px)); height: calc(26 * var(--hb-px, 1px)); }
+.hb-story-block .hb-flow-icon svg { width: 62%; height: 62%; }
+/* One tile alone is the slide's one number: no tile, the figure as large as on a number slide. */
+.hb-story-block .hb-kpis:has(> .hb-kpi:only-child) .hb-kpi { gap: calc(6 * var(--hb-story-u)); padding: 0; border: 0; background: none; }
+.hb-story-block .hb-kpi:only-child .hb-kpi-label { font-size: calc(22 * var(--hb-story-u)); }
+.hb-story-block .hb-kpi:only-child .hb-kpi-value:not(.hb-kpi-value-text, .hb-kpi-value-empty) { font-size: calc(112 * var(--hb-story-u)); line-height: 1.05; letter-spacing: -0.04em; font-family: var(--hb-story-face, inherit); }
+.hb-story-block .hb-kpi:only-child .hb-kpi-change { font-size: calc(22 * var(--hb-story-u)); }
+.hb-story-block .hb-kpi:only-child .hb-kpi-spark { max-width: 44%; height: calc(80 * var(--hb-story-u)); margin-top: calc(14 * var(--hb-story-u)); }
+/* The words on a film's axes, a little larger (Motion.tsx, useLabelPx, keeps the same size). */
+.hb-story-block :is(.hb-motion-tick, .hb-motion-axis-name, .hb-motion-label, .hb-motion-total) { font-size: min(14px, calc(11 * var(--hb-px, 1px))); }
+.hb-story-card[data-shape="tall"] .hb-story-block .hb-kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.hb-story-card[data-shape="tall"] .hb-story-block .hb-kpis { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.hb-story-card[data-shape="tall"] .hb-story-block .hb-kpi { padding: 12px; }
+/* Flash cards two to a row on a phone, as on a book's page: one under another, five of them are taller than the slide. */
+.hb-story-card[data-shape="tall"] .hb-story-block .hb-flip-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.hb-story-card[data-shape="tall"] .hb-story-block .hb-flip-inner { min-height: 104px; }
+.hb-story-card[data-shape="tall"] .hb-story-block .hb-flip-face { padding: 8px 11px; gap: 3px; }
+.hb-story-card[data-shape="tall"] .hb-story-block .hb-flip-question { font-size: calc(13.5 * var(--hb-px, 1px)); line-height: 1.3; }
+.hb-story-card[data-shape="tall"] .hb-story-block .hb-flip-answer { font-size: calc(12.5 * var(--hb-px, 1px)); line-height: 1.35; }
+
+/* A phone held upright: one column, the type a little smaller. */
+.hb-story-card[data-shape="tall"] .hb-story-body { height: calc(100% - 38 * var(--hb-story-u)); padding: calc(26 * var(--hb-story-u)) calc(22 * var(--hb-story-u)) calc(4 * var(--hb-story-u)); }
+.hb-story-card[data-shape="tall"] .hb-story-footer { right: calc(22 * var(--hb-story-u)); left: calc(22 * var(--hb-story-u)); bottom: calc(14 * var(--hb-story-u)); }
+.hb-story-card[data-shape="tall"] .hb-story-slide { --hb-story-title: 26; --hb-story-words: 16; }
+.hb-story-card[data-shape="tall"] .hb-story-slide[data-layout="title"] { --hb-story-title: 42; --hb-story-words: 19; }
+.hb-story-card[data-shape="tall"] .hb-story-slide[data-layout="title"]:last-child:not(:first-child) { --hb-story-title: 36; --hb-story-words: 18; }
+.hb-story-card[data-shape="tall"] .hb-story-slide[data-layout="section"] { --hb-story-title: 36; }
+.hb-story-card[data-shape="tall"] .hb-story-slide[data-layout="statement"] { --hb-story-title: 32; --hb-story-words: 18; }
+.hb-story-card[data-shape="tall"] .hb-story-slide[data-layout="number"] { --hb-story-title: 21; --hb-story-words: 16; }
+.hb-story-card[data-shape="tall"] .hb-story-figure-label { font-size: calc(19 * var(--hb-story-u)); }
+.hb-story-card[data-shape="tall"] .hb-story-points { --hb-story-point: 20; gap: calc(16 * var(--hb-story-u)); }
+.hb-story-card[data-shape="tall"] .hb-story-points[data-many="true"] { --hb-story-point: 18; gap: calc(12 * var(--hb-story-u)); }
+/* With little on it, a phone's slide keeps its title and its words together, in the middle. */
+.hb-story-card[data-shape="tall"] .hb-story-slide:is([data-layout="number"], [data-layout="points"]) .hb-story-body { justify-content: safe center; }
+.hb-story-card[data-shape="tall"] .hb-story-slide[data-layout="points"] .hb-story-points { flex: none; padding-top: calc(26 * var(--hb-story-u)); }
+.hb-story-card[data-shape="tall"] .hb-story-figure { flex: none; padding-block: calc(30 * var(--hb-story-u)); }
+.hb-story-card[data-shape="tall"] .hb-story-point { padding-left: calc(24 * var(--hb-story-u)); }
+.hb-story-card[data-shape="tall"] .hb-story-point-detail { font-size: 0.8em; }
+
+/* --- How things arrive -------------------------------------------------------------------------------------------- */
+/* The slide itself: the one that leaves fades out, the one that comes fades in from the side it comes from (from
+   nowhere for a fade, from a little further off for a zoom). A swipe has already done this with the finger. */
+.hb-story-slide[data-arrival="forward"] { --hb-story-from: translateX(calc(24 * var(--hb-story-u))); }
+.hb-story-slide[data-arrival="back"] { --hb-story-from: translateX(calc(-24 * var(--hb-story-u))); }
+.hb-story-track[data-transition="fade"] .hb-story-slide { --hb-story-from: none; }
+.hb-story-track[data-transition="zoom"] .hb-story-slide:not([data-arrival="swipe"]) { --hb-story-from: scale(0.94); }
+.hb-story-slide[data-on="true"]:is([data-arrival="forward"], [data-arrival="back"], [data-arrival="jump"]) { animation: hb-story-enter 0.32s var(--hb-ease-out) 0.08s backwards; }
+@keyframes hb-story-enter { from { opacity: 0; transform: var(--hb-story-from, none); } }
+.hb-story-slide[data-leaving="true"] { animation: hb-story-leave 0.14s ease-out; }
+@keyframes hb-story-leave { from { opacity: 1; } to { opacity: 0; } }
+/* Going forward, what is on it follows: the title, its words, then what it shows. */
+.hb-story-slide[data-on="true"][data-arrival="forward"] .hb-story-title { animation: hb-story-arrive 0.42s var(--hb-ease-out) 0.14s backwards; }
+.hb-story-slide[data-on="true"][data-arrival="forward"] :is(.hb-story-text, .hb-story-by, .hb-story-section) { animation: hb-story-arrive 0.42s var(--hb-ease-out) 0.24s backwards; }
+.hb-story-slide[data-on="true"][data-arrival="forward"] :is(.hb-story-block, .hb-story-stage, .hb-story-foot) { animation: hb-story-arrive 0.48s var(--hb-ease-out) 0.32s backwards; }
+.hb-story-slide[data-on="true"][data-arrival="forward"] .hb-story-block + .hb-story-block { animation-delay: 0.44s; }
+.hb-story-slide[data-on="true"][data-arrival="forward"] :is(.hb-story-words-rule, .hb-story-figure-rule) { animation: hb-story-grow-in 0.6s var(--hb-ease-out) 0.3s backwards; }
+@keyframes hb-story-arrive { from { opacity: 0; transform: translateY(calc(14 * var(--hb-story-u))); } }
+@keyframes hb-story-grow-in { from { transform: scaleX(0); } }
+/* In a reply nothing waits behind a press: the points come by themselves. */
+.hb-story-slide[data-on="true"][data-arrival="forward"] .hb-story-points[data-steps="false"] .hb-story-point { animation: hb-story-arrive 0.42s var(--hb-ease-out) backwards; animation-delay: calc(0.32s + var(--hb-story-i, 0) * 0.11s); }
+/* A chart on a slide draws itself as its slide comes, not before: a line from its start, columns from the ground up,
+   rows from the left, a ring as it settles. */
+.hb-story-slide:not([data-on="true"]) .hb-chart-draw { animation: none; }
+.hb-story-slide[data-on="true"] .hb-chart-draw { animation-delay: 0.45s; }
+.hb-story-block .hb-chart-bar { transform-box: fill-box; transform-origin: 50% 100%; }
+.hb-story-slide[data-on="true"][data-arrival="forward"] .hb-story-block .hb-chart-bar { animation: hb-story-up 0.7s var(--hb-ease-out) 0.45s backwards; }
+@keyframes hb-story-up { from { transform: scaleY(0); } }
+.hb-story-slide[data-on="true"][data-arrival="forward"] .hb-story-block .hb-hbar-bar { transform-origin: left; animation: hb-story-grow-in 0.7s var(--hb-ease-out) 0.45s backwards; }
+.hb-story-slide[data-on="true"][data-arrival="forward"] .hb-story-block .hb-pie-svg { animation: hb-story-settle 0.6s var(--hb-ease-out) 0.4s backwards; }
+@keyframes hb-story-settle { from { opacity: 0; transform: scale(0.86); } }
+
+/* While a story plays, the rows of a list on the slide arrive one at a time, as points do: each a little after the one
+   before (a list's heading, when it has one, is its first child and simply takes the first turn). Rows past the tenth
+   arrive with the tenth. The slide waits for them: show.ts (rowsArriveMs) keeps the same times. */
+.hb-story[data-playing="true"] .hb-story-slide[data-on="true"] .hb-list > * {
+  animation: hb-story-arrive 0.45s var(--hb-ease-out) backwards;
+  animation-delay: calc(0.3s + var(--hb-story-turn, 9) * 0.35s);
+}
+.hb-story .hb-list > :nth-child(1) { --hb-story-turn: 0; }
+.hb-story .hb-list > :nth-child(2) { --hb-story-turn: 1; }
+.hb-story .hb-list > :nth-child(3) { --hb-story-turn: 2; }
+.hb-story .hb-list > :nth-child(4) { --hb-story-turn: 3; }
+.hb-story .hb-list > :nth-child(5) { --hb-story-turn: 4; }
+.hb-story .hb-list > :nth-child(6) { --hb-story-turn: 5; }
+.hb-story .hb-list > :nth-child(7) { --hb-story-turn: 6; }
+.hb-story .hb-list > :nth-child(8) { --hb-story-turn: 7; }
+.hb-story .hb-list > :nth-child(9) { --hb-story-turn: 8; }
+
+/* --- Under the slides: where you are, the theme, "Present", and two arrows for a mouse (a finger swipes) ------------ */
+.hb-story-nav { display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 8px 12px 10px; border-top: 1px solid var(--hb-line); }
+.hb-story-showing .hb-story-nav { border-top-color: transparent; }
+.hb-story-count { margin-right: auto; font-size: calc(12 * var(--hb-px, 1px)); color: var(--hb-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hb-story-arrow {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: var(--hb-well);
+  color: var(--hb-ink);
+  cursor: pointer;
+}
+.hb-story-arrow:hover { background: var(--hb-line-strong); }
+.hb-story-arrow:disabled { opacity: 0.35; cursor: default; background: var(--hb-well); }
+.hb-story :is(.hb-story-arrow, .hb-story-present, .hb-story-theme):focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; }
+@media (hover: hover) {
+  .hb-story-arrow { display: inline-flex; }
+}
+/* "Theme" and "Present", and "Play" on the full screen: words with a thin line round them. */
+.hb-story-present {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--hb-line-strong);
+  border-radius: 16px;
+  background: none;
+  color: var(--hb-ink-2);
+  font: inherit;
+  font-size: calc(12.5 * var(--hb-px, 1px));
+  font-weight: 550;
+  cursor: pointer;
+}
+.hb-story-present:hover, .hb-story-present[aria-expanded="true"] { background: var(--hb-well); color: var(--hb-ink); }
+
+/* --- Shown full screen, as a presentation --------------------------------------------------------------------------
+   A <dialog> opened as a modal: it lies over everything on the page, and Escape closes it. The screen round a slide is
+   the slide's own colour, so there are no bars beside it. */
+.hb-story-show {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* The screen as it is now: on a phone, without the part a browser's own bars cover. */
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: var(--hb-story-ground, Canvas);
+  color: var(--hb-ink);
+}
+.hb-story-show:focus { outline: none; }
+.hb-story-show::backdrop { background: rgba(0, 0, 0, 0.5); }
+.hb-story-showing { height: 100%; background: var(--hb-story-paper, var(--hb-story-ground, Canvas)); transition: background-color 0.28s ease; }
+.hb-story-showing > .hb-story-card {
+  flex: 1;
+  min-height: 0;
+  max-width: none;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+.hb-story-showing .hb-story-progress { align-items: center; gap: 5px; height: 40px; padding: 0 16px; }
+.hb-story-showing .hb-story-close { display: inline-flex; flex: 0 0 auto; margin-left: 8px; }
+/* The slide is as large as a 16:9 one can be, and the line on top and the buttons lie over its edges. They go while
+   nobody uses them (data-idle), and the slide's own foot shows in their place. */
+.hb-story-showing .hb-story-track { flex: 0 1 auto; width: min(100%, calc(100dvh * 16 / 9)); min-height: 0; margin: auto; }
+.hb-story-showing > .hb-story-card:not([data-shape="tall"]) > :is(.hb-story-progress, .hb-story-nav) { position: absolute; right: env(safe-area-inset-right, 0px); left: env(safe-area-inset-left, 0px); z-index: 2; transition: opacity 0.3s ease; }
+.hb-story-showing > .hb-story-card:not([data-shape="tall"]) > .hb-story-progress { top: env(safe-area-inset-top, 0px); }
+.hb-story-showing > .hb-story-card:not([data-shape="tall"]) > .hb-story-nav { bottom: env(safe-area-inset-bottom, 0px); }
+.hb-story-showing > .hb-story-card:not([data-shape="tall"]) .hb-story-footer { opacity: 0; transition: opacity 0.3s ease; }
+.hb-story-showing[data-idle="true"] > .hb-story-card:not([data-shape="tall"]) .hb-story-footer { opacity: 1; }
+.hb-story-showing[data-idle="true"] > .hb-story-card:not([data-shape="tall"]) > :is(.hb-story-progress, .hb-story-nav):not(:has(:focus-visible, [aria-expanded="true"])) { opacity: 0; pointer-events: none; }
+.hb-story-showing[data-idle="true"] { cursor: none; }
+/* The closing slide's button talks to the chat, which nobody sees now: it stays on the card. */
+.hb-story-showing .hb-story-foot { display: none; }
+.hb-story-showing > .hb-story-card[data-shape="tall"] > .hb-story-track { flex: 1; width: 100%; aspect-ratio: auto; margin: 0; }
+.hb-story-showing .hb-story-nav { padding: 8px 16px 10px; border-top: 0; }
+.hb-story-showing .hb-story-arrow { display: inline-flex; }
+/* Playing: the piece of the slide shown fills as its time runs (Story.tsx gives the time). */
+.hb-story-seg-filling::before {
+  background: linear-gradient(to right, var(--hb-ink) 50%, var(--hb-line-strong) 50%) 100% 0 / 200% 100%;
+  animation: hb-story-fill var(--hb-story-stay, 6000ms) linear both;
+}
+@keyframes hb-story-fill { to { background-position: 0 0; } }
+
+.hb-story-count-up { font-variant-numeric: tabular-nums; }
+/* Words for a screen reader only: where the story is now. */
+.hb-story-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@keyframes hb-story-in { to { opacity: 1; } }
+@keyframes hb-story-grow { to { transform: scaleX(1); } }
+
+/* --- One small picture (bars, a line, a flow of stops, a photo) ----------------------------------------------------- */
+.hb-story-stage { --hb-px: calc(1.35 * var(--hb-story-u)); position: relative; display: flex; align-items: center; justify-content: center; width: 100%; min-width: 0; }
+.hb-story-stage[data-kind="flow"] { --hb-px: calc(1.8 * var(--hb-story-u)); }
+.hb-story-card[data-shape="tall"] .hb-story-stage { --hb-px: calc(1.1 * var(--hb-story-u)); }
+/* A photo runs to the slide's own edge. */
+.hb-story-stage[data-kind="photo"] { flex: 1; min-height: 220px; border-radius: calc(8 * var(--hb-story-u)); overflow: hidden; }
+
+/* ---------- bars: each grows from the left, one after another ---------- */
+.hb-story-bars { display: flex; flex-direction: column; gap: calc(14 * var(--hb-px, 1px)); width: 100%; }
+/* Few bars: the words above, the bar under them. */
+.hb-story-bar-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 12px; row-gap: 6px; }
+.hb-story-bar-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(13 * var(--hb-px, 1px)); color: var(--hb-ink-2); }
+.hb-story-bar-value { font-size: calc(16 * var(--hb-px, 1px)); font-weight: 650; letter-spacing: -0.01em; color: var(--hb-ink); }
+.hb-story-bar-room { grid-column: 1 / -1; height: calc(12 * var(--hb-px, 1px)); border-radius: 6px; background: var(--hb-line); overflow: hidden; }
+.hb-story-bar { display: block; height: 100%; min-width: 0; border-radius: 5px; background: var(--hb-accent); transform: scaleX(0); transform-origin: left; }
+.hb-story-bar-quiet .hb-story-bar { background: var(--hb-muted); }
+.hb-story-bar-quiet .hb-story-bar-value { color: var(--hb-ink-2); font-weight: 600; }
+.hb-story-slide[data-on="true"] .hb-story-bar { animation: hb-story-grow 0.9s var(--hb-ease-out) both; animation-delay: calc(0.2s + var(--hb-story-i, 0) * 0.15s); }
+/* More bars: one tight row each (label, bar, value), so six still fit. */
+.hb-story-bars-tight { gap: calc(10 * var(--hb-px, 1px)); }
+.hb-story-bars-tight .hb-story-bar-row { grid-template-columns: minmax(0, 34%) minmax(0, 1fr) auto; align-items: center; }
+.hb-story-bars-tight .hb-story-bar-label { font-size: calc(12.5 * var(--hb-px, 1px)); }
+.hb-story-bars-tight .hb-story-bar-value { order: 3; min-width: calc(var(--hb-story-value-ch, 4) * 1ch); text-align: right; font-size: calc(12.5 * var(--hb-px, 1px)); }
+.hb-story-bars-tight .hb-story-bar-room { grid-column: auto; order: 2; height: calc(9 * var(--hb-px, 1px)); }
+
+/* ---------- line: it draws itself; a marked point lands as the line reaches it ---------- */
+.hb-story-line { display: block; width: 100%; height: 100%; }
+.hb-story-line-axis { stroke: var(--hb-line-strong); stroke-width: 1.5; stroke-linecap: round; }
+.hb-story-line-path { fill: none; stroke: var(--hb-ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.hb-story-line-area { fill: var(--hb-accent-soft); opacity: 0; }
+.hb-story-line-landing { opacity: 0; }
+.hb-story-line-end { fill: var(--hb-ink); }
+.hb-story-line-mark { fill: var(--hb-accent); stroke: var(--hb-surface); stroke-width: 2; }
+.hb-story-line-drop { stroke: var(--hb-accent); stroke-width: 1.5; stroke-dasharray: 2 4; stroke-linecap: round; opacity: 0.7; }
+.hb-story-line-value { font-size: 11.5px; font-weight: 650; fill: var(--hb-ink); font-variant-numeric: tabular-nums; }
+.hb-story-line-value-marked { fill: var(--hb-accent-ink); }
+.hb-story-line-tick { font-size: 11px; fill: var(--hb-muted); }
+.hb-story-line-tick-marked { fill: var(--hb-accent-ink); font-weight: 600; }
+/* 1.6s to draw, 0.2s after the slide arrives: Story.tsx times the landings with the same two numbers. */
+.hb-story-slide[data-on="true"] .hb-story-line-path { animation: hb-story-draw 1.6s linear 0.2s both; }
+@keyframes hb-story-draw { to { stroke-dashoffset: 0; } }
+.hb-story-slide[data-on="true"] .hb-story-line-landing { animation: hb-story-in 0.35s ease both; }
+.hb-story-slide[data-on="true"] .hb-story-line-area { animation: hb-story-in 0.9s ease 1.5s both; }
+
+/* ---------- flow: stops light one after another as a dot travels along them ---------- */
+.hb-story-flow { position: relative; display: flex; align-items: flex-start; width: 100%; padding: 0 6px; }
+.hb-story-stop { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.hb-story-node {
+  /* (Above the travelling dot, which passes under each stop and comes out the other side.) */
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(42 * var(--hb-px, 1px));
+  height: calc(42 * var(--hb-px, 1px));
+  border-radius: 50%;
+  border: 1.5px solid var(--hb-line-strong);
+  /* (The page colour under the card's wash, so the rail does not show through a stop.) */
+  background: linear-gradient(var(--hb-card), var(--hb-card)), var(--hb-surface);
+  color: var(--hb-muted);
+  font-size: calc(14 * var(--hb-px, 1px));
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.hb-story-stop-label { max-width: 100%; padding: 0 3px; font-size: calc(12 * var(--hb-px, 1px)); line-height: 1.25; text-align: center; color: var(--hb-ink-2); overflow-wrap: anywhere; }
+/* The rail runs from the first stop's middle to the last one's: half a stop in from each side. */
+.hb-story-flow-rail, .hb-story-flow-dot { position: absolute; top: calc(21 * var(--hb-px, 1px)); }
+.hb-story-flow-rail {
+  left: calc(6px + (100% - 12px) / var(--hb-story-n) / 2);
+  right: calc(6px + (100% - 12px) / var(--hb-story-n) / 2);
+  height: 1.5px;
+  margin-top: -0.75px;
+  background: var(--hb-line-strong);
+}
+.hb-story-flow-dot {
+  left: calc(6px + (100% - 12px) / var(--hb-story-n) / 2);
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 4px;
+  background: var(--hb-accent);
+  opacity: 0;
+  z-index: 1;
+}
+/* The dot sets off 0.3s after the slide arrives and takes 0.7s from one stop to the next; a stop lights as the dot
+   gets to it. (Duration and delay are written out: in the shorthand a lone time is the duration.) */
+.hb-story-slide[data-on="true"] .hb-story-flow-dot {
+  animation-name: hb-story-travel;
+  animation-timing-function: linear;
+  animation-duration: calc((var(--hb-story-n) - 1) * 0.7s + 0.8s);
+  animation-delay: 0.3s;
+  animation-fill-mode: backwards;
+}
+@keyframes hb-story-travel {
+  0% { left: calc(6px + (100% - 12px) / var(--hb-story-n) / 2); opacity: 0; }
+  6% { opacity: 1; }
+  72% { left: calc(100% - 6px - (100% - 12px) / var(--hb-story-n) / 2); opacity: 1; }
+  88% { left: calc(100% - 6px - (100% - 12px) / var(--hb-story-n) / 2); opacity: 0; }
+  100% { left: calc(100% - 6px - (100% - 12px) / var(--hb-story-n) / 2); opacity: 0; }
+}
+.hb-story-slide[data-on="true"] .hb-story-node {
+  animation: hb-story-light 0.35s ease both;
+  animation-delay: calc(0.3s + var(--hb-story-i, 0) * ((var(--hb-story-n) - 1) * 0.7s + 0.8s) * 0.72 / (var(--hb-story-n) - 1));
+}
+@keyframes hb-story-light { to { border-color: var(--hb-accent); color: var(--hb-accent-ink); } }
+
+/* ---------- photo: it fills the stage and drifts closer, very slowly ---------- */
+.hb-story-photo { position: absolute; inset: 0; margin: 0; }
+.hb-story-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hb-story-slide[data-on="true"] .hb-story-photo img { animation: hb-story-drift 7s ease-out both; }
+@keyframes hb-story-drift { from { transform: scale(1); } to { transform: scale(1.07); } }
+.hb-story-photo figcaption {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  max-width: calc(100% - 16px);
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: calc(11.5 * var(--hb-px, 1px));
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hb-story-nophoto { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 20px; color: var(--hb-muted); font-size: calc(13 * var(--hb-px, 1px)); text-align: center; }
+
+/* ---------- icon: a line drawing above a slide's words, drawing itself ---------- */
+.hb-story-icon { display: block; margin-bottom: calc(22 * var(--hb-story-u)); color: var(--hb-accent-ink); }
+.hb-story-icon svg { display: block; width: calc(60 * var(--hb-story-u)); height: calc(60 * var(--hb-story-u)); }
+/* (No icon's stroke is longer than 160 of its own units, so a dash that long hides it whole.) */
+.hb-story-icon svg * { stroke-dasharray: 160; stroke-dashoffset: 160; }
+.hb-story-slide[data-on="true"] .hb-story-icon svg * { animation: hb-story-stroke 1.8s ease-out 0.15s both; }
+@keyframes hb-story-stroke { to { stroke-dashoffset: 0; } }
+
+/* Less motion asked for: every picture shows its last frame at once, slides change in one cut, nothing travels. */
+@media (prefers-reduced-motion: reduce) {
+  .hb-story-seg::before, .hb-story-card, .hb-story-showing, .hb-story-point { transition: none; }
+  .hb-story-point > span { transition: none; }
+  .hb-story-point[data-out="false"] > span { transform: none; }
+  .hb-story-slide, .hb-story-slide[data-on="true"] * { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; }
+  .hb-story-flow-dot { display: none; }
+}
+`;
+
+// src/blocks/story/themes.css
+var themes_default = `/* The themes of a story (themes.ts): the board's tones, said again inside the story, so a chart or a table on a slide
+   wears them too. "plain" says nothing: it is the app's own look. data-deck names the theme; data-flood is on while the
+   slide shown is set on the theme's solid colour (signal's title and number slides), so the buttons round it change with
+   it. --hb-story-paper is the colour of the slide and of the screen round it. */
+.hb-story[data-deck="ink"] {
+  --hb-story-paper: #101826;
+  --hb-surface: #101826;
+  --hb-ink: #f4f6fa;
+  --hb-ink-2: #c5ccd8;
+  --hb-muted: #8e98a8;
+  --hb-line: rgb(255 255 255 / 0.12);
+  --hb-line-strong: rgb(255 255 255 / 0.24);
+  --hb-card: rgb(255 255 255 / 0.05);
+  --hb-well: rgb(255 255 255 / 0.08);
+  --hb-accent: #5b9dff;
+  --hb-accent-soft: rgb(91 157 255 / 0.18);
+  --hb-accent-ink: #8bb8ff;
+  --hb-on-accent: #0b1220;
+  --hb-good: #5fd39a;
+  --hb-warn: #f7a35c;
+  --hb-bad: #ff8a80;
+  --hb-chart-1: #6ea8ff;
+  --hb-chart-2: #ffb74a;
+  --hb-chart-3: #4fd1a5;
+  --hb-chart-4: #b79cff;
+  --hb-chart-5: #4dd0e1;
+  --hb-chart-6: #ff7a7a;
+  --hb-story-weight: 700;
+  --hb-story-track-in: -0.03em;
+}
+:where(.dark) .hb-story[data-deck="ink"] { --hb-story-paper: #000; --hb-surface: #000; }
+
+.hb-story[data-deck="paper"] {
+  --hb-story-paper: #f6f1e7;
+  --hb-surface: #f6f1e7;
+  --hb-ink: #1b1712;
+  --hb-ink-2: #40372d;
+  --hb-muted: #73695b;
+  --hb-line: rgb(27 23 18 / 0.14);
+  --hb-line-strong: rgb(27 23 18 / 0.28);
+  --hb-card: #fffdf7;
+  --hb-well: rgb(27 23 18 / 0.05);
+  --hb-accent: #8c2f1c;
+  --hb-accent-soft: rgb(140 47 28 / 0.12);
+  --hb-accent-ink: #8c2f1c;
+  --hb-on-accent: #fff;
+  --hb-good: #3f6f4a;
+  --hb-warn: #a8541a;
+  --hb-chart-1: #8c2f1c;
+  --hb-chart-2: #1f5f8b;
+  --hb-chart-3: #b7791f;
+  --hb-chart-4: #3f6f4a;
+  --hb-chart-5: #6b4a86;
+  --hb-chart-6: #5a6470;
+  --hb-story-face: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --hb-story-text-face: var(--hb-story-face);
+  --hb-story-weight: 600;
+  --hb-story-track-in: -0.015em;
+}
+.dark .hb-story[data-deck="paper"] {
+  --hb-story-paper: #1c1814;
+  --hb-surface: #1c1814;
+  --hb-ink: #f0e6d2;
+  --hb-ink-2: #d3c6ae;
+  --hb-muted: #a2947d;
+  --hb-line: rgb(255 240 215 / 0.15);
+  --hb-line-strong: rgb(255 240 215 / 0.3);
+  --hb-card: #272019;
+  --hb-well: rgb(255 240 215 / 0.07);
+  --hb-accent: #e5805f;
+  --hb-accent-soft: rgb(229 128 95 / 0.16);
+  --hb-accent-ink: #e5805f;
+  --hb-on-accent: #1c1814;
+  --hb-good: #8fc49a;
+  --hb-warn: #e8a45f;
+  --hb-chart-1: #e5805f;
+  --hb-chart-2: #7fb3d9;
+  --hb-chart-3: #e0b25a;
+  --hb-chart-4: #8fc49a;
+  --hb-chart-5: #b9a0d4;
+  --hb-chart-6: #a9b0ba;
+}
+/* Paper's opening slide is a title page: in the middle, under a thin double rule, its second line in italics. */
+.hb-story[data-deck="paper"] .hb-story-slide[data-layout="title"] .hb-story-words { display: flex; flex-direction: column; align-items: center; text-align: center; }
+/* Said to its lines as well: Hermes sets every heading and paragraph of a reply to the left. */
+.hb-story[data-deck="paper"] .hb-story-slide[data-layout="title"] .hb-story-words > * { text-align: center; }
+.hb-story[data-deck="paper"] .hb-story-slide[data-layout="title"] .hb-story-words-rule { width: calc(120 * var(--hb-story-u)); height: calc(5 * var(--hb-story-u) + 2px); border-block: 1px solid var(--hb-ink); background: none; transform-origin: center; }
+.hb-story[data-deck="paper"] .hb-story-slide[data-layout="title"] .hb-story-title { max-width: 18ch; }
+.hb-story[data-deck="paper"] .hb-story-slide[data-layout="title"] .hb-story-text { font-style: italic; }
+.hb-story[data-deck="paper"] .hb-story-figure-number { letter-spacing: -0.02em; font-variant-numeric: lining-nums; }
+
+.hb-story[data-deck="signal"] {
+  --hb-story-paper: #fbfbfd;
+  --hb-surface: #fbfbfd;
+  --hb-ink: #0e1320;
+  --hb-ink-2: #353c4d;
+  --hb-muted: #6b7385;
+  --hb-line: rgb(14 19 32 / 0.1);
+  --hb-line-strong: rgb(14 19 32 / 0.2);
+  --hb-card: #fff;
+  --hb-well: rgb(14 19 32 / 0.045);
+  --hb-accent: #1f44e0;
+  --hb-accent-soft: rgb(31 68 224 / 0.12);
+  --hb-accent-ink: #1a38b8;
+  --hb-on-accent: #fff;
+  --hb-chart-1: #1f44e0;
+  --hb-chart-2: #f08a24;
+  --hb-chart-3: #12a37f;
+  --hb-chart-4: #7c5cff;
+  --hb-chart-5: #0fa3c7;
+  --hb-chart-6: #e5484d;
+  --hb-story-weight: 750;
+  --hb-story-track-in: -0.035em;
+}
+.dark .hb-story[data-deck="signal"] {
+  --hb-story-paper: #0c0f1a;
+  --hb-surface: #0c0f1a;
+  --hb-ink: #eef1f8;
+  --hb-ink-2: #c3c9d8;
+  --hb-muted: #8a93a6;
+  --hb-line: rgb(255 255 255 / 0.12);
+  --hb-line-strong: rgb(255 255 255 / 0.22);
+  --hb-card: rgb(255 255 255 / 0.05);
+  --hb-well: rgb(255 255 255 / 0.08);
+  --hb-accent: #5b7cff;
+  --hb-accent-soft: rgb(91 124 255 / 0.18);
+  --hb-accent-ink: #93a8ff;
+  --hb-chart-1: #6f8cff;
+  --hb-chart-2: #ffad4d;
+  --hb-chart-3: #3fd0a6;
+  --hb-chart-4: #a48bff;
+  --hb-chart-5: #44c8e8;
+  --hb-chart-6: #ff7b7f;
+}
+/* The solid slides. The tones are the whole story's while one is shown; the words of the slide it replaces are gone in
+   the time the colour takes to change. */
+.hb-story[data-deck="signal"][data-flood="true"] {
+  --hb-story-paper: #1f44e0;
+  --hb-surface: #1f44e0;
+  --hb-ink: #fff;
+  --hb-ink-2: rgb(255 255 255 / 0.88);
+  --hb-muted: rgb(255 255 255 / 0.74);
+  --hb-line: rgb(255 255 255 / 0.18);
+  --hb-line-strong: rgb(255 255 255 / 0.36);
+  --hb-card: rgb(255 255 255 / 0.08);
+  --hb-well: rgb(255 255 255 / 0.14);
+  --hb-accent: #fff;
+  --hb-accent-soft: rgb(255 255 255 / 0.18);
+  --hb-accent-ink: #fff;
+  --hb-on-accent: #1f44e0;
+}
+/* Signal's opening slide sits at the bottom left, with no rule. */
+.hb-story[data-deck="signal"] .hb-story-slide[data-layout="title"] .hb-story-body { justify-content: safe flex-end; }
+.hb-story[data-deck="signal"] .hb-story-slide[data-layout="title"] .hb-story-words-rule { display: none; }
+
+/* Dark slides on a light page: the tones that Hermes' dark mode gives a board (styles/tokens.css). */
+.hb-story-card.dark {
+  --hb-warn: #f0883e;
+  --hb-bad: var(--ui-danger, var(--dt-destructive, #f0796c));
+  --hb-shadow: 0 8px 28px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
+}
+
+/* --- The row of themes -------------------------------------------------------------------------------------------- */
+.hb-story-theme-row {
+  position: absolute;
+  right: 12px;
+  bottom: 52px;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 72px));
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--hb-line-strong);
+  border-radius: 14px;
+  background: linear-gradient(var(--hb-card), var(--hb-card)), var(--hb-surface);
+  box-shadow: var(--hb-shadow);
+}
+.hb-story-theme { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0; padding: 7px 2px; border: 0; border-radius: 9px; background: none; font: inherit; font-size: calc(11.5 * var(--hb-px, 1px)); line-height: 1.2; color: var(--hb-ink); cursor: pointer; }
+.hb-story-theme:hover { background: var(--hb-well); }
+.hb-story-theme[aria-pressed="true"] { background: var(--hb-well); font-weight: 600; }
+.hb-story-swatch { display: grid; place-items: center; width: 56px; height: 34px; border: 1px solid var(--hb-line-strong); border-radius: 4px; font-size: 15px; line-height: 1; font-weight: 700; }
+.hb-story-theme[aria-pressed="true"] .hb-story-swatch { outline: 2px solid var(--hb-ink); outline-offset: 2px; }
+.hb-story-swatch[data-swatch="plain"] { background: #fff; color: #1f2328; }
+.hb-story-swatch[data-swatch="ink"] { background: #101826; color: #f4f6fa; }
+.hb-story-swatch[data-swatch="paper"] { background: #f6f1e7; color: #8c2f1c; font-family: "Iowan Old Style", Palatino, Georgia, serif; }
+.hb-story-swatch[data-swatch="signal"] { background: #1f44e0; color: #fff; }
+`;
+
+// src/blocks/motion/motion.css
+var motion_default = `/* A motion block (Motion.tsx): a race of bars or bubbles on two axes, with one player under it. The marks wear the
+   charts' colours; everything else (names, values, axes, the time written large) wears the text tones. */
+.hb-motion { display: flex; flex-direction: column; gap: 10px; margin: 0; min-width: 0; }
+
+/* The time, written large behind the drawing: read at a glance, never in the way. */
+.hb-motion-stamp {
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  fill: var(--hb-ink);
+  color: var(--hb-ink);
+  opacity: 0.09;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Race: rows laid over each other and moved to their place, so a bar slides up as it overtakes. */
+.hb-motion-race { position: relative; overflow: hidden; }
+.hb-motion-race > .hb-motion-stamp {
+  position: absolute;
+  right: 4px;
+  bottom: -6px;
+  font-size: calc(56 * var(--hb-px, 1px));
+  line-height: 1;
+}
+.hb-motion-row {
+  position: absolute;
+  inset: 0 0 auto 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--hb-motion-row, 30px);
+  will-change: transform;
+}
+.hb-motion-name {
+  flex: 0 0 auto;
+  width: calc(var(--hb-motion-name-ch, 8) * 1ch);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(13 * var(--hb-px, 1px));
+  color: var(--hb-ink-2);
+}
+/* The track wears the value's own type, so the room kept for a value (in ch) is measured in its letters. */
+.hb-motion-track {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: calc(13 * var(--hb-px, 1px));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* The unit, once, above the bars' far end. */
+.hb-motion-unit {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: calc(12 * var(--hb-px, 1px));
+  line-height: 18px;
+  color: var(--hb-muted);
+}
+/* The longest bar leaves room for the longest value after it; the others are a share of that. */
+.hb-motion-bar {
+  flex: 0 0 auto;
+  width: calc((100% - var(--hb-motion-value-ch, 6) * 1ch - 8px) * var(--hb-motion-share, 0));
+  min-width: 2px;
+  /* A little over half its row: 16px of 30. */
+  height: calc(var(--hb-motion-row, 30px) * 0.54);
+  border-radius: 0 4px 4px 0;
+}
+.hb-motion-value { flex: 0 0 auto; white-space: nowrap; color: var(--hb-ink); }
+
+/* Lines: the names above with their values of the moment, the lines growing under them. */
+.hb-motion-lines { min-width: 0; }
+.hb-motion-lines svg { display: block; overflow: visible; }
+.hb-motion-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.hb-motion-head { stroke: var(--hb-card); stroke-width: 2; }
+.hb-motion-nowline { stroke: var(--hb-line-strong); stroke-width: 1; }
+.hb-motion-legend { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 0 -6px 4px; }
+.hb-motion-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  /* Room for a finger: the name is small, the place to tap is not. */
+  min-height: 36px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  font-size: calc(12.5 * var(--hb-px, 1px));
+  color: var(--hb-ink-2);
+  cursor: pointer;
+}
+.hb-motion-key:disabled { cursor: default; }
+.hb-motion-key[aria-pressed="true"] { background: color-mix(in srgb, var(--hb-ink) 7%, transparent); }
+/* What takes a tap in a drawing: a slice, a bar's whole column, the plot of the lines. Nothing to see. */
+.hb-motion-hit { fill: transparent; pointer-events: all; cursor: pointer; }
+.hb-motion-donut .hb-motion-slice { cursor: pointer; }
+.hb-motion-plot { position: relative; }
+.hb-motion-key:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; border-radius: 4px; }
+.hb-motion-key-mark { flex: 0 0 auto; width: 12px; height: 3px; border-radius: 2px; }
+/* A value keeps the room of the longest one, so the names stay put while the numbers run. */
+.hb-motion-key-value {
+  min-width: calc(var(--hb-motion-value-ch, 3) * 1ch);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--hb-ink);
+}
+
+/* A donut: the ring, with the time and the whole in its middle. */
+.hb-motion-donut, .hb-motion-stack { min-width: 0; }
+.hb-motion-ring { position: relative; margin: 6px auto 0; }
+.hb-motion-ring svg, .hb-motion-stack svg { display: block; overflow: visible; }
+.hb-motion-slice { stroke: var(--hb-card); stroke-width: 2; stroke-linejoin: round; }
+/* A moment with nothing to split: the ring's place, in the quietest tone. */
+.hb-motion-track { fill: none; stroke: var(--hb-line); }
+.hb-motion-hub {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  pointer-events: none;
+}
+.hb-motion-hub-now {
+  font-size: calc(26 * var(--hb-px, 1px));
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--hb-ink);
+}
+.hb-motion-hub-whole, .hb-motion-hub-name { font-size: calc(12.5 * var(--hb-px, 1px)); font-variant-numeric: tabular-nums; color: var(--hb-muted); }
+/* A picked slice: its value, then its name, kept inside the ring. */
+.hb-motion-hub-picked { font-size: calc(14 * var(--hb-px, 1px)); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--hb-ink); }
+.hb-motion-hub-picked, .hb-motion-hub-name { max-width: 52%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Stacked bars: a thin line of the card between two pieces, the total over the bar the film is at. */
+.hb-motion-piece { stroke: var(--hb-card); stroke-width: 1.5; }
+.hb-motion-total { font-size: 11px; font-weight: 600; fill: var(--hb-ink); font-variant-numeric: tabular-nums; }
+
+/* Bubbles */
+.hb-motion-bubbles { min-width: 0; }
+.hb-motion-bubbles svg { display: block; overflow: visible; }
+.hb-motion-grid { stroke: var(--hb-line); stroke-width: 1; }
+.hb-motion-axis { stroke: var(--hb-line-strong); stroke-width: 1; }
+.hb-motion-tick, .hb-motion-axis-name { font-size: 11px; fill: var(--hb-muted); font-variant-numeric: tabular-nums; }
+.hb-motion-axis-name { fill: var(--hb-ink-2); }
+.hb-motion-bubble { stroke: var(--hb-card); stroke-width: 1.5; fill-opacity: 0.82; cursor: pointer; outline: none; }
+.hb-motion-bubble:focus-visible { stroke: var(--hb-ink); stroke-width: 2; }
+.hb-motion-label { font-size: 11px; fill: var(--hb-ink-2); pointer-events: none; }
+.hb-motion-path { fill: none; stroke-width: 1.5; stroke-dasharray: 2 4; stroke-linecap: round; opacity: 0.8; }
+.hb-motion-readout, :is(.hb-blocks, .hb-tag) p.hb-motion-readout {
+  margin: 4px 0 0;
+  min-height: calc(18 * var(--hb-px, 1px));
+  font-size: calc(12.5 * var(--hb-px, 1px));
+  line-height: calc(18 * var(--hb-px, 1px));
+  color: var(--hb-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The player: play, the time as a slider, the time in words. */
+.hb-motion-player { display: flex; align-items: center; gap: 10px; }
+.hb-motion-play {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--hb-line-strong);
+  border-radius: 50%;
+  background: none;
+  color: var(--hb-ink);
+  cursor: pointer;
+}
+.hb-motion-play:hover { background: var(--hb-well); }
+.hb-motion-play:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; }
+.hb-motion-time {
+  flex: 1;
+  min-width: 0;
+  /* Taller than the track it shows, so a finger finds it. */
+  height: 36px;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: none;
+  cursor: pointer;
+}
+.hb-motion-time::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--hb-ink) var(--hb-motion-done, 0%), var(--hb-line-strong) var(--hb-motion-done, 0%));
+}
+.hb-motion-time::-moz-range-track { height: 4px; border-radius: 2px; background: var(--hb-line-strong); }
+.hb-motion-time::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--hb-ink); }
+.hb-motion-time::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -8px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--hb-ink);
+}
+.hb-motion-time::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: var(--hb-ink); }
+.hb-motion-time:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; border-radius: 4px; }
+.hb-motion-now {
+  flex: 0 0 auto;
+  min-width: 4ch;
+  text-align: right;
+  font-size: calc(13 * var(--hb-px, 1px));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--hb-ink);
+}
+`;
+
+// src/blocks/drawing/drawing.css
+var drawing_default = "/* A drawing (Drawing.tsx): the model's SVG as an image, in the room the board gives it, never taller than a screen\n   can show. `color` here is what the drawing's currentColor becomes; the transition is there for its end, which tells the\n   drawing that the colour changed. */\n.hb-drawing { display: flex; flex-direction: column; gap: 8px; margin: 0; min-width: 0; color: var(--hb-ink); transition: color 1ms; }\n.hb-drawing-picture {\n  display: block;\n  width: 100%;\n  max-height: 440px;\n  object-fit: contain;\n  border-radius: 12px;\n  background: var(--hb-well);\n  user-select: none;\n}\n.hb-drawing-caption, .hb-drawing-missing, :is(.hb-blocks, .hb-tag) p.hb-drawing-missing {\n  margin: 0;\n  font-size: calc(12.5 * var(--hb-px, 1px));\n  line-height: calc(18 * var(--hb-px, 1px));\n  color: var(--hb-muted);\n}\n";
+
+// src/blocks/video/video.css
+var video_default = "/* --hb-video-wide: how wide the video is here. --hb-video-lines: how many lines are kept for what is under it, where its\n   height must fit too (a story's slide). */\n/* A video (Video.tsx): its cover, or its player over it, in the video's own shape, as wide as the board and never taller\n   than a screen can show. Under it what to watch for, and where it is from. */\n.hb-video { --hb-video-wide: min(100%, calc(440px * var(--hb-video-ratio))); --hb-video-lines: 1; display: flex; flex-direction: column; gap: 8px; margin: 0; min-width: 0; color: var(--hb-ink); }\n.hb-video:has(.hb-video-caption) { --hb-video-lines: 3; }\n.hb-video-stage {\n  position: relative;\n  width: var(--hb-video-wide);\n  aspect-ratio: var(--hb-video-ratio);\n  overflow: hidden;\n  border-radius: 12px;\n  background: #14161b;\n}\n.hb-video-cover, :is(.hb-blocks, .hb-tag) a.hb-video-cover {\n  position: absolute;\n  inset: 0;\n  display: grid;\n  place-items: center;\n  width: 100%;\n  height: 100%;\n  margin: 0;\n  padding: 0;\n  border: 0;\n  border-radius: inherit;\n  background: none;\n  color: #fff;\n  font: inherit;\n  text-decoration: none;\n}\n:is(button, a).hb-video-cover { cursor: pointer; }\n.hb-video-cover:focus-visible { outline: 3px solid var(--hb-accent); outline-offset: -3px; }\n.hb-video-cover > * { grid-area: 1 / 1; }\n.hb-video-picture { width: 100%; height: 100%; object-fit: cover; }\n.hb-video-name {\n  align-self: start;\n  justify-self: start;\n  padding: calc(16 * var(--hb-px, 1px));\n  font-size: calc(15 * var(--hb-px, 1px));\n  font-weight: 600;\n  line-height: 1.3;\n  text-align: start;\n}\n.hb-video-play {\n  display: grid;\n  place-items: center;\n  width: calc(60 * var(--hb-px, 1px));\n  height: calc(60 * var(--hb-px, 1px));\n  border-radius: 50%;\n  background: rgb(12 14 18 / 0.78);\n  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.75), 0 6px 24px rgb(0 0 0 / 0.35);\n  transition: transform 0.18s var(--hb-ease-out), background 0.18s;\n}\n.hb-video-play > svg { width: 42%; height: 42%; margin-left: 4%; }\n.hb-video-cover:is(:hover, :focus-visible) .hb-video-play { background: rgb(12 14 18 / 0.95); transform: scale(1.06); }\n.hb-video-note {\n  align-self: end;\n  margin-bottom: calc(12 * var(--hb-px, 1px));\n  padding: 4px 10px;\n  border-radius: 999px;\n  background: rgb(12 14 18 / 0.8);\n  font-size: calc(12 * var(--hb-px, 1px));\n  line-height: 1.4;\n}\n.hb-video-player { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }\n.hb-video-foot { width: max(var(--hb-video-wide), min(100%, 280px)); font-size: calc(12.5 * var(--hb-px, 1px)); line-height: calc(18 * var(--hb-px, 1px)); color: var(--hb-muted); text-align: start; }\n.hb-video-caption { display: block; }\n.hb-video-from { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }\n:is(.hb-blocks, .hb-tag) .hb-video-from a { color: inherit; text-decoration: none; }\n:is(.hb-blocks, .hb-tag) .hb-video-from a:hover { color: var(--hb-ink); text-decoration: underline; }\n.hb-video-stop { padding: 0; border: 0; background: none; color: var(--hb-ink); font: inherit; font-weight: 600; cursor: pointer; }\n.hb-video-stop:focus-visible, .hb-video-from a:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 3px; border-radius: 3px; }\n@media print {\n  .hb-video-player, .hb-video-play, .hb-video-stop { display: none; }\n}\n@media (prefers-reduced-motion: reduce) {\n  .hb-video-play { transition: none; }\n}\n";
+
+// src/blocks/notes/notes.css
+var notes_default = `/* Notes (Notes.tsx): a study note set like a book, a page at a time. The type is a serif face the reader's device
+   already has; the page wears the board's own tones (no paper, no colour of its own).
+
+   How the pages are made: the text (.hb-notes-flow) is one column of a fixed height, so what does not fit runs on
+   into a next column to its right, and so on. The book (.hb-notes-book) is a window on those columns, put on one
+   page at a time. The space between two columns is twice the page's side margin, which makes one page
+   exactly one card's width: page n starts at n card-widths. */
+.hb-notes {
+  --hb-notes-serif: ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --hb-notes-side: calc(20 * var(--hb-px, 1px));
+  /* A page keeps a book's upright shape in a narrow card, and stops growing in a wide one. */
+  --hb-notes-page: clamp(460px, 150cqw, 600px);
+  container-type: inline-size;
+  position: relative;
+  padding: 0;
+  min-width: 0;
+  overflow: hidden;
+  /* The turning leaves stand out of the page in depth; they stay inside the card's rounded corners. */
+  isolation: isolate;
+}
+.hb-notes-book {
+  position: relative;
+  height: var(--hb-notes-page);
+  /* The book is moved from page to page by Notes.tsx, never by the reader's own scrolling: a sideways swipe turns a
+     page (the finger is followed there), and an up-and-down one is the chat's. */
+  overflow: hidden;
+  touch-action: pan-y;
+  /* Pages run left to right whatever the host's direction is; the arithmetic counts on it. */
+  direction: ltr;
+  /* How many columns a page has, for Notes.tsx to read: an open book turns its pages another way. */
+  --hb-notes-columns: 1;
+}
+.hb-notes-book:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: -2px; }
+.hb-notes-flow {
+  box-sizing: border-box;
+  height: 100%;
+  padding: calc(22 * var(--hb-px, 1px)) var(--hb-notes-side) calc(8 * var(--hb-px, 1px));
+  column-count: 1;
+  column-gap: calc(2 * var(--hb-notes-side));
+  column-fill: auto;
+  orphans: 2;
+  widows: 2;
+}
+/* Room for every page (the flowing text alone stops short of the last page's far margin). */
+.hb-notes-room { position: absolute; top: 0; left: 0; height: 1px; pointer-events: none; }
+
+/* A page turning (turn.ts): for the length of a turn, copies of pages lie over the book, cut along the crease of
+   the folding sheet. Flat geometry only, so every browser draws the same turn. */
+.hb-notes-leaves {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: var(--hb-notes-page);
+  pointer-events: none;
+  /* As the book: the copies' pages run left to right too. */
+  direction: ltr;
+  /* Paper that hides what lies under it: the card's own tone, on the page's ground. */
+  --hb-notes-paper: linear-gradient(var(--hb-card), var(--hb-card)), var(--hb-surface);
+}
+/* How much paper has lifted, 0 (none) to 1; turn.ts keeps it. The shadows follow it. */
+.hb-notes-turn { --hb-notes-lift: 0; }
+.hb-notes-turn, .hb-notes-turn-part, .hb-notes-leaf, .hb-notes-flap-lift, .hb-notes-flap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+/* A still copy of a page. */
+.hb-notes-leaf { background: var(--hb-notes-paper); transform-origin: 0 0; }
+.hb-notes-leaf-page { position: relative; overflow: hidden; }
+/* A copy is a still picture: whatever moved when its page was first drawn (a chart drawing itself) is at its end. */
+.hb-notes-leaf * {
+  animation-delay: 0s !important;
+  animation-duration: 0.001s !important;
+  animation-iteration-count: 1 !important;
+  transition: none !important;
+}
+/* The part of the sheet folded over, seen from the back: paper a shade deeper than the page, and the soft shadow
+   lifted paper casts on what it lies over. */
+.hb-notes-flap-lift {
+  filter: drop-shadow(0 1px calc(16px * var(--hb-notes-lift)) rgb(0 0 0 / calc(0.34 * var(--hb-notes-lift))));
+}
+.hb-notes-flap {
+  /* Plain paper where a browser does not mix colours. */
+  background: var(--hb-notes-paper);
+  background: linear-gradient(color-mix(in srgb, var(--hb-ink) 5%, transparent), color-mix(in srgb, var(--hb-ink) 5%, transparent)), var(--hb-notes-paper);
+}
+.hb-notes-leaf-back { background: none; }
+/* A phone's page has a blank back: the print of its front shows through, faintly and the wrong way round. */
+.hb-notes-leaf-through { opacity: 0.07; }
+/* Shading laid along the crease (turn.ts places and sizes it). */
+.hb-notes-turn-band { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+/* Across the folded paper, from its far edge (left) to the crease (right): it rounds over, so it catches the light
+   just before the crease and falls into shade at it. */
+.hb-notes-turn-curl {
+  background: linear-gradient(to right,
+    rgb(0 0 0 / 0.1) 0%, rgb(0 0 0 / 0.02) 35%, rgb(255 255 255 / 0.1) 70%, rgb(0 0 0 / 0.04) 86%, rgb(0 0 0 / 0.2) 100%);
+}
+/* On the page uncovered, from the crease (left) outwards: the shadow under the lifted paper. */
+.hb-notes-turn-cast {
+  background: linear-gradient(to right, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.08) 45%, rgb(0 0 0 / 0));
+  opacity: var(--hb-notes-lift);
+}
+
+/* The cover: the first page, to itself. The title in the middle of the page, a short line under it, then who it is
+   by; a picture, when the note has one, above them. Nothing else: a book's cover is quiet. */
+.hb-notes {
+  /* One page's room for text: the page less the flow's own top and bottom margins. */
+  --hb-notes-text-room: calc(var(--hb-notes-page) - 32 * var(--hb-px, 1px));
+}
+.hb-notes-front {
+  box-sizing: border-box;
+  height: var(--hb-notes-text-room);
+  padding: 0 calc(8 * var(--hb-px, 1px)) calc(20 * var(--hb-px, 1px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* In the middle of the page; a cover with more than fits starts at the top and is cut at the foot, so nothing of
+     it runs on to the opening page. */
+  justify-content: safe center;
+  overflow: hidden;
+  gap: calc(14 * var(--hb-px, 1px));
+  text-align: center;
+  break-inside: avoid;
+  break-after: column;
+}
+/* Its lines stand as the cover does: Hermes sets every paragraph of a reply to the left. */
+.hb-notes .hb-notes-front > p { text-align: inherit; }
+/* As wide as the page, for a drawing: it has no width of its own, and shrank to a dot. */
+.hb-notes-front-picture { width: 100%; min-width: 0; max-width: 100%; }
+/* The cover's picture is shown whole, at most two fifths of the page tall: with a title of four lines and the line
+   under it, that still fits a phone's page. */
+.hb-notes-front-picture :is(img, svg) {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: calc(var(--hb-notes-page) * 0.42);
+  margin: 0 auto;
+  object-fit: contain;
+}
+.hb-notes-front-picture figcaption { display: none; }
+.hb-notes-front-title, :is(.hb-blocks, .hb-tag) p.hb-notes-front-title {
+  margin: 0;
+  font-family: var(--hb-notes-serif);
+  font-size: calc(30 * var(--hb-px, 1px));
+  line-height: 1.12;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+  color: var(--hb-ink);
+  /* A very long title is cut after four lines here; the opening page has it whole. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+.hb-notes-front-line { flex: 0 0 auto; width: calc(36 * var(--hb-px, 1px)); height: 1px; background: var(--hb-line-strong); }
+.hb-notes-front-by, :is(.hb-blocks, .hb-tag) p.hb-notes-front-by {
+  margin: 0;
+  font-family: var(--hb-notes-serif);
+  font-size: calc(14.5 * var(--hb-px, 1px));
+  font-style: italic;
+  color: var(--hb-muted);
+  /* One line: a longer one ends in an ellipsis. */
+  flex: 0 0 auto;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The opening page: the title again, the opening paragraph and the contents, to itself. */
+.hb-notes-cover { break-after: column; }
+.hb-notes-title, :is(.hb-blocks, .hb-tag) h2.hb-notes-title {
+  margin: 0 0 calc(14 * var(--hb-px, 1px));
+  padding-bottom: calc(14 * var(--hb-px, 1px));
+  border-bottom: 1px solid var(--hb-line-strong);
+  font-family: var(--hb-notes-serif);
+  font-size: calc(27 * var(--hb-px, 1px));
+  line-height: 1.14;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+  color: var(--hb-ink);
+}
+/* The contents: each section's number and title; a tap turns to its page. The list is never split: when it does
+   not fit under a long opening it moves to the next page whole, as a contents page. */
+.hb-notes-contents, :is(.hb-blocks, .hb-tag) ol.hb-notes-contents {
+  list-style: none;
+  margin: calc(14 * var(--hb-px, 1px)) 0 0;
+  padding: calc(8 * var(--hb-px, 1px)) 0 0;
+  border-top: 1px solid var(--hb-line);
+  break-inside: avoid;
+}
+.hb-notes-contents li { margin: 0; padding: 0; }
+.hb-notes-entry {
+  display: flex;
+  align-items: baseline;
+  gap: calc(10 * var(--hb-px, 1px));
+  width: 100%;
+  margin: 0;
+  padding: calc(3.5 * var(--hb-px, 1px)) 0;
+  border: 0;
+  background: none;
+  font-family: var(--hb-notes-serif);
+  font-size: calc(15 * var(--hb-px, 1px));
+  line-height: 1.25;
+  text-align: left;
+  color: var(--hb-ink);
+  cursor: pointer;
+}
+.hb-notes-entry:hover { color: var(--hb-accent); }
+.hb-notes-entry:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; border-radius: 4px; }
+
+/* Under the pages: where you are, and two arrows for a mouse (a finger swipes). */
+.hb-notes-nav {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-height: 32px;
+  padding: calc(6 * var(--hb-px, 1px)) var(--hb-notes-side) calc(12 * var(--hb-px, 1px));
+}
+.hb-notes-count { margin-right: auto; font-size: calc(12 * var(--hb-px, 1px)); color: var(--hb-muted); font-variant-numeric: tabular-nums; }
+.hb-notes-arrow {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: var(--hb-well);
+  color: var(--hb-ink);
+  cursor: pointer;
+}
+.hb-notes-arrow:hover { background: var(--hb-line-strong); }
+.hb-notes-arrow:disabled { opacity: 0.35; cursor: default; background: var(--hb-well); }
+.hb-notes-arrow:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; }
+@media (hover: hover) {
+  .hb-notes-arrow { display: inline-flex; }
+}
+.hb-notes-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* The prose: a book's measure and leading. */
+.hb-notes-intro, .hb-notes-text, :is(.hb-blocks, .hb-tag) p:is(.hb-notes-intro, .hb-notes-text) {
+  margin: 0 0 calc(10 * var(--hb-px, 1px));
+  font-family: var(--hb-notes-serif);
+  font-size: calc(16 * var(--hb-px, 1px));
+  line-height: 1.58;
+  color: var(--hb-ink);
+  text-wrap: pretty;
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+.hb-notes-intro strong, .hb-notes-text strong { font-weight: 700; }
+/* The opening paragraph begins with a large first letter, three lines deep. */
+.hb-notes-intro::first-letter {
+  float: left;
+  margin: calc(5 * var(--hb-px, 1px)) calc(8 * var(--hb-px, 1px)) 0 0;
+  font-size: calc(54 * var(--hb-px, 1px));
+  line-height: 0.76;
+  font-weight: 600;
+}
+.hb-notes-intro { margin-bottom: calc(6 * var(--hb-px, 1px)); }
+
+/* A section is a chapter: it starts on a page of its own. */
+.hb-notes-section { margin-top: 0; break-before: column; }
+.hb-notes-heading, :is(.hb-blocks, .hb-tag) h3.hb-notes-heading {
+  display: flex;
+  align-items: baseline;
+  gap: calc(9 * var(--hb-px, 1px));
+  margin: 0;
+  font-family: var(--hb-notes-serif);
+  font-size: calc(18.5 * var(--hb-px, 1px));
+  line-height: 1.25;
+  font-weight: 700;
+  color: var(--hb-ink);
+  break-after: avoid;
+  /* A heading is never left at the foot of a page with its text overleaf. Safari does not keep a heading with what
+     follows, so the heading's own box, which is never split, reaches two lines down into its text and gives that
+     room back with a margin: where those two lines do not fit, the heading goes over with them. */
+  break-inside: avoid;
+  padding-bottom: calc(52 * var(--hb-px, 1px));
+  margin-bottom: calc(-45 * var(--hb-px, 1px));
+}
+/* The section's number, in the quiet tone and old-style figures where the face has them. */
+.hb-notes-number {
+  flex: 0 0 auto;
+  font-weight: 400;
+  font-variant-numeric: oldstyle-nums;
+  color: var(--hb-muted);
+}
+
+/* A figure: another block inside the text. It keeps its own card. */
+.hb-notes-figure {
+  /* Under the large first letter, not beside it, when a chapter's text is only a line or two. */
+  clear: both;
+  margin: calc(12 * var(--hb-px, 1px)) 0;
+  min-width: 0;
+  break-inside: avoid;
+  /* A figure taller than a page is kept to one, and scrolls up and down inside it. */
+  max-height: calc(var(--hb-notes-page) - 44 * var(--hb-px, 1px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  /* A sideways swipe that starts on a figure turns the page, as one on the text does. */
+  touch-action: pan-y;
+}
+/* A timeline longer than a page runs on to the next one, a stop at a time, as the text does. (Blocks, because a column
+   does not part a flex box in every browser.) */
+.hb-notes-figure[data-kind="timeline"] { max-height: none; overflow: visible; }
+.hb-notes-figure :is(.hb-timeline, .hb-timeline-group) { display: block; }
+.hb-notes-figure .hb-timeline > * + * { margin-top: 14px; }
+/* A day's name stays with its first stop. */
+.hb-notes-figure .hb-timeline-group > .hb-chip { display: flex; width: fit-content; break-after: avoid; }
+.hb-notes-figure .hb-stop { break-inside: avoid; }
+/* A plate: a figure to look at for a while (a picture, a film of numbers), on a page of its own after its chapter's text, in the middle of the page and
+   shown whole. */
+.hb-notes-plate {
+  box-sizing: border-box;
+  height: var(--hb-notes-text-room);
+  max-height: none;
+  margin: 0;
+  padding-bottom: calc(20 * var(--hb-px, 1px));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  break-before: column;
+}
+.hb-notes-plate[data-kind="image"] :is(img, svg) {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: calc(var(--hb-notes-page) * 0.72);
+  margin: 0 auto;
+  object-fit: contain;
+}
+.hb-notes-plate figcaption { text-align: center; }
+/* A plate whose picture did not load (a dead link) is no page at all, rather than an empty one. A host's "show the
+   picture" button counts as the picture: it is still to come. */
+.hb-notes-plate:not(:has(img, svg, button)) { display: none; }
+/* A table in a note does not scroll under its header, so the header need not stick. (Safari does not paint a
+   sticky cell on a page after the first.) */
+.hb-notes-figure .hb-table :is(th, td) { position: static; }
+
+/* A page is narrow and as tall as it is: what a figure would hide past its edge is set closer instead. A table's words
+   wrap, flash cards stand two to a row, and a flow that runs down keeps each box to a line where it can. */
+.hb-notes-figure .hb-table-card { width: 100%; }
+.hb-notes-figure .hb-table { width: 100%; min-width: 0; }
+.hb-notes-figure .hb-table :is(td, th) { min-width: 0; padding-inline: 8px; font-size: calc(12.5 * var(--hb-px, 1px)); line-height: 1.35; white-space: normal; overflow-wrap: break-word; }
+.hb-notes-figure .hb-table td.hb-num { white-space: nowrap; }
+.hb-notes-figure .hb-table th button { height: auto; min-height: 30px; padding: 5px 0; line-height: 1.25; letter-spacing: 0; text-align: left; white-space: normal; }
+/* Four headline numbers stand two and two, so none is left alone on a line. */
+.hb-notes-figure .hb-kpis:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hb-notes-figure .hb-flip-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.hb-notes-figure .hb-flip-inner { min-height: 104px; }
+.hb-notes-figure .hb-flip-face { padding: 9px 11px; gap: 4px; }
+.hb-notes-figure .hb-flip-question { font-size: calc(13.5 * var(--hb-px, 1px)); line-height: 1.3; }
+.hb-notes-figure .hb-flip-answer { font-size: calc(12.5 * var(--hb-px, 1px)); line-height: 1.35; }
+.hb-notes-figure .hb-flow-down .hb-flow-node { min-height: 32px; padding-block: 5px; }
+.hb-notes-figure .hb-flow-down .hb-flow-holds { flex-basis: auto; margin-left: auto; }
+.hb-notes-figure .hb-flow-down .hb-flow-more { order: 1; }
+.hb-notes-figure .hb-flow-down .hb-flow-node:has(.hb-flow-holds) .hb-flow-more { margin-left: 0; }
+.hb-notes-figure .hb-flow-down .hb-flow-arrow { height: 16px; }
+
+/* The rule to remember: a quiet box, the sentence in italics. */
+.hb-notes-rule, :is(.hb-blocks, .hb-tag) p.hb-notes-rule {
+  clear: both;
+  display: flex;
+  flex-direction: column;
+  gap: calc(3 * var(--hb-px, 1px));
+  margin: calc(12 * var(--hb-px, 1px)) 0 0;
+  padding: calc(10 * var(--hb-px, 1px)) calc(14 * var(--hb-px, 1px)) calc(11 * var(--hb-px, 1px));
+  border-left: 2px solid var(--hb-line-strong);
+  border-radius: 0 6px 6px 0;
+  background: var(--hb-well);
+  break-inside: avoid;
+}
+.hb-notes-rule-name { font-size: calc(11.5 * var(--hb-px, 1px)); font-weight: 600; color: var(--hb-muted); }
+.hb-notes-rule-text {
+  font-family: var(--hb-notes-serif);
+  font-size: calc(15.5 * var(--hb-px, 1px));
+  line-height: 1.45;
+  font-style: italic;
+  color: var(--hb-ink);
+  text-wrap: pretty;
+}
+/* The rule is set in italics, so a word it leans on stands upright, as in print. */
+.hb-notes-rule-text em { font-style: normal; }
+
+/* Where there is room, a page is two columns with a thin line between, as an open book: the cover on the left,
+   the first section facing it. A heading stays with its text, and a figure or a rule is never split. */
+@container (min-width: 700px) {
+  .hb-notes-flow { column-count: 2; }
+  .hb-notes-book { --hb-notes-columns: 2; }
+  /* The line down the middle of the open book: on the card, so it stays put while the pages turn under it. */
+  .hb-notes::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: calc(22 * var(--hb-px, 1px));
+    width: 1px;
+    height: calc(var(--hb-notes-page) - 44 * var(--hb-px, 1px));
+    background: var(--hb-line);
+    pointer-events: none;
+  }
+  /* The same line, drawn again inside a turn: over the lying pages, under the paper that folds across it. */
+  .hb-notes-turn-spine {
+    position: absolute;
+    left: 50%;
+    top: calc(22 * var(--hb-px, 1px));
+    width: 1px;
+    height: calc(100% - 44 * var(--hb-px, 1px));
+    background: var(--hb-line);
+  }
+  .hb-notes-title, :is(.hb-blocks, .hb-tag) h2.hb-notes-title { font-size: calc(34 * var(--hb-px, 1px)); }
+  .hb-notes-front-title, :is(.hb-blocks, .hb-tag) p.hb-notes-front-title { font-size: calc(38 * var(--hb-px, 1px)); }
+}
+
+/* On paper there is nothing to swipe: the whole note, top to bottom. */
+@media print {
+  .hb-notes-book { height: auto; overflow: visible; }
+  .hb-notes-flow { height: auto; column-count: 1; }
+  .hb-notes-cover, .hb-notes-front { break-after: auto; }
+  .hb-notes-front, .hb-notes-plate { height: auto; }
+  .hb-notes-section, .hb-notes-plate { break-before: auto; }
+  /* The opening page's heading already says the title. */
+  .hb-notes-front-title, .hb-notes-front-line { display: none; }
+  .hb-notes-figure { max-height: none; overflow: visible; }
+  .hb-notes-nav, .hb-notes-room, .hb-notes-leaves, .hb-notes::before { display: none; }
+}
+`;
+
+// src/blocks/notes/looks.css
+var looks_default = `/* The looks of a note (looks.ts): newsprint, a cloth-bound book, a magazine. The markup is the same in every look, so
+   changing one is a change of attributes: data-look names the look (cloth-green), data-paper its family (cloth).
+   A plain note has no data-paper and nothing in the first part touches it.
+
+   Colour that must reach the edge of a page: to its sides, with box-shadows as wide as the page's margins, which take
+   no room in the text; to its top and foot, on a layer of its own (.hb-notes-edge; Notes.tsx says why). */
+
+/* --- Paper and ink: the board's tones, said again inside the note, so a figure on the page wears them too ---------- */
+.hb-notes[data-paper] {
+  --hb-notes-paper-tone: #f7f1e3;
+  --hb-notes-acc: #8c2f1c;
+  --hb-notes-rule: #1a150f;
+  --hb-notes-dot: rgb(0 0 0 / 0.035);
+  --hb-ink: #16120d;
+  --hb-ink-2: #3c332a;
+  --hb-muted: #6d6355;
+  --hb-line: rgb(26 21 15 / 0.16);
+  --hb-line-strong: rgb(26 21 15 / 0.3);
+  --hb-well: rgb(26 21 15 / 0.06);
+  --hb-card: #fffdf6;
+  --hb-surface: var(--hb-notes-paper-tone);
+  --hb-accent: var(--hb-notes-acc);
+  --hb-accent-soft: color-mix(in srgb, var(--hb-notes-acc) 15%, transparent);
+  --hb-accent-ink: var(--hb-notes-acc);
+  --hb-notes-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --hb-notes-display: Didot, "Bodoni 72", "Bodoni MT", "Playfair Display", Georgia, "Times New Roman", serif;
+  --hb-notes-small: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: var(--hb-ink);
+  background: radial-gradient(var(--hb-notes-dot) 1px, transparent 1px) 0 0 / 3px 3px, var(--hb-notes-paper-tone);
+}
+.dark .hb-notes[data-paper] {
+  --hb-notes-paper-tone: #1e1914;
+  --hb-notes-acc: #e5805f;
+  --hb-notes-rule: #e9dcc3;
+  --hb-notes-dot: rgb(255 240 215 / 0.03);
+  --hb-ink: #f1e7d3;
+  --hb-ink-2: #d5c8b0;
+  --hb-muted: #a4967f;
+  --hb-line: rgb(255 240 215 / 0.16);
+  --hb-line-strong: rgb(255 240 215 / 0.32);
+  --hb-well: rgb(255 240 215 / 0.07);
+  --hb-card: #29221b;
+}
+/* A turning leaf is the same paper. */
+.hb-notes[data-paper] .hb-notes-leaves {
+  --hb-notes-paper: linear-gradient(var(--hb-notes-paper-tone), var(--hb-notes-paper-tone));
+}
+
+/* --- The layer of colour behind the text: one page wide each, at its page's place in the row of pages --------------- */
+.hb-notes[data-paper] :is(.hb-notes-book, .hb-notes-leaf-page) { isolation: isolate; }
+.hb-notes-edge { position: absolute; top: 0; left: 0; z-index: -1; width: 100%; pointer-events: none; print-color-adjust: exact; }
+.hb-notes-edge-cover { height: 100%; }
+.hb-notes-edge-foot { top: auto; bottom: 0; height: calc(16 * var(--hb-px, 1px)); }
+.hb-notes-edge-head { left: calc(var(--hb-notes-column) * 100%); height: calc(26 * var(--hb-px, 1px)); }
+
+/* --- What the three share ------------------------------------------------------------------------------------------ */
+.hb-notes[data-paper] :is(.hb-notes-heading, .hb-notes-entry) .hb-notes-between { display: none; }
+.hb-notes[data-paper] .hb-notes-second { display: block; }
+.hb-notes[data-paper] p.hb-notes-front-title {
+  font-family: var(--hb-notes-display);
+  font-size: calc(var(--hb-notes-head) * var(--hb-px, 1px));
+  font-weight: 700;
+  /* The lines are set close: the last one's descenders need room of their own, or the clamp cuts them. */
+  padding-bottom: 0.2em;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+}
+/* The cover has said the title; the opening page keeps it for a screen reader only. */
+.hb-notes[data-paper] h2.hb-notes-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.hb-notes[data-paper] ol.hb-notes-contents { clear: both; margin-top: 0; padding-top: 0; border-top: 0; }
+.hb-notes[data-paper] .hb-notes-contents::before {
+  content: "Inside";
+  display: block;
+  margin-bottom: calc(6 * var(--hb-px, 1px));
+  font-family: var(--hb-notes-display);
+  font-size: calc(32 * var(--hb-px, 1px));
+  line-height: 1.1;
+  font-weight: 700;
+  color: var(--hb-ink);
+}
+.hb-notes[data-paper] .hb-notes-intro { margin-bottom: calc(16 * var(--hb-px, 1px)); }
+.hb-notes[data-paper] .hb-notes-entry {
+  padding: calc(8 * var(--hb-px, 1px)) 0;
+  border-bottom: 1px solid var(--hb-line-strong);
+  font-size: calc(16 * var(--hb-px, 1px));
+}
+.hb-notes[data-paper] .hb-notes-entry .hb-notes-number {
+  min-width: calc(20 * var(--hb-px, 1px));
+  font-family: var(--hb-notes-display);
+  font-size: calc(24 * var(--hb-px, 1px));
+  line-height: 1;
+  font-weight: 700;
+  font-variant-numeric: lining-nums;
+  color: var(--hb-notes-acc);
+}
+.hb-notes[data-paper] .hb-notes-entry .hb-notes-second {
+  margin-top: 2px;
+  font-size: calc(13.5 * var(--hb-px, 1px));
+  font-style: italic;
+  color: var(--hb-muted);
+}
+/* A chapter always starts a page, so its heading needs none of the room a plain note's keeps for two lines of text. */
+.hb-notes[data-paper] h3.hb-notes-heading { display: block; padding-bottom: 0; margin-bottom: calc(12 * var(--hb-px, 1px)); }
+.hb-notes[data-paper] .hb-notes-heading-title { display: block; text-wrap: balance; }
+.hb-notes[data-paper] .hb-notes-heading .hb-notes-number {
+  display: block;
+  font-family: var(--hb-notes-small);
+  font-size: calc(11 * var(--hb-px, 1px));
+  line-height: 1.3;
+  font-weight: 800;
+  font-variant-numeric: lining-nums;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--hb-notes-acc);
+}
+.hb-notes[data-paper] .hb-notes-heading .hb-notes-number::before { content: "Chapter "; }
+/* The first letter of a chapter, and of the opening paragraph, three lines deep in the look's colour. */
+.hb-notes[data-paper] .hb-notes-intro::first-letter,
+.hb-notes[data-paper] .hb-notes-heading + .hb-notes-text::first-letter {
+  float: left;
+  margin: 0;
+  padding: calc(5 * var(--hb-px, 1px)) calc(8 * var(--hb-px, 1px)) 0 0;
+  font-family: var(--hb-notes-display);
+  font-size: calc(58 * var(--hb-px, 1px));
+  line-height: 0.8;
+  font-weight: 700;
+  color: var(--hb-notes-acc);
+}
+.hb-notes[data-paper] p.hb-notes-rule { border: 0; border-radius: 0; background: none; padding: 0; margin-top: calc(16 * var(--hb-px, 1px)); }
+.hb-notes[data-paper] .hb-notes-rule-name {
+  font-family: var(--hb-notes-small);
+  font-size: calc(10.5 * var(--hb-px, 1px));
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--hb-notes-acc);
+}
+.hb-notes[data-paper] .hb-notes-rule-text { font-size: calc(18 * var(--hb-px, 1px)); line-height: 1.32; }
+
+/* --- Newspaper ----------------------------------------------------------------------------------------------------- */
+.hb-notes[data-paper="newspaper"] .hb-notes-front { justify-content: flex-start; align-items: stretch; gap: 0; padding: 0; }
+.hb-notes[data-paper="newspaper"] .hb-notes-front > * { order: 3; }
+.hb-notes[data-paper="newspaper"] p.hb-notes-front-by {
+  order: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 calc(12 * var(--hb-px, 1px));
+  padding-bottom: calc(6 * var(--hb-px, 1px));
+  border-bottom: 1px solid var(--hb-notes-rule);
+  font-family: var(--hb-notes-small);
+  font-size: calc(10 * var(--hb-px, 1px));
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: normal;
+  color: var(--hb-ink-2);
+}
+.hb-notes[data-paper="newspaper"] p.hb-notes-front-title {
+  order: 1;
+  margin: calc(14 * var(--hb-px, 1px)) 0 calc(4 * var(--hb-px, 1px));
+  line-height: 0.96;
+  text-transform: uppercase;
+}
+.hb-notes[data-paper="newspaper"] .hb-notes-front-line {
+  order: 2;
+  width: auto;
+  height: auto;
+  margin-bottom: calc(16 * var(--hb-px, 1px));
+  padding: calc(5 * var(--hb-px, 1px)) 0;
+  border-top: 1px solid var(--hb-notes-rule);
+  border-bottom: 3px double var(--hb-notes-rule);
+  background: none;
+}
+.hb-notes[data-paper="newspaper"] .hb-notes-front-line::before {
+  content: attr(data-chapters);
+  font-family: var(--hb-notes-serif);
+  font-size: calc(11.5 * var(--hb-px, 1px));
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--hb-ink-2);
+}
+.hb-notes[data-paper="newspaper"] p.hb-notes-lead {
+  margin: 0;
+  font-family: var(--hb-notes-serif);
+  font-size: calc(17 * var(--hb-px, 1px));
+  line-height: 1.42;
+  font-style: italic;
+  text-align: left;
+  text-wrap: pretty;
+  color: var(--hb-ink-2);
+}
+.hb-notes[data-paper="newspaper"] .hb-notes-lead::before {
+  content: "In brief";
+  display: table;
+  margin-bottom: calc(9 * var(--hb-px, 1px));
+}
+.hb-notes[data-paper="newspaper"] .hb-notes-lead::before,
+.hb-notes[data-paper="newspaper"] .hb-notes-heading .hb-notes-number {
+  width: fit-content;
+  padding: calc(4 * var(--hb-px, 1px)) calc(9 * var(--hb-px, 1px));
+  border-radius: 2px;
+  background: var(--hb-notes-acc);
+  color: var(--hb-notes-paper-tone);
+  font-family: var(--hb-notes-small);
+  font-size: calc(11 * var(--hb-px, 1px));
+  line-height: 1.3;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.hb-notes[data-paper="newspaper"] .hb-notes-contents::before { padding-bottom: calc(10 * var(--hb-px, 1px)); border-bottom: 3px double var(--hb-notes-rule); }
+.hb-notes[data-paper="newspaper"] .hb-notes-heading-title {
+  margin-top: calc(10 * var(--hb-px, 1px));
+  padding-bottom: calc(11 * var(--hb-px, 1px));
+  border-bottom: 1px solid var(--hb-line-strong);
+  font-size: calc(29 * var(--hb-px, 1px));
+  line-height: 1.05;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+.hb-notes[data-paper="newspaper"] .hb-notes-heading .hb-notes-second { font-style: italic; color: var(--hb-notes-acc); }
+.hb-notes[data-paper="newspaper"] p.hb-notes-rule {
+  padding: calc(10 * var(--hb-px, 1px)) 0;
+  border-top: 3px solid var(--hb-notes-rule);
+  border-bottom: 1px solid var(--hb-notes-rule);
+}
+.hb-notes[data-paper="newspaper"] .hb-notes-rule-text { font-size: calc(19 * var(--hb-px, 1px)); }
+
+/* --- Cloth book ---------------------------------------------------------------------------------------------------- */
+.hb-notes[data-paper="cloth"] { --hb-notes-cloth: #6b1d1a; --hb-notes-gold: #e3bf6c; }
+.hb-notes[data-look="cloth-green"] { --hb-notes-cloth: #1f4a38; --hb-notes-acc: #22604a; }
+.hb-notes[data-look="cloth-blue"] { --hb-notes-cloth: #1d355c; --hb-notes-acc: #27518f; }
+.hb-notes[data-look="cloth-plum"] { --hb-notes-cloth: #54284f; --hb-notes-acc: #7b3a73; }
+.dark .hb-notes[data-look="cloth-green"] { --hb-notes-acc: #7cc4a4; }
+.dark .hb-notes[data-look="cloth-blue"] { --hb-notes-acc: #8fb4ee; }
+.dark .hb-notes[data-look="cloth-plum"] { --hb-notes-acc: #d79bcf; }
+.hb-notes[data-paper="cloth"] .hb-notes-front {
+  position: relative;
+  padding: calc(26 * var(--hb-px, 1px)) calc(24 * var(--hb-px, 1px));
+  gap: calc(18 * var(--hb-px, 1px));
+}
+/* The cloth and its weave, over the whole page. */
+.hb-notes-edge-cover {
+  background:
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.09) 0 1px, transparent 1px 3px), var(--hb-notes-cloth);
+}
+/* The gold frame: a thin line and a thick one. */
+.hb-notes[data-paper="cloth"] .hb-notes-front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--hb-notes-gold);
+  outline: 3px solid var(--hb-notes-gold);
+  outline-offset: -9px;
+  pointer-events: none;
+}
+.hb-notes[data-paper="cloth"] p.hb-notes-front-title { line-height: 1.08; color: var(--hb-notes-gold); }
+.hb-notes[data-paper="cloth"] .hb-notes-front-line { width: auto; height: auto; background: none; line-height: 1; color: var(--hb-notes-gold); }
+.hb-notes[data-paper="cloth"] .hb-notes-front-line::before { content: "\\25C6\\2002\\25C6\\2002\\25C6"; font-size: calc(9 * var(--hb-px, 1px)); }
+.hb-notes[data-paper="cloth"] p.hb-notes-front-by { white-space: normal; line-height: 1.4; color: #f0dcae; }
+.hb-notes[data-paper="cloth"] .hb-notes-piece { display: block; }
+.hb-notes:is([data-paper="cloth"], [data-paper="newspaper"]) .hb-notes-piece .hb-notes-between { display: none; }
+/* A drawing on the cloth writes its own words in the gold. */
+.hb-notes[data-paper="cloth"] .hb-notes-front { --hb-ink: var(--hb-notes-gold); --hb-muted: #f0dcae; }
+.hb-notes[data-paper="cloth"] .hb-notes-contents::before { content: "Contents"; text-align: center; color: var(--hb-notes-acc); }
+.hb-notes[data-paper="cloth"] h3.hb-notes-heading { padding-top: calc(6 * var(--hb-px, 1px)); text-align: center; }
+.hb-notes[data-paper="cloth"] .hb-notes-heading-title {
+  margin-top: calc(8 * var(--hb-px, 1px));
+  font-family: var(--hb-notes-display);
+  font-size: calc(28 * var(--hb-px, 1px));
+  line-height: 1.12;
+}
+.hb-notes[data-paper="cloth"] .hb-notes-heading .hb-notes-second {
+  margin-top: calc(6 * var(--hb-px, 1px));
+  font-family: var(--hb-notes-serif);
+  font-size: calc(16 * var(--hb-px, 1px));
+  font-weight: 400;
+  font-style: italic;
+  color: var(--hb-muted);
+}
+.hb-notes[data-paper="cloth"] .hb-notes-heading::after {
+  content: "\\25C6";
+  display: block;
+  margin-top: calc(9 * var(--hb-px, 1px));
+  font-size: calc(9 * var(--hb-px, 1px));
+  line-height: 1;
+  color: var(--hb-notes-acc);
+}
+.hb-notes[data-paper="cloth"] p.hb-notes-rule {
+  padding: calc(16 * var(--hb-px, 1px)) calc(18 * var(--hb-px, 1px));
+  border: 1px solid var(--hb-notes-acc);
+  outline: 1px solid var(--hb-notes-acc);
+  outline-offset: -5px;
+  background: var(--hb-card);
+  text-align: center;
+}
+.hb-notes[data-paper="cloth"] .hb-notes-rule-text { font-size: calc(17 * var(--hb-px, 1px)); }
+
+/* --- Magazine: a colour for each chapter, six of them, then round again. --hb-notes-band is the colour under white
+   words, day and night; --hb-notes-acc is the same colour as ink on the page. ---------------------------------------- */
+.hb-notes[data-paper="magazine"] {
+  --hb-notes-band-1: #a8361f; --hb-notes-band-2: #1d5f63; --hb-notes-band-3: #93650c; --hb-notes-band-4: #663259; --hb-notes-band-5: #27466f; --hb-notes-band-6: #3c5a2c;
+  --hb-notes-acc-1: #a8361f; --hb-notes-acc-2: #1d5f63; --hb-notes-acc-3: #855a08; --hb-notes-acc-4: #663259; --hb-notes-acc-5: #27466f; --hb-notes-acc-6: #3c5a2c;
+}
+.dark .hb-notes[data-paper="magazine"] {
+  --hb-notes-acc-1: #e5805f; --hb-notes-acc-2: #74c0c2; --hb-notes-acc-3: #e0b458; --hb-notes-acc-4: #d79bcf; --hb-notes-acc-5: #8fb4ee; --hb-notes-acc-6: #a5c68c;
+}
+.hb-notes[data-paper="magazine"] :is(.hb-notes-tile, .hb-notes-contents li):nth-child(6n + 1), .hb-notes[data-paper="magazine"] .hb-notes-section:nth-of-type(6n + 1) { --hb-notes-band: var(--hb-notes-band-1); --hb-notes-acc: var(--hb-notes-acc-1); }
+.hb-notes[data-paper="magazine"] :is(.hb-notes-tile, .hb-notes-contents li):nth-child(6n + 2), .hb-notes[data-paper="magazine"] .hb-notes-section:nth-of-type(6n + 2) { --hb-notes-band: var(--hb-notes-band-2); --hb-notes-acc: var(--hb-notes-acc-2); }
+.hb-notes[data-paper="magazine"] :is(.hb-notes-tile, .hb-notes-contents li):nth-child(6n + 3), .hb-notes[data-paper="magazine"] .hb-notes-section:nth-of-type(6n + 3) { --hb-notes-band: var(--hb-notes-band-3); --hb-notes-acc: var(--hb-notes-acc-3); }
+.hb-notes[data-paper="magazine"] :is(.hb-notes-tile, .hb-notes-contents li):nth-child(6n + 4), .hb-notes[data-paper="magazine"] .hb-notes-section:nth-of-type(6n + 4) { --hb-notes-band: var(--hb-notes-band-4); --hb-notes-acc: var(--hb-notes-acc-4); }
+.hb-notes[data-paper="magazine"] :is(.hb-notes-tile, .hb-notes-contents li):nth-child(6n + 5), .hb-notes[data-paper="magazine"] .hb-notes-section:nth-of-type(6n + 5) { --hb-notes-band: var(--hb-notes-band-5); --hb-notes-acc: var(--hb-notes-acc-5); }
+.hb-notes[data-paper="magazine"] :is(.hb-notes-tile, .hb-notes-contents li):nth-child(6n + 6), .hb-notes[data-paper="magazine"] .hb-notes-section:nth-of-type(6n + 6) { --hb-notes-band: var(--hb-notes-band-6); --hb-notes-acc: var(--hb-notes-acc-6); }
+
+.hb-notes[data-paper="magazine"] .hb-notes-front {
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  text-align: left;
+  /* The tiles' colour runs out to the page's edges: cut there, not at the text's own box. One piece all the same. */
+  overflow: visible;
+  contain: size;
+  clip-path: inset(0 -20px);
+}
+.hb-notes[data-paper="magazine"] .hb-notes-front > * { order: 2; }
+.hb-notes[data-paper="magazine"] .hb-notes-front-line { order: 0; width: auto; height: auto; background: none; }
+.hb-notes[data-paper="magazine"] .hb-notes-front-line::before {
+  content: attr(data-chapters);
+  font-family: var(--hb-notes-small);
+  font-size: calc(11 * var(--hb-px, 1px));
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--hb-notes-acc);
+}
+.hb-notes[data-paper="magazine"] p.hb-notes-front-title { order: 1; margin: calc(10 * var(--hb-px, 1px)) 0 calc(3 * var(--hb-px, 1px)); line-height: 0.96; letter-spacing: -0.02em; }
+.hb-notes[data-paper="magazine"] p.hb-notes-front-by { font-size: calc(13.5 * var(--hb-px, 1px)); }
+.hb-notes[data-paper="magazine"] .hb-notes-front-picture { order: 3; margin-top: calc(16 * var(--hb-px, 1px)); }
+.hb-notes-tiles { order: 3; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(calc(60 * var(--hb-px, 1px)), calc(118 * var(--hb-px, 1px))); max-height: calc(240 * var(--hb-px, 1px)); margin-top: auto; }
+.hb-notes-tile {
+  --hb-notes-side-way: -20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: calc(9 * var(--hb-px, 1px)) calc(12 * var(--hb-px, 1px));
+  border: 0;
+  border-radius: 0;
+  background: var(--hb-notes-band);
+  /* Out to the page's side. */
+  box-shadow: var(--hb-notes-side-way) 0 0 var(--hb-notes-band);
+  font-family: var(--hb-notes-serif);
+  font-size: calc(14.5 * var(--hb-px, 1px));
+  line-height: 1.15;
+  font-weight: 700;
+  text-align: left;
+  color: #fff;
+  cursor: pointer;
+  print-color-adjust: exact;
+}
+.hb-notes-tile:nth-child(odd) { padding-left: 0; }
+.hb-notes-tile:nth-child(even) { --hb-notes-side-way: 20px; padding-right: 0; }
+.hb-notes-tile:last-child:nth-child(odd) { grid-column: 1 / -1; box-shadow: -20px 0 0 var(--hb-notes-band), 20px 0 0 var(--hb-notes-band); }
+.hb-notes-tile::before { content: attr(data-number); font-family: var(--hb-notes-display); font-size: calc(28 * var(--hb-px, 1px)); line-height: 0.9; opacity: 0.9; }
+/* Many chapters: low tiles, the number beside the name. */
+.hb-notes-tiles:has(.hb-notes-tile:nth-child(5)) .hb-notes-tile { flex-direction: row; justify-content: flex-start; align-items: center; gap: calc(9 * var(--hb-px, 1px)); font-size: calc(13 * var(--hb-px, 1px)); }
+.hb-notes-tile span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.hb-notes-tile:hover { filter: brightness(1.12); }
+.hb-notes-tile:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+
+.hb-notes[data-paper="magazine"] h3.hb-notes-heading {
+  position: relative;
+  /* The number lies under the title inside the band only: neither may rise over a turning page. */
+  isolation: isolate;
+  margin-bottom: calc(18 * var(--hb-px, 1px));
+  padding-bottom: calc(14 * var(--hb-px, 1px));
+  background: var(--hb-notes-band);
+  box-shadow: -20px 0 0 var(--hb-notes-band), 20px 0 0 var(--hb-notes-band);
+  color: #fff;
+  print-color-adjust: exact;
+}
+.hb-notes[data-paper="magazine"] .hb-notes-heading::after {
+  content: attr(data-number);
+  position: absolute;
+  right: -8px;
+  bottom: calc(12 * var(--hb-px, 1px));
+  font-family: var(--hb-notes-display);
+  font-size: calc(112 * var(--hb-px, 1px));
+  line-height: 0.8;
+  opacity: 0.2;
+}
+.hb-notes[data-paper="magazine"] .hb-notes-heading > span { position: relative; z-index: 1; }
+.hb-notes[data-paper="magazine"] .hb-notes-heading .hb-notes-number { color: #fff; }
+.hb-notes[data-paper="magazine"] .hb-notes-heading-title { margin-top: calc(22 * var(--hb-px, 1px)); font-family: var(--hb-notes-display); font-size: calc(29 * var(--hb-px, 1px)); line-height: 1.05; }
+.hb-notes[data-paper="magazine"] .hb-notes-heading .hb-notes-second { margin-top: calc(6 * var(--hb-px, 1px)); font-family: var(--hb-notes-serif); font-size: calc(16 * var(--hb-px, 1px)); font-weight: 400; font-style: italic; }
+.hb-notes[data-paper="magazine"] .hb-notes-figure { --hb-accent: var(--hb-notes-acc); --hb-accent-ink: var(--hb-notes-acc); --hb-accent-soft: color-mix(in srgb, var(--hb-notes-acc) 15%, transparent); }
+.hb-notes[data-paper="magazine"] .hb-notes-text strong { color: var(--hb-notes-acc); }
+.hb-notes[data-paper="magazine"] p.hb-notes-rule { padding: calc(13 * var(--hb-px, 1px)) calc(16 * var(--hb-px, 1px)) calc(14 * var(--hb-px, 1px)); border-radius: 4px; background: var(--hb-notes-band); print-color-adjust: exact; }
+.hb-notes[data-paper="magazine"] :is(.hb-notes-rule-name, .hb-notes-rule-text) { color: #fff; }
+
+/* --- Figures, printed: on paper a figure has no card of its own. It lies on the page between rules, its title in the
+   look's display face, and its series wear the look's inks. The inks keep the board's order of hues apart enough to
+   tell neighbours from each other; day and night each have their own set. ------------------------------------------- */
+.hb-notes[data-paper] {
+  --hb-chart-1: #a8361f; --hb-chart-2: #27518f; --hb-chart-3: #b27a10; --hb-chart-4: #2b7a6b;
+  --hb-chart-5: #7b3a73; --hb-chart-6: #5d7a2a; --hb-chart-7: #6b5c4b; --hb-chart-8: #c2607a;
+}
+.dark .hb-notes[data-paper] {
+  --hb-chart-1: #e5805f; --hb-chart-2: #8fb4ee; --hb-chart-3: #e0b458; --hb-chart-4: #74c0a8;
+  --hb-chart-5: #d79bcf; --hb-chart-6: #a9c878; --hb-chart-7: #b9a992; --hb-chart-8: #ee9db2;
+}
+.hb-notes[data-paper] .hb-notes-figure .hb-card {
+  padding: calc(10 * var(--hb-px, 1px)) 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.hb-notes[data-paper] .hb-notes-figure :is(.hb-card-title, .hb-chart-title) {
+  font-family: var(--hb-notes-display);
+  font-size: calc(20 * var(--hb-px, 1px));
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: 0;
+  white-space: normal;
+  text-wrap: balance;
+  color: var(--hb-ink);
+}
+/* Two headline numbers stand side by side on a phone's page too. */
+.hb-notes[data-paper] .hb-notes-figure .hb-kpis:not(:has(> :nth-child(4):last-child)) { grid-template-columns: repeat(auto-fit, minmax(calc(120 * var(--hb-px, 1px)), 1fr)); }
+.hb-notes[data-paper] .hb-notes-figure .hb-kpis { gap: 0 calc(16 * var(--hb-px, 1px)); }
+/* The names above a film reach 6px past its card; a page has no card to reach into. */
+.hb-notes[data-paper] .hb-notes-figure .hb-motion-legend { margin-inline: 0; }
+.hb-notes[data-paper] .hb-notes-figure:not([data-kind="image"]) { border-top: 1px solid var(--hb-line-strong); border-bottom: 1px solid var(--hb-line-strong); }
+/* On a page of its own a figure needs no rules to part it from the text. */
+.hb-notes[data-paper] .hb-notes-plate:not([data-kind="image"]) { border: 0; }
+.hb-notes[data-paper="newspaper"] .hb-notes-figure:not([data-kind="image"]) .hb-card { border-top: 3px solid var(--hb-notes-rule); }
+.hb-notes[data-paper="newspaper"] .hb-notes-figure:not([data-kind="image"]) { border-top: 0; }
+.hb-notes[data-paper="cloth"] .hb-notes-figure .hb-card-title { text-align: center; }
+.hb-notes[data-paper="magazine"] .hb-notes-figure:not([data-kind="image"]) .hb-card { border-top: 6px solid var(--hb-notes-band); }
+.hb-notes[data-paper="magazine"] .hb-notes-figure:not([data-kind="image"]) { border-top: 0; }
+.hb-notes[data-paper="magazine"] .hb-notes-figure :is(.hb-card-title, .hb-chart-title) { color: var(--hb-notes-acc); }
+
+/* --- The button that changes the look, on a plain note too --------------------------------------------------------- */
+.hb-notes-nav { position: relative; z-index: 2; }
+.hb-notes-look-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--hb-well);
+  font: inherit;
+  font-size: calc(12.5 * var(--hb-px, 1px));
+  color: var(--hb-ink);
+  cursor: pointer;
+}
+.hb-notes-look-button:hover, .hb-notes-look-button[aria-expanded="true"] { background: var(--hb-line-strong); }
+.hb-notes-look-row {
+  position: absolute;
+  right: calc(12 * var(--hb-px, 1px));
+  bottom: calc(100% + 2px);
+  left: calc(12 * var(--hb-px, 1px));
+  max-width: 420px;
+  margin-left: auto;
+  padding: 10px;
+  border: 1px solid var(--hb-line-strong);
+  border-radius: 14px;
+  background: linear-gradient(var(--hb-card), var(--hb-card)), var(--hb-surface);
+  box-shadow: var(--hb-shadow);
+}
+.hb-notes-look-choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.hb-notes-look-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 7px 2px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  font: inherit;
+  font-size: calc(11.5 * var(--hb-px, 1px));
+  line-height: 1.2;
+  color: var(--hb-ink);
+  cursor: pointer;
+}
+.hb-notes-look-choice:hover { background: var(--hb-well); }
+.hb-notes-look-choice[aria-pressed="true"] { background: var(--hb-well); font-weight: 600; }
+.hb-notes-look-swatch { display: grid; place-items: center; width: 40px; height: 50px; border: 1px solid var(--hb-line-strong); border-radius: 4px; font: 700 18px/1 Didot, "Bodoni 72", "Playfair Display", Georgia, serif; }
+.hb-notes-look-choice[aria-pressed="true"] .hb-notes-look-swatch { outline: 2px solid var(--hb-ink); outline-offset: 2px; }
+[data-swatch="newspaper"] { background: linear-gradient(#8c2f1c, #8c2f1c) 50% 8px / 24px 3px no-repeat #f7f1e3; color: #16120d; }
+[data-swatch="cloth"] { background: #6b1d1a; color: #e3bf6c; }
+[data-swatch="cloth-green"] { background: #1f4a38; }
+[data-swatch="cloth-blue"] { background: #1d355c; }
+[data-swatch="cloth-plum"] { background: #54284f; }
+[data-swatch="magazine"] { background: linear-gradient(#1d5f63, #1d5f63) 0 100% / 50% 14px no-repeat, linear-gradient(#93650c, #93650c) 100% 100% / 50% 14px no-repeat, #a8361f; color: #fff; }
+[data-swatch="plain"] { font-family: ui-serif, Georgia, serif; font-weight: 500; }
+.hb-notes-look-cloths { display: flex; justify-content: center; gap: 10px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--hb-line); }
+.hb-notes-look-cloth { width: 30px; height: 30px; margin: 0; padding: 0; border: 2px solid transparent; border-radius: 15px; cursor: pointer; }
+.hb-notes-look-cloth[aria-pressed="true"] { border-color: #e3bf6c; }
+.hb-notes :is(.hb-notes-look-button, .hb-notes-look-choice, .hb-notes-look-cloth):focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; }
+
+/* Two pages side by side have room for a larger title. */
+@container (min-width: 700px) {
+  .hb-notes-edge { width: 50%; }
+  /* Two columns to a page: a chapter's column is half as far along. */
+  .hb-notes-edge-head { left: calc(var(--hb-notes-column) * 50%); }
+  .hb-notes[data-paper] p.hb-notes-front-title { font-size: calc(var(--hb-notes-head) * 1.12 * var(--hb-px, 1px)); }
+}
+
+@media print {
+  .hb-notes-looks, .hb-notes-edge { display: none; }
+  /* The title at the head of the first page, as a plain note prints it; the cover stays on the screen. */
+  .hb-notes[data-paper] .hb-notes-front { display: none; }
+  .hb-notes[data-paper] h2.hb-notes-title { position: static; width: auto; height: auto; margin-bottom: 14px; clip-path: none; font-family: var(--hb-notes-display); }
+}
+`;
 
 // src/blocks/flow/flow.css
 var flow_default = "/* Flow: boxes joined by arrows, left to right (.hb-flow-right) or top to bottom (.hb-flow-down). A group is a dashed\n   frame with its label (and count) on top; the lit box (from a steps block) gets the accent outline; boxes a walk\n   hasn't reached are dimmed; a box's chips fade in when they change; a tapped box's note opens in a panel under the\n   diagram. */\n.hb-flow { display: flex; flex-direction: column; gap: 10px; }\n.hb-flow-box { position: relative; width: 100%; min-width: 0; }\n.hb-flow-chain { display: flex; margin: 0; padding: 0; list-style: none; }\n.hb-flow-step { display: flex; align-items: center; min-width: 0; }\n.hb-flow-right { flex-direction: row; align-items: stretch; }\n.hb-flow-right .hb-flow-chain { flex-direction: row; }\n.hb-flow-right .hb-flow-step { flex: 1 1 0; align-items: stretch; }\n.hb-flow-right .hb-flow-arrow { align-self: center; }\n.hb-flow-down, .hb-flow-down .hb-flow-chain { flex-direction: column; align-items: stretch; }\n.hb-flow-down .hb-flow-step { flex-direction: column; align-items: stretch; }\n.hb-flow-arrow { display: grid; place-items: center; flex: none; width: 24px; color: var(--hb-muted); }\n.hb-flow-down .hb-flow-arrow { width: auto; height: 22px; }\n.hb-flow-down .hb-flow-arrow svg { transform: rotate(90deg); }\n.hb-flow-node {\n  position: relative;\n  display: flex;\n  flex: 1;\n  align-items: center;\n  gap: 6px;\n  min-width: 0;\n  min-height: 44px;\n  margin: 0;\n  padding: 8px 10px;\n  border: 1px solid var(--hb-line-strong);\n  border-radius: 10px;\n  background: var(--hb-surface);\n  color: inherit;\n  font: inherit;\n  font-size: calc(13 * var(--hb-px, 1px));\n  line-height: 1.3;\n  font-weight: 600;\n  text-align: left;\n  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;\n}\n.hb-flow-right .hb-flow-node { flex-direction: column; justify-content: center; text-align: center; }\nbutton.hb-flow-node { cursor: pointer; }\nbutton.hb-flow-node:hover { border-color: var(--hb-accent); }\nbutton.hb-flow-node:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; }\n.hb-flow-open { background: var(--hb-accent-soft); border-color: color-mix(in srgb, var(--hb-accent) 45%, transparent); }\n.hb-flow-lit { border-color: var(--hb-accent); box-shadow: 0 0 0 2px var(--hb-accent); }\n.hb-flow-icon {\n  display: grid;\n  place-items: center;\n  flex: none;\n  width: 24px;\n  height: 24px;\n  border-radius: 999px;\n  background: var(--hb-accent-soft);\n  color: var(--hb-accent-ink);\n}\n.hb-flow-label { min-width: 0; }\n.hb-flow-more { margin-left: auto; color: var(--hb-muted); font-weight: 400; }\n.hb-flow-right .hb-flow-more { position: absolute; top: 2px; right: 6px; font-size: calc(12 * var(--hb-px, 1px)); }\n.hb-flow-group {\n  display: flex;\n  flex: 1;\n  flex-direction: column;\n  gap: 6px;\n  min-width: 0;\n  padding: 6px;\n  border: 1px dashed var(--hb-line-strong);\n  border-radius: 12px;\n  background: var(--hb-card);\n}\n.hb-flow-group-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }\n.hb-flow-down .hb-flow-group-head { justify-content: flex-start; }\n.hb-flow-group-label { font-size: calc(11.5 * var(--hb-px, 1px)); font-weight: 600; color: var(--hb-muted); text-align: center; }\n.hb-flow-down .hb-flow-group-label { text-align: left; }\n.hb-flow-down .hb-flow-node { flex-wrap: wrap; }\n.hb-flow-holds { display: flex; flex-wrap: wrap; gap: 3px; animation: hb-flow-fade 0.2s var(--hb-ease-out); }\n.hb-flow-right .hb-flow-holds { justify-content: center; }\n.hb-flow-down .hb-flow-holds { flex-basis: 100%; }\n@keyframes hb-flow-fade { from { opacity: 0; transform: translateY(-2px); } }\n.hb-flow-chip {\n  padding: 1px 6px;\n  border: 1px solid transparent;\n  border-radius: 6px;\n  background: var(--hb-well);\n  color: var(--hb-ink-2);\n  font: calc(11.5 * var(--hb-px, 1px))/calc(16 * var(--hb-px, 1px)) ui-monospace, SFMono-Regular, Menlo, monospace;\n  font-weight: 400;\n  white-space: nowrap;\n}\n.hb-flow-chip-accent { background: var(--hb-accent-soft); color: var(--hb-accent-ink); font-weight: 700; }\n/* A box the pass hasn't reached yet: faint, its chips only outlined. */\n.hb-flow-idle { color: var(--hb-muted); }\n.hb-flow-idle .hb-flow-holds { opacity: 0.6; }\n.hb-flow-idle .hb-flow-chip { border-style: dashed; border-color: var(--hb-line-strong); background: none; color: var(--hb-muted); font-family: inherit; }\n.hb-flow-packet {\n  position: absolute;\n  top: 0;\n  left: 0;\n  z-index: 3;\n  width: 12px;\n  height: 12px;\n  margin: -6px 0 0 -6px;\n  border-radius: 999px;\n  background: var(--hb-accent);\n  box-shadow: 0 0 0 4px var(--hb-accent-soft), 0 0 14px var(--hb-accent);\n  opacity: 0;\n  pointer-events: none;\n}\n.hb-flow-right .hb-flow-group > .hb-flow-chain { flex: 1; }\n.hb-flow-panel {\n  padding: 10px 12px;\n  border-radius: 10px;\n  background: linear-gradient(var(--hb-accent-soft), var(--hb-accent-soft)), var(--hb-surface);\n  border: 1px solid color-mix(in srgb, var(--hb-accent) 30%, transparent);\n}\n.hb-flow-panel-title { font-size: calc(13 * var(--hb-px, 1px)); font-weight: 700; color: var(--hb-accent-ink); }\n/* :is(.hb-blocks, .hb-tag) p.x outranks the Desktop rule font-size: inherit on every p, li, blockquote and pre\n   in a reply (0,2,0), so a block keeps its own paragraph size there; .x alone still draws it anywhere else. */\n.hb-flow-note, :is(.hb-blocks, .hb-tag) p.hb-flow-note { margin: 2px 0 0; font-size: calc(13.5 * var(--hb-px, 1px)); line-height: 1.5; }\n@media (prefers-reduced-motion: reduce) {\n  .hb-flow-node { transition: none; }\n  .hb-flow-holds { animation: none; }\n}\n";
@@ -17126,7 +23877,7 @@ var tiles_default = `/* Tiles: cover cards. Every card keeps the cover shape \u2
 .hb-tile-cell { position: relative; min-width: 0; }
 .hb-tile-cell > .hb-tile { width: 100%; }
 .hb-tile-open { cursor: pointer; }
-.hb-tile-cell > .hb-info-mark { position: absolute; top: 8px; right: 8px; z-index: 1; }
+.hb-tile-cell > .hb-info-mark { position: absolute; top: 8px; right: calc(8px + var(--hb-info-shift, 0px)); z-index: 1; }
 .hb-tile-cell > .hb-info-mark:not([aria-expanded="true"]) { color: #fff; background: rgba(12, 8, 24, 0.42); backdrop-filter: blur(6px); }
 .hb-tiles:has(> .hb-info-peek-at) { grid-auto-flow: row dense; }
 .hb-tiles > .hb-info-peek-at > .hb-info-peek { grid-column: 1 / -1; margin-top: 0; }
@@ -17170,13 +23921,178 @@ var tiles_default = `/* Tiles: cover cards. Every card keeps the cover shape \u2
   color: #fff;
   text-shadow: 0 1px 2px rgba(12, 8, 24, 0.55);
 }
+
+/* Option cards (Tiles.tsx): tiles that say what an option is worth weighing by. A card on the board's own paper with
+   a hairline: the figure large, the badge beside it, the title, the facts as quiet label and value lines, and a foot
+   row that says what a tap does. Cards in one row are as tall as the tallest, and the foot row sits at the bottom of
+   each, so the rows line up across cards. */
+.hb-opts { min-width: 0; }
+.hb-opts-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+/* Open details are a row of the grid right after their card's own row, as for cover tiles. */
+.hb-opts-strip:has(> .hb-info-peek-at) { grid-auto-flow: row dense; }
+.hb-opts-strip > .hb-info-peek-at > .hb-info-peek { grid-column: 1 / -1; margin-top: 0; }
+.hb-opt {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--hb-line);
+  border-radius: 22px;
+  background: var(--hb-card);
+  color: var(--hb-ink);
+  font: inherit;
+  text-align: start;
+  transition: transform 0.15s var(--hb-ease-out), border-color 0.15s ease;
+}
+.hb-opt-open, .hb-opt-act { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.hb-opt-open:active, .hb-opt-act:active { transform: scale(0.985); }
+.hb-opt-act:disabled { cursor: default; transform: none; }
+.hb-opt-pick { border-color: var(--hb-line-strong); }
+.hb-opt-act:focus-visible, .hb-opt-more:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; }
+@media (hover: hover) {
+  .hb-opt-open:hover, .hb-opt-act:not(:disabled):hover { border-color: var(--hb-line-strong); }
+}
+/* A photo fills the card's top edge to edge, inside its rounding. */
+.hb-opt-photo {
+  display: block;
+  margin: -14px -14px 2px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 21px 21px 0 0;
+  background: var(--hb-well);
+}
+.hb-opt-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hb-opt-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.hb-opt-figure { display: flex; flex-direction: column; min-width: 0; }
+/* A block's figures step down in size together as its longest one gets longer (figureSize), so each still fits
+   beside its badge and the cards of one block read on one line. */
+.hb-opt-value {
+  font-size: calc(38 * var(--hb-px, 1px));
+  line-height: 1;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hb-opt-value-long { font-size: calc(30 * var(--hb-px, 1px)); letter-spacing: -0.035em; }
+.hb-opt-value-longer { font-size: calc(24 * var(--hb-px, 1px)); letter-spacing: -0.03em; }
+.hb-opt-value-label {
+  margin-top: 6px;
+  font-size: calc(12 * var(--hb-px, 1px));
+  line-height: calc(16 * var(--hb-px, 1px));
+  color: var(--hb-muted);
+}
+/* The badge is a quiet chip; on the recommended card it is solid ink, the one strong mark on the row. A recommended
+   card with no badge words carries a small solid tick in the same place. */
+.hb-opt-badge { flex: none; }
+.hb-opt-badge-pick { background: var(--hb-ink); color: var(--hb-surface); }
+.hb-opt-tick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--hb-ink);
+  color: var(--hb-surface);
+}
+.hb-opt-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: calc(18 * var(--hb-px, 1px));
+  line-height: calc(23 * var(--hb-px, 1px));
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.hb-opt-name > svg { flex: none; color: var(--hb-muted); }
+.hb-opt-title { flex: 1; min-width: 0; }
+.hb-opt-sub {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: -5px;
+  font-size: calc(13 * var(--hb-px, 1px));
+  line-height: calc(18 * var(--hb-px, 1px));
+  color: var(--hb-ink-2);
+}
+.hb-opt-facts {
+  display: grid;
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
+  gap: 6px 14px;
+  font-size: calc(13 * var(--hb-px, 1px));
+  line-height: calc(18 * var(--hb-px, 1px));
+}
+.hb-opt-fact { display: contents; }
+.hb-opt-fact-label { color: var(--hb-muted); }
+.hb-opt-fact-value { text-align: end; font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+/* The foot row: "Look inside" on a card with details (the button the details belong to), or the words a tap sends
+   on a card without. Pushed to the card's bottom. */
+.hb-opt-more {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin: auto 0 0;
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid var(--hb-line);
+  border-radius: 0;
+  background: none;
+  color: var(--hb-ink-2);
+  font: inherit;
+  font-size: calc(13 * var(--hb-px, 1px));
+  line-height: calc(18 * var(--hb-px, 1px));
+  font-weight: 550;
+  text-align: start;
+  cursor: pointer;
+}
+.hb-opt-more > svg { flex: none; color: var(--hb-muted); }
+.hb-opt-more-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hb-opt-act:disabled .hb-opt-more { cursor: default; }
+
+/* On a phone: one row that swipes sideways and comes to rest a card at a time, the next card showing at the edge.
+   The row may run past the board to the screen's edges: a host says how far that is with --hb-bleed (0 unless said),
+   so the next card peeks in from the edge of the screen, not of the board. No scrollbar is drawn; the dots under the
+   row say where it rests, the resting card's dot drawn long. */
+.hb-opts-row > .hb-opts-strip {
+  display: flex;
+  margin-inline: calc(-1 * var(--hb-bleed, 0px));
+  /* (Room above and below for a card's focus ring: the row clips what leaves it.) */
+  padding: 4px var(--hb-bleed, 0px) 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--hb-bleed, 0px);
+  scrollbar-width: none;
+}
+.hb-opts-row > .hb-opts-strip::-webkit-scrollbar { display: none; }
+.hb-opts-row > .hb-opts-strip > .hb-opt { flex: 0 0 min(78%, 320px); scroll-snap-align: start; }
+/* The row clips what leaves it at its sides, so a card's focus ring is drawn just inside the card there. */
+.hb-opts-row > .hb-opts-strip > .hb-opt-act:focus-visible { outline-offset: -2px; }
+.hb-opts-dots { display: flex; justify-content: center; gap: 5px; margin-top: 6px; }
+.hb-opts-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--hb-line-strong);
+  transition: width 0.25s var(--hb-ease-out), background-color 0.25s ease;
+}
+.hb-opts-dot-on { width: 14px; background: var(--hb-ink-2); }
 @media (prefers-reduced-motion: reduce) {
-  .hb-tile { transition: none; }
+  .hb-tile, .hb-opt, .hb-opts-dot { transition: none; }
 }
 `;
 
 // src/blocks/checklist/checklist.css
-var checklist_default = '/* Checklist */\n.hb-checklist { display: flex; flex-direction: column; }\n.hb-checklist-head { display: flex; align-items: baseline; gap: 8px; }\n.hb-checklist-head .hb-card-title { flex: 1; min-width: 0; }\n.hb-checklist-count {\n  margin-left: auto;\n  font-size: calc(12.5 * var(--hb-px, 1px));\n  font-weight: 600;\n  color: var(--hb-muted);\n  font-variant-numeric: tabular-nums;\n  white-space: nowrap;\n}\n.hb-checklist-count-done { color: var(--hb-good); }\n.hb-checklist-track { display: block; height: 6px; margin: 8px 0 4px; overflow: hidden; border-radius: 999px; background: var(--hb-well); }\n.hb-checklist-fill { display: block; width: 100%; height: 100%; border-radius: 999px; background: var(--hb-good); transform-origin: left; transition: transform 0.3s var(--hb-ease-out); }\n.hb-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }\n.hb-checklist-compact { display: flex; gap: 4px; margin: 8px 0 4px; }\n.hb-check-seg {\n  flex: 1 1 0; min-width: 8px; height: 18px; padding: 0; border: 1px solid var(--hb-line-strong);\n  border-radius: 5px; background: var(--hb-well); cursor: pointer; transition: background 0.15s, border-color 0.15s;\n}\n.hb-check-seg.hb-check-active { border-color: var(--hb-accent); background: var(--hb-accent-soft); }\n.hb-check-seg.hb-check-blocked { border-color: var(--hb-warn); background: color-mix(in srgb, var(--hb-warn) 22%, transparent); }\n.hb-check-seg.hb-check-skipped { border-style: dashed; border-color: var(--hb-muted); }\n.hb-check-seg.hb-check-on { border-color: var(--hb-good); background: var(--hb-good); }\n.hb-check-seg.hb-check-pointer { outline: 2px solid var(--hb-accent); outline-offset: 2px; }\n.hb-check-seg:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; }\n.hb-checklist-group-label { padding: 10px 0 2px; font-size: calc(12 * var(--hb-px, 1px)); font-weight: 700; color: var(--hb-muted); }\n.hb-check {\n  display: flex;\n  align-items: flex-start;\n  gap: 12px;\n  width: 100%;\n  margin: 0;\n  padding: 7px 0;\n  border: 0;\n  background: none;\n  color: inherit;\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n}\n/* An item with details: the \u24D8 ends the row, level with the first line; the tick button takes the rest. The open details\n   sit under the row, the notch under the \u24D8. */\n.hb-checklist-row-info { display: flex; align-items: flex-start; }\n.hb-checklist-row-info > .hb-check { flex: 1 1 0; width: auto; min-width: 0; }\n.hb-checklist-row-info > .hb-info-mark { margin: 6px 0 0 8px; }\n.hb-checklist-group > .hb-info-peek, .hb-checklist-plain > .hb-info-peek { margin: 2px 0 8px; }\n.hb-check:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; border-radius: 8px; }\n.hb-check-mark {\n  flex: none;\n  display: grid;\n  place-items: center;\n  width: 22px;\n  height: 22px;\n  margin-top: 0.5px;\n  border: 2px solid var(--hb-line-strong);\n  border-radius: 999px;\n  color: var(--hb-muted);\n  font-size: calc(11 * var(--hb-px, 1px));\n  font-weight: 700;\n  font-variant-numeric: tabular-nums;\n  transition: background 0.15s, border-color 0.15s;\n}\n/* The state is a shape on the same 22px mark, so no icon has to carry it: a dot for the item being worked on, a bar\n   for one that cannot move, a dashed ring for one dropped on purpose. */\n.hb-check-mark::after { content: ""; display: block; border-radius: 999px; }\n.hb-check-active .hb-check-mark { border-color: var(--hb-accent); }\n.hb-check-active .hb-check-mark::after { width: 8px; height: 8px; background: var(--hb-accent); }\n.hb-check-blocked .hb-check-mark { border-color: var(--hb-warn); }\n.hb-check-blocked .hb-check-mark::after { width: 10px; height: 2px; background: var(--hb-warn); }\n.hb-check-skipped .hb-check-mark { border-style: dashed; border-color: var(--hb-muted); }\n.hb-check-pointer .hb-check-mark { border-color: var(--hb-accent); }\n.hb-check-on .hb-check-mark { border-color: var(--hb-good); background: var(--hb-good); color: var(--hb-surface); }\n.hb-check-text { flex: 1; min-width: 0; font-size: calc(14.5 * var(--hb-px, 1px)); line-height: calc(21 * var(--hb-px, 1px)); transition: color 0.15s; }\n.hb-check-line { display: flex; align-items: baseline; gap: 8px; }\n.hb-check-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }\n.hb-check-state { flex: none; font-size: calc(11.5 * var(--hb-px, 1px)); font-weight: 600; color: var(--hb-muted); white-space: nowrap; }\n.hb-check-blocked .hb-check-state { color: var(--hb-warn); }\n.hb-check-owner { flex: none; font-size: calc(11.5 * var(--hb-px, 1px)); color: var(--hb-muted); white-space: nowrap; }\n.hb-check-note { display: block; margin-top: 2px; font-size: calc(12 * var(--hb-px, 1px)); line-height: calc(18 * var(--hb-px, 1px)); color: var(--hb-muted); overflow-wrap: anywhere; }\n.hb-check-source { display: block; margin-top: 1px; font-size: calc(11 * var(--hb-px, 1px)); color: var(--hb-muted); }\n.hb-check-on .hb-check-text { color: var(--hb-muted); }\n.hb-check-on .hb-check-label { text-decoration: line-through; text-decoration-thickness: 1px; }\n@media (prefers-reduced-motion: reduce) {\n  .hb-checklist-fill, .hb-check-mark, .hb-check-text, .hb-check-seg { transition: none; }\n}\n';
+var checklist_default = '/* Checklist */\n.hb-checklist { display: flex; flex-direction: column; }\n.hb-checklist-head { display: flex; align-items: baseline; gap: 8px; }\n.hb-checklist-head .hb-card-title { flex: 1; min-width: 0; }\n.hb-checklist-count {\n  margin-left: auto;\n  font-size: calc(12.5 * var(--hb-px, 1px));\n  font-weight: 600;\n  color: var(--hb-muted);\n  font-variant-numeric: tabular-nums;\n  white-space: nowrap;\n}\n.hb-checklist-count-done { color: var(--hb-good); }\n.hb-checklist-track { display: block; height: 6px; margin: 8px 0 4px; overflow: hidden; border-radius: 999px; background: var(--hb-well); }\n.hb-checklist-fill { display: block; width: 100%; height: 100%; border-radius: 999px; background: var(--hb-good); transform-origin: left; transition: transform 0.3s var(--hb-ease-out); }\n.hb-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }\n.hb-checklist-compact { display: flex; gap: 4px; margin: 8px 0 4px; }\n.hb-check-seg {\n  flex: 1 1 0; min-width: 8px; height: 18px; padding: 0; border: 1px solid var(--hb-line-strong);\n  border-radius: 5px; background: var(--hb-well); cursor: pointer; transition: background 0.15s, border-color 0.15s;\n}\n.hb-check-seg.hb-check-active { border-color: var(--hb-accent); background: var(--hb-accent-soft); }\n.hb-check-seg.hb-check-blocked { border-color: var(--hb-warn); background: color-mix(in srgb, var(--hb-warn) 22%, transparent); }\n.hb-check-seg.hb-check-skipped { border-style: dashed; border-color: var(--hb-muted); }\n.hb-check-seg.hb-check-on { border-color: var(--hb-good); background: var(--hb-good); }\n.hb-check-seg.hb-check-pointer { outline: 2px solid var(--hb-accent); outline-offset: 2px; }\n.hb-check-seg:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; }\n.hb-checklist-group-label { padding: 10px 0 2px; font-size: calc(12 * var(--hb-px, 1px)); font-weight: 700; color: var(--hb-muted); }\n.hb-check {\n  display: flex;\n  align-items: flex-start;\n  gap: 12px;\n  width: 100%;\n  margin: 0;\n  padding: 7px 0;\n  border: 0;\n  background: none;\n  color: inherit;\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n}\n/* An item with details: the \u24D8 ends the row, level with the first line; the tick button takes the rest. The open details\n   sit under the row, the notch under the \u24D8. */\n.hb-checklist-row-info { display: flex; align-items: flex-start; }\n.hb-checklist-row-info > .hb-check { flex: 1 1 0; width: auto; min-width: 0; }\n.hb-checklist-row-info > .hb-info-mark { margin: 6px var(--hb-info-shift, 0px) 0 8px; }\n.hb-checklist-group > .hb-info-peek, .hb-checklist-plain > .hb-info-peek { margin: 2px 0 8px; }\n.hb-check:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; border-radius: 8px; }\n.hb-check-mark {\n  flex: none;\n  display: grid;\n  place-items: center;\n  width: 22px;\n  height: 22px;\n  margin-top: 0.5px;\n  border: 2px solid var(--hb-line-strong);\n  border-radius: 999px;\n  color: var(--hb-muted);\n  font-size: calc(11 * var(--hb-px, 1px));\n  font-weight: 700;\n  font-variant-numeric: tabular-nums;\n  transition: background 0.15s, border-color 0.15s;\n}\n/* The state is a shape on the same 22px mark, so no icon has to carry it: a dot for the item being worked on, a bar\n   for one that cannot move, a dashed ring for one dropped on purpose. */\n.hb-check-mark::after { content: ""; display: block; border-radius: 999px; }\n.hb-check-active .hb-check-mark { border-color: var(--hb-accent); }\n.hb-check-active .hb-check-mark::after { width: 8px; height: 8px; background: var(--hb-accent); }\n.hb-check-blocked .hb-check-mark { border-color: var(--hb-warn); }\n.hb-check-blocked .hb-check-mark::after { width: 10px; height: 2px; background: var(--hb-warn); }\n.hb-check-skipped .hb-check-mark { border-style: dashed; border-color: var(--hb-muted); }\n.hb-check-pointer .hb-check-mark { border-color: var(--hb-accent); }\n.hb-check-on .hb-check-mark { border-color: var(--hb-good); background: var(--hb-good); color: var(--hb-surface); }\n.hb-check-text { flex: 1; min-width: 0; font-size: calc(14.5 * var(--hb-px, 1px)); line-height: calc(21 * var(--hb-px, 1px)); transition: color 0.15s; }\n.hb-check-line { display: flex; align-items: baseline; gap: 8px; }\n.hb-check-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }\n.hb-check-state { flex: none; font-size: calc(11.5 * var(--hb-px, 1px)); font-weight: 600; color: var(--hb-muted); white-space: nowrap; }\n.hb-check-blocked .hb-check-state { color: var(--hb-warn); }\n.hb-check-owner { flex: none; font-size: calc(11.5 * var(--hb-px, 1px)); color: var(--hb-muted); white-space: nowrap; }\n.hb-check-note { display: block; margin-top: 2px; font-size: calc(12 * var(--hb-px, 1px)); line-height: calc(18 * var(--hb-px, 1px)); color: var(--hb-muted); overflow-wrap: anywhere; }\n.hb-check-source { display: block; margin-top: 1px; font-size: calc(11 * var(--hb-px, 1px)); color: var(--hb-muted); }\n.hb-check-on .hb-check-text { color: var(--hb-muted); }\n.hb-check-on .hb-check-label { text-decoration: line-through; text-decoration-thickness: 1px; }\n@media (prefers-reduced-motion: reduce) {\n  .hb-checklist-fill, .hb-check-mark, .hb-check-text, .hb-check-seg { transition: none; }\n}\n';
 
 // src/blocks/calculator/calculator.css
 var calculator_default = "/* Calculator; a form's slider uses the same .hb-calc-head, .hb-calc-label, .hb-calc-value and .hb-range. */\n.hb-calc { display: flex; flex-direction: column; }\n/* At the top of a reply sliders stop at 720px rather than stretching across a wide board, placed or not; in a\n   layout block they fill their place. */\n.hb-blocks > .hb-calc, .hb-blocks > .hb-place > .hb-calc,\n.hb-blocks > .hb-slot > .hb-calc, .hb-blocks > .hb-slot > .hb-place > .hb-calc { max-width: 720px; }\n.hb-calc-slider { display: block; padding: 8px 0; }\n.hb-calc-head { display: flex; align-items: baseline; gap: 8px; }\n.hb-calc-label { flex: 1; min-width: 0; font-size: calc(13.5 * var(--hb-px, 1px)); font-weight: 600; color: var(--hb-ink-2); }\n.hb-calc-value { font-size: calc(15 * var(--hb-px, 1px)); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }\n.hb-range { display: block; width: 100%; margin: 8px 0 0; accent-color: var(--hb-accent); cursor: pointer; }\n.hb-calc-ends { display: flex; justify-content: space-between; font-size: calc(11 * var(--hb-px, 1px)); color: var(--hb-muted); font-variant-numeric: tabular-nums; }\n.hb-calc-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-top: 8px; }\n/* A calculator's live chart sits in the calculator's card, so it drops its own card look. */\n.hb-calc > .hb-chart { margin-top: 10px; padding: 10px 0 0; border: 0; border-top: 1px solid var(--hb-line); border-radius: 0; background: none; }\n.hb-calc-result { min-width: 0; padding: 10px 14px; border-radius: 14px; background: var(--hb-accent-soft); }\n.hb-calc-result-label { font-size: calc(12 * var(--hb-px, 1px)); font-weight: 600; color: var(--hb-accent-ink); }\n.hb-calc-result-value {\n  margin-top: 2px;\n  font-size: calc(20 * var(--hb-px, 1px));\n  line-height: 1.2;\n  font-weight: 800;\n  letter-spacing: -0.02em;\n  font-variant-numeric: tabular-nums;\n  overflow-wrap: anywhere;\n}\n";
@@ -17354,8 +24270,9 @@ var quote_default = '/* quote: the words in quotes, then the stars and "\u2014 a
 
 // src/core/info/info.css
 var info_default = `/* Details (core/info): the \u24D8 mark an item or a block with details carries, the panel it opens beside the \u24D8 on a
-   wide board (direction A of mockups/popover-ux-2026-12-06.html) and the inline peek it opens under the item on a
-   narrow board, or when the panel has no room (direction C). */
+   wide board (direction A of mockups/popover-ux-2026-12-06.html), the inline peek it opens under the item on a
+   narrow board, or when the panel has no room (direction C), and the sheet it raises from the bottom of a phone's
+   screen (InfoSheet.tsx). */
 
 /* The board's panel is placed in board coordinates (InfoPanel.tsx). */
 .hb-blocks { position: relative; }
@@ -17383,6 +24300,9 @@ var info_default = `/* Details (core/info): the \u24D8 mark an item or a block w
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }
+/* --hb-info-shift: the item at the end of a board's first row moves its mark left of the board's own buttons. The host
+   measures it and says how far (host/ExportChrome.tsx MARK_HOLDERS); each block adds it to the mark's own place, so what
+   stands beside the mark makes room. */
 .hb-info-mark::after { content: ""; position: absolute; inset: -9px; border-radius: 999px; }
 .hb-info-mark:hover { background: var(--hb-accent-soft); color: var(--hb-accent-ink); }
 .hb-info-mark:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; }
@@ -17688,11 +24608,137 @@ var info_default = `/* Details (core/info): the \u24D8 mark an item or a block w
 .hb-info-compact .hb-info-actions > .hb-link > a { align-self: center; }
 .hb-info-compact .hb-info-actions .hb-pill { width: 100%; justify-content: center; }
 
+/* The details' main button (InfoContent.tsx): what the item's own tap used to do, under the body. The body scrolls
+   in the panel and the sheet; this stays in view. A long message is cut with an ellipsis (its title says it whole). */
+.hb-info-foot { flex: none; display: flex; }
+.hb-info-act { width: 100%; min-height: 40px; justify-content: center; }
+.hb-info-act-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hb-info-peek > .hb-info-foot { padding: 0 14px 14px; }
+.hb-info-panel > .hb-info-foot { padding: 10px 16px 14px; border-top: 1px solid var(--hb-line); }
+
+/* The sheet (InfoSheet.tsx): details on a phone. A fixed layer over the whole screen: a dim, and at its foot the
+   sheet, at most 86% of the screen tall (the details scroll inside it) and clear of the home bar. Never inside a
+   box that moves or clips: the layer is a child of the board root, like the panel.
+   A swipe on the dim or the head moves nothing behind it (touch-action: none; InfoSheet.tsx stops the rest), and the
+   details keep their own scroll to themselves (overscroll-behavior).
+   The sheet carries no transform once it has risen, so a photo or a chart opened large from inside it (fixed layers
+   of their own) still gets the whole screen. */
+.hb-info-sheet-layer {
+  --hb-sheet-dim: rgba(8, 9, 12, 0.44);
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background-color: var(--hb-sheet-dim);
+  cursor: auto;
+  touch-action: none;
+  overscroll-behavior: contain;
+  -webkit-tap-highlight-color: transparent;
+  animation: hb-sheet-dim 0.3s ease-out;
+  transition: background-color 0.24s ease-in;
+}
+.dark .hb-info-sheet-layer { --hb-sheet-dim: rgba(0, 0, 0, 0.6); }
+.hb-info-sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  max-height: 86vh;
+  max-height: min(86dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 24px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  border-radius: 26px 26px 0 0;
+  background: var(--hb-surface);
+  color: var(--hb-ink);
+  box-shadow: 0 0 0 1px var(--hb-line), 0 -18px 48px rgba(0, 0, 0, 0.22);
+  font-size: calc(14 * var(--hb-px, 1px));
+  line-height: 1.45;
+  text-align: start;
+  /* It rises on one long ease; let go after a short pull, it settles back on the board's own curve. */
+  animation: hb-sheet-rise 0.46s cubic-bezier(0.19, 1, 0.22, 1);
+  transition: transform 0.3s var(--hb-ease-out);
+}
+/* Leaving (InfoSheet.tsx keeps it drawn for as long as this takes): the sheet slides down from wherever it is, a
+   finger's pull included, and the dim clears. */
+.hb-info-sheet-layer[data-leaving] { background-color: transparent; animation: none; }
+.hb-info-sheet-layer[data-leaving] > .hb-info-sheet {
+  transform: translateY(100%);
+  animation: none;
+  transition: transform 0.24s cubic-bezier(0.4, 0, 1, 1);
+}
+/* The grab pill and the title row are where a finger pulls the sheet down. */
+.hb-info-sheet-grab { flex: none; display: block; padding: 8px 0 2px; touch-action: none; cursor: grab; }
+.hb-info-sheet-grab::before {
+  content: "";
+  display: block;
+  width: 38px;
+  height: 5px;
+  margin: 0 auto;
+  border-radius: 3px;
+  background: var(--hb-line-strong);
+}
+.hb-info-sheet > .hb-info-head {
+  align-items: flex-start;
+  padding: 8px 14px 10px 20px;
+  touch-action: none;
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.hb-info-sheet .hb-info-title {
+  font-size: calc(19 * var(--hb-px, 1px));
+  line-height: calc(25 * var(--hb-px, 1px));
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.hb-info-sheet .hb-info-meta { margin-top: 2px; font-size: calc(13 * var(--hb-px, 1px)); }
+.hb-info-sheet .hb-info-close { width: 34px; height: 34px; background: var(--hb-well); color: var(--hb-ink-2); cursor: pointer; }
+.hb-info-sheet > .hb-info-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 14px;
+  padding: 4px 20px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+/* The details scroll inside the sheet, so their blocks keep their own height: as flex items of a box with a capped
+   height they would otherwise shrink to fit, and a card that clips its overflow (a list, a table) would lose its
+   last rows. (A slot draws no box: its block is the item.) */
+.hb-info-sheet > .hb-info-body > *,
+.hb-info-sheet > .hb-info-body > .hb-slot > * { flex-shrink: 0; }
+/* The item's headline, said again where the sheet covers the item: its figure and its badge. */
+.hb-info-sum { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.hb-info-sum-figure { display: flex; flex-direction: column; min-width: 0; }
+.hb-info-sum-value {
+  font-size: calc(40 * var(--hb-px, 1px));
+  line-height: 1.05;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.hb-info-sum-label { margin-top: 4px; font-size: calc(13 * var(--hb-px, 1px)); color: var(--hb-muted); }
+/* A thumb reads these at arm's length: the facts get the room the peek saves. */
+.hb-info-sheet .hb-info-facts { font-size: calc(14 * var(--hb-px, 1px)); line-height: calc(20 * var(--hb-px, 1px)); }
+.hb-info-sheet .hb-info-facts dt { padding: 9px 14px 9px 0; }
+.hb-info-sheet .hb-info-facts dd { padding: 9px 0; }
+.hb-info-sheet > .hb-info-foot { padding: 10px 16px 12px; border-top: 1px solid var(--hb-line); }
+.hb-info-sheet .hb-info-act { min-height: 50px; font-size: calc(15.5 * var(--hb-px, 1px)); }
+
 @keyframes hb-info-appear { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @keyframes hb-info-slide { from { opacity: 0; transform: var(--hb-info-from, none); } to { opacity: 1; transform: none; } }
+@keyframes hb-sheet-rise { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes hb-sheet-dim { from { background-color: transparent; } }
+@keyframes hb-sheet-fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .hb-info-mark { transition: none; }
   .hb-info-peek, .hb-info-panel[data-side] { animation: none; }
+  /* The sheet appears where it rests, with a short fade, and is gone at once when closed. */
+  .hb-info-sheet-layer { animation: none; transition: none; }
+  .hb-info-sheet { animation: hb-sheet-fade 0.16s ease-out; transition: none; }
+  .hb-info-sheet-layer[data-leaving] > .hb-info-sheet { transition: none; }
 }
 `;
 
@@ -17713,9 +24759,9 @@ var prompts_default = `/* The \u2726 button in the message box and its list (pro
   --hb-pr-danger: var(--ui-danger, var(--dt-destructive, #b42318));
   --hb-pr-surface: var(--ui-bg-elevated, var(--popover, var(--background, Canvas)));
   --hb-pr-radius: var(--radius-md, 0.375rem);
-  /* The theme's field colour. Hermes's older --ui-bg-input is #fcfcfc in the dark theme too, which left the blanks
-     and the prompt box white, their light text hard to read. */
-  --hb-pr-field: var(--portal-surface-field, var(--ui-bg-input, var(--background, Canvas)));
+  /* The theme's field colour, else its page colour. Not Hermes's --ui-bg-input: that is #fcfcfc in the dark theme
+     too, and the classic interface sets no --portal-surface-field, so the blanks were white with white labels. */
+  --hb-pr-field: var(--portal-surface-field, var(--background, Canvas));
   display: inline-flex;
   color: var(--hb-pr-ink);
   font-family: var(--dt-font-sans, inherit);
@@ -18062,7 +25108,116 @@ body:has(.hb-pr-sheet) .portal-composer-edge { visibility: hidden; }
 .hb-pr-sk-chk i { height: 7px; margin-left: 11px; border-radius: 2px; background: var(--sk); position: relative; }
 .hb-pr-sk-chk i::before { content: ""; position: absolute; left: -11px; top: 0; width: 7px; height: 7px;
   box-sizing: border-box; border: 1.5px solid var(--sk2); border-radius: 2px; }
+.hb-pr-sk-slide { display: flex; flex-direction: column; justify-content: center; gap: 4px; height: 58px; padding: 0 12px;
+  border: 1px solid var(--sk2); border-radius: 6px; background: linear-gradient(150deg, var(--ska), var(--sk)); }
+.hb-pr-sk-slide u { display: block; width: 74%; height: 9px; border-radius: 2px; background: var(--skb); }
+.hb-pr-sk-slide i { height: 5px; border-radius: 2px; background: var(--sk2); }
+.hb-pr-sk-dots { display: flex; justify-content: center; gap: 4px; margin-top: 5px; }
+.hb-pr-sk-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--sk2); }
+.hb-pr-sk-dots i.on { width: 13px; border-radius: 3px; background: var(--skb); }
+.hb-pr-sk-race { display: flex; flex-direction: column; gap: 3px; }
+.hb-pr-sk-race i { height: 9px; border-radius: 0 3px 3px 0; background: var(--sk2); }
+.hb-pr-sk-race i:first-child { background: var(--skb); }
+.hb-pr-sk-race i:nth-child(2) { background: var(--ska); }
+.hb-pr-sk-time { display: flex; align-items: center; gap: 5px; margin-top: 5px; }
+.hb-pr-sk-time i { flex: 1; height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--skb) 40%, var(--sk2) 40%); }
+.hb-pr-sk-play { display: block; flex: none; width: 13px; height: 13px; fill: var(--skb); }
+.hb-pr-sk-art { display: block; width: 100%; height: 56px; }
+.hb-pr-sk-arc { fill: none; stroke: var(--sk2); stroke-width: 9; stroke-linecap: round; }
+.hb-pr-sk-arc.on { stroke: var(--skb); }
+.hb-pr-sk-book { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--sk2); border-radius: 4px; }
+.hb-pr-sk-book > div { display: flex; flex-direction: column; gap: 4px; padding: 8px 9px; }
+.hb-pr-sk-book > div + div { border-left: 1px solid var(--sk2); }
+.hb-pr-sk-book u { display: block; width: 54%; height: 7px; border-radius: 2px; background: var(--skb); }
+.hb-pr-sk-book i { height: 4px; border-radius: 2px; background: var(--sk2); }
+.hb-pr-sk-video { display: grid; place-items: center; height: 62px; border-radius: 6px;
+  background: linear-gradient(160deg, var(--sk2), var(--sk)); }
+.hb-pr-sk-video .hb-pr-sk-play { width: 26px; height: 26px; }
+.hb-pr-sk-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.hb-pr-sk-opts > div { display: flex; flex-direction: column; gap: 4px; padding: 7px 6px; border: 1px solid var(--sk2);
+  border-radius: 5px; }
+.hb-pr-sk-opts > div.on { border-color: var(--hb-pr-accent); background: var(--sk); }
+.hb-pr-sk-opts u { display: block; width: 50%; height: 9px; border-radius: 2px; background: var(--sk2); }
+.hb-pr-sk-opts > div.on u { background: var(--skb); }
+.hb-pr-sk-opts i { height: 4px; border-radius: 2px; background: var(--sk2); }
+.hb-pr-sk-funnel { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.hb-pr-sk-funnel i { height: 10px; border-radius: 3px; background: var(--ska); }
+.hb-pr-sk-funnel i:first-child { background: var(--skb); }
 `;
+
+// src/styles/aboveHost.ts
+var WEIGHT = ":not(#hb-host)";
+var HOLDS_RULES = /^@(media|supports|container|layer)\b/;
+function aboveHost(css) {
+  return rules(withoutComments(css));
+}
+function rules(css) {
+  let out = "";
+  let from = 0;
+  while (from < css.length) {
+    const open = find(css, from, "{;");
+    if (open === -1) return out + css.slice(from);
+    const before = css.slice(from, open).trim();
+    if (css[open] === ";") {
+      out += `${before};`;
+      from = open + 1;
+      continue;
+    }
+    const close = endOfBlock(css, open);
+    const inside2 = css.slice(open + 1, close);
+    if (HOLDS_RULES.test(before)) out += `${before}{${rules(inside2)}}
+`;
+    else if (before.startsWith("@")) out += `${before}{${inside2}}
+`;
+    else out += `${selectors(before).map(weigh).join(",")}{${inside2}}
+`;
+    from = close + 1;
+  }
+  return out;
+}
+function weigh(selector) {
+  const name = /^(\*|[a-z][\w-]*)?/i.exec(selector)[0];
+  return name + WEIGHT + selector.slice(name.length);
+}
+function selectors(list) {
+  const found = [];
+  let from = 0;
+  for (let comma = find(list, 0, ","); comma !== -1; comma = find(list, from, ",")) {
+    found.push(list.slice(from, comma).trim());
+    from = comma + 1;
+  }
+  return [...found, list.slice(from).trim()];
+}
+function find(css, from, marks) {
+  let depth = 0;
+  for (let i = from; i < css.length; i += 1) {
+    const c = css[i];
+    if (c === "\\") i += 1;
+    else if (c === '"' || c === "'") i = endOfQuote(css, i);
+    else if (depth === 0 && marks.includes(c)) return i;
+    else if (c === "(" || c === "[") depth += 1;
+    else if (c === ")" || c === "]") depth -= 1;
+  }
+  return -1;
+}
+function endOfBlock(css, open) {
+  let depth = 0;
+  for (let i = find(css, open, "{}"); i !== -1; i = find(css, i + 1, "{}")) {
+    depth += css[i] === "{" ? 1 : -1;
+    if (depth === 0) return i;
+  }
+  return css.length;
+}
+function endOfQuote(css, open) {
+  for (let i = open + 1; i < css.length; i += 1) {
+    if (css[i] === "\\") i += 1;
+    else if (css[i] === css[open]) return i;
+  }
+  return css.length;
+}
+function withoutComments(css) {
+  return css.replace(/("(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*')|\/\*[^]*?\*\//g, (_, quoted) => quoted ?? " ");
+}
 
 // src/styles/index.ts
 var STYLE_PARTS = [
@@ -18085,6 +25240,13 @@ var STYLE_PARTS = [
   list_default,
   heatmap_default,
   flip_default,
+  story_default,
+  themes_default,
+  motion_default,
+  drawing_default,
+  video_default,
+  notes_default,
+  looks_default,
   flow_default,
   steps_default,
   layers_default,
@@ -18111,6 +25273,9 @@ var STYLE_PARTS = [
   prompts_default
 ];
 var styles_default = STYLE_PARTS.join("\n");
+function stylesInHermes() {
+  return STYLE_PARTS.map((part2) => part2 === prompts_default ? part2 : aboveHost(part2)).join("\n");
+}
 
 // src/plugin.tsx
 var ID4 = "hermes-genui";
@@ -18122,7 +25287,7 @@ function injectStyles() {
     el.id = STYLE_ID;
     document.head.appendChild(el);
   }
-  el.textContent = styles_default;
+  el.textContent = stylesInHermes();
 }
 var LINKS_KEY = "__hermesGenuiLinks";
 function openLinksOutside(ctx) {

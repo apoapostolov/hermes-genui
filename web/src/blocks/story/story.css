@@ -1,0 +1,618 @@
+/* A story (Story.tsx): slides like a presentation's. A slide is a stage measured in units of its own width: --hb-story-u
+   is one of them (1/960 of a wide slide), so the same slide fills a chat card and a projector. How a slide is laid out
+   is on it as data-layout (layouts.ts); the theme's colours are in themes.css.
+   Every motion starts from data-on, which the story sets on the slide it rests on. What arrives on a slide is animated
+   from where it comes to where it is (fill: backwards), so once it is there nothing is left on it: a transform that
+   stayed would hold a chart's full-window detail inside the slide. */
+.hb-story { display: flex; flex-direction: column; gap: 8px; color: var(--hb-ink); }
+.hb-story-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-width: 880px;
+  border: 1px solid var(--hb-line);
+  border-radius: 14px;
+  background: var(--hb-story-paper, var(--hb-card));
+  transition: background-color 0.28s ease;
+}
+.hb-place-center > .hb-story > .hb-story-card { margin-inline: auto; }
+.hb-place-right > .hb-story > .hb-story-card { margin-inline-start: auto; }
+
+/* Where you are: one thin piece per slide, filled up to the one shown. Each is a button 14px tall for the finger. */
+.hb-story-progress { display: flex; gap: 4px; padding: 6px 14px 0; }
+.hb-story-seg {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  height: 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.hb-story-seg::before {
+  content: "";
+  flex: 1;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--hb-line-strong);
+  transition: background-color 0.3s ease;
+}
+.hb-story-seg-done::before { background: var(--hb-ink); }
+.hb-story-seg:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 1px; border-radius: 4px; }
+
+/* The stage. The slides lie on each other in a stack that stays where it is, while the row under it scrolls and stops
+   (one empty pane per slide). Story.tsx hands each slide --hb-story-shown as the row moves: 1 when the row is on it, 0
+   from half-way to its neighbour, so one slide is gone before the next comes. */
+.hb-story-track {
+  display: grid;
+  grid-template-columns: repeat(var(--hb-story-count), 100%);
+  grid-template-rows: 100%;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  outline: none;
+}
+.hb-story-card[data-shape="tall"] > .hb-story-track { aspect-ratio: 4 / 5; }
+.hb-story-track::-webkit-scrollbar { display: none; }
+.hb-story-track:focus-visible { box-shadow: inset 0 0 0 2px var(--hb-accent); }
+.hb-story-showing .hb-story-track:focus-visible { box-shadow: none; }
+.hb-story-pane { grid-row: 1; scroll-snap-align: center; scroll-snap-stop: always; }
+.hb-story-stack {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  display: grid;
+  grid-template: 100% / 100%;
+  width: calc(100% / var(--hb-story-count));
+  height: 100%;
+  min-width: 0;
+}
+.hb-story-slide { position: relative; grid-area: 1 / 1; min-width: 0; min-height: 0; overflow: hidden; opacity: var(--hb-story-shown, 0); }
+.hb-story-slide[data-on="true"] { z-index: 1; }
+
+/* --- What is on a slide ------------------------------------------------------------------------------------------- */
+.hb-story-body {
+  --hb-story-tight: 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* The foot of the slide is its footer's: what scrolls stops above it. */
+  height: calc(100% - 44 * var(--hb-story-u));
+  padding: calc(46 * var(--hb-story-u)) calc(60 * var(--hb-story-u)) calc(6 * var(--hb-story-u));
+  overflow-x: hidden;
+  overflow-y: auto;
+  /* A slide scrolled to its end does not pull the page behind it. */
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+}
+.hb-story-slide[data-dense="true"] .hb-story-body {
+  --hb-story-tight: 0.84;
+  padding-block: calc(32 * var(--hb-story-u)) calc(4 * var(--hb-story-u));
+}
+.hb-story-title, :is(.hb-blocks, .hb-tag) h3.hb-story-title {
+  margin: 0;
+  max-width: 100%;
+  font-family: var(--hb-story-face, inherit);
+  font-size: calc(var(--hb-story-title, 34) * var(--hb-story-tight) * var(--hb-story-u));
+  line-height: 1.14;
+  font-weight: var(--hb-story-weight, 680);
+  letter-spacing: var(--hb-story-track-in, -0.025em);
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  color: var(--hb-ink);
+}
+.hb-story-text, :is(.hb-blocks, .hb-tag) p.hb-story-text {
+  margin: calc(10 * var(--hb-story-tight) * var(--hb-story-u)) 0 0;
+  max-width: 46ch;
+  font-family: var(--hb-story-text-face, inherit);
+  font-size: calc(var(--hb-story-words, 19) * var(--hb-story-tight) * var(--hb-story-u));
+  line-height: 1.42;
+  text-wrap: pretty;
+  color: var(--hb-ink-2);
+}
+.hb-story-foot { margin-top: calc(24 * var(--hb-story-tight) * var(--hb-story-u)); }
+.hb-story-foot > .hb-pill { min-height: 32px; padding: 0 calc(16 * var(--hb-story-u)); font-size: max(12.5px, calc(15 * var(--hb-story-u))); }
+.hb-story-footer {
+  position: absolute;
+  right: calc(60 * var(--hb-story-u));
+  bottom: calc(18 * var(--hb-story-u));
+  left: calc(60 * var(--hb-story-u));
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: max(10px, calc(11.5 * var(--hb-story-u)));
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  color: var(--hb-muted);
+}
+.hb-story-footer > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* A slide still too full scrolls: its last lines fade, so it shows there is more. */
+.hb-story-slide[data-scrolls="true"]::after { content: ""; position: absolute; right: 0; bottom: calc(44 * var(--hb-story-u)); left: 0; height: calc(28 * var(--hb-story-u)); background: linear-gradient(transparent, var(--hb-story-paper, var(--hb-surface))); pointer-events: none; }
+
+/* title, section, statement: words alone, on the left, in the middle of the height. (A title slide has no footer.) */
+.hb-story-slide[data-layout="title"] .hb-story-body { height: 100%; padding-bottom: calc(46 * var(--hb-story-u)); }
+.hb-story-slide:is([data-layout="title"], [data-layout="section"], [data-layout="statement"]) .hb-story-body { justify-content: safe center; }
+.hb-story-slide[data-layout="title"] { --hb-story-title: 68; --hb-story-words: 25; --hb-story-weight: 720; }
+.hb-story-slide[data-layout="title"] .hb-story-title { line-height: 1.04; max-width: 15ch; }
+.hb-story-slide[data-layout="title"] .hb-story-text { margin-top: calc(18 * var(--hb-story-u)); max-width: 36ch; text-wrap: balance; }
+/* The closing slide is a little quieter than the opening one. */
+.hb-story-slide[data-layout="title"]:last-child:not(:first-child) { --hb-story-title: 52; --hb-story-words: 22; }
+.hb-story-slide[data-layout="title"]:last-child:not(:first-child) .hb-story-title { max-width: 20ch; }
+.hb-story-slide[data-layout="section"] { --hb-story-title: 52; }
+.hb-story-slide[data-layout="statement"] { --hb-story-title: 48; --hb-story-words: 22; }
+.hb-story-slide[data-layout="statement"] .hb-story-title { max-width: 21ch; }
+.hb-story-slide[data-layout="statement"] .hb-story-text { margin-top: calc(18 * var(--hb-story-u)); }
+.hb-story-words-rule { display: block; width: calc(64 * var(--hb-story-u)); height: max(3px, calc(4 * var(--hb-story-u))); margin-bottom: calc(26 * var(--hb-story-u)); background: var(--hb-accent); transform-origin: left; }
+.hb-story-by, :is(.hb-blocks, .hb-tag) p.hb-story-by { margin: calc(34 * var(--hb-story-u)) 0 0; font-size: max(11px, calc(15 * var(--hb-story-u))); line-height: 1.4; color: var(--hb-muted); }
+.hb-story-section { display: block; margin-bottom: calc(12 * var(--hb-story-u)); font-size: calc(16 * var(--hb-story-u)); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--hb-accent-ink); }
+
+/* number: one figure as large as the slide allows; what it is above it, what it means at the foot. */
+.hb-story-slide[data-layout="number"] { --hb-story-title: 25; --hb-story-words: 19; }
+.hb-story-slide[data-layout="number"] .hb-story-title { color: var(--hb-accent-ink); }
+.hb-story-slide[data-layout="number"] .hb-story-text { max-width: 60ch; }
+.hb-story-figure { flex: 1; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.hb-story-figure-number {
+  font-family: var(--hb-story-face, inherit);
+  font-size: calc(var(--hb-story-size, 100) * var(--hb-story-tight) * var(--hb-story-u));
+  line-height: 1.05;
+  font-weight: var(--hb-story-weight, 700);
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+  color: var(--hb-ink);
+}
+.hb-story-figure-rule { width: calc(56 * var(--hb-story-u)); height: max(3px, calc(4 * var(--hb-story-u))); margin-top: calc(14 * var(--hb-story-u)); background: var(--hb-accent); transform-origin: left; }
+.hb-story-figure-label { font-family: var(--hb-story-text-face, inherit); margin-top: calc(16 * var(--hb-story-u)); font-size: calc(24 * var(--hb-story-tight) * var(--hb-story-u)); line-height: 1.35; color: var(--hb-ink-2); }
+
+/* points: one under another, each marked with a short dash; what explains a point is under it, quieter. */
+.hb-story-points, :is(.hb-blocks, .hb-tag) ul.hb-story-points {
+  --hb-story-point: 27;
+  display: flex;
+  flex-direction: column;
+  gap: calc(20 * var(--hb-story-tight) * var(--hb-story-u));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hb-story-points[data-many="true"], :is(.hb-blocks, .hb-tag) ul.hb-story-points[data-many="true"] { --hb-story-point: 22; gap: calc(14 * var(--hb-story-tight) * var(--hb-story-u)); }
+.hb-story-slide[data-layout="points"] .hb-story-points { flex: 1; justify-content: center; padding-top: calc(16 * var(--hb-story-u)); }
+.hb-story-point, :is(.hb-blocks, .hb-tag) li.hb-story-point {
+  position: relative;
+  font-family: var(--hb-story-text-face, inherit);
+  margin: 0;
+  padding: 0 0 0 calc(32 * var(--hb-story-u));
+  font-size: calc(var(--hb-story-point) * var(--hb-story-tight) * var(--hb-story-u));
+  line-height: 1.28;
+  color: var(--hb-ink);
+}
+.hb-story-point::marker { content: ""; }
+.hb-story-point::before {
+  content: "";
+  position: absolute;
+  top: calc(0.64em - 1.5px);
+  left: 0;
+  width: calc(15 * var(--hb-story-u));
+  height: max(2px, calc(3 * var(--hb-story-u)));
+  background: var(--hb-accent);
+}
+.hb-story-point-head { display: block; }
+.hb-story-point-detail { display: block; margin-top: 0.2em; font-size: 0.68em; line-height: 1.4; color: var(--hb-muted); }
+.hb-story-point > span { transition: opacity 0.26s var(--hb-ease-out), transform 0.26s var(--hb-ease-out); }
+/* A point that waits shows its dash, so the room sees how many are to come. */
+.hb-story-point[data-out="false"]::before { opacity: 0.3; }
+.hb-story-point[data-out="false"] > span { opacity: 0; transform: translateY(calc(8 * var(--hb-story-u))); transition-duration: 0.12s; }
+
+/* visual and compare: the words, then what the slide shows. Beside each other, the words take a little over a third. */
+.hb-story-blocks { flex: 1; display: flex; flex-direction: column; justify-content: safe center; gap: calc(16 * var(--hb-story-u)); min-width: 0; min-height: 0; margin-top: calc(18 * var(--hb-story-tight) * var(--hb-story-u)); }
+.hb-story-block { min-width: 0; font-size: calc(14 * var(--hb-px, 1px)); }
+.hb-story-card:not([data-shape="tall"]) .hb-story-slide[data-beside="true"] .hb-story-body { flex-direction: row; align-items: center; gap: calc(44 * var(--hb-story-u)); }
+.hb-story-card:not([data-shape="tall"]) .hb-story-slide[data-beside="true"] .hb-story-words { flex: 0 0 36%; min-width: 0; }
+.hb-story-card:not([data-shape="tall"]) .hb-story-slide[data-beside="true"] .hb-story-blocks { align-self: stretch; margin-top: 0; }
+/* A film is what the slide is for: it takes a little more. */
+.hb-story-card:not([data-shape="tall"]) .hb-story-slide[data-beside="true"]:has(.hb-motion) .hb-story-words { flex-basis: 30%; }
+/* A video too, and it is as large as the room it stands in allows, whichever way it is shaped: the block takes the whole
+   room, and the video is measured from it (cqw, cqh), less the lines under it. */
+.hb-story-card:not([data-shape="tall"]) .hb-story-slide[data-beside="true"]:has(.hb-video) .hb-story-words { flex-basis: 30%; }
+.hb-story-card:not([data-shape="tall"]) .hb-story-block[data-kind="video"] { flex: 1 1 0; align-self: stretch; min-height: calc(230 * var(--hb-story-u)); container-type: size; }
+.hb-story-card:not([data-shape="tall"]) .hb-story-block[data-kind="video"] .hb-video {
+  --hb-video-wide: min(100cqw, calc((100cqh - var(--hb-video-lines) * 20 * var(--hb-px, 1px) - 12px) * var(--hb-video-ratio)));
+  height: 100%;
+  justify-content: center;
+}
+/* A low block (a row of boxes, a bar) sits a little above the middle, nearer its words. */
+.hb-story-card:not([data-shape="tall"]) .hb-story-slide[data-beside="false"] .hb-story-blocks:has(> :is([data-kind="flow"], [data-kind="progress"], [data-kind="kpis"]):only-child) { padding-bottom: calc(56 * var(--hb-story-u)); }
+.hb-story-slide[data-beside="true"] .hb-story-points { --hb-story-point: 20; gap: calc(14 * var(--hb-story-tight) * var(--hb-story-u)); margin-top: calc(20 * var(--hb-story-u)); }
+.hb-story-card:not([data-shape="tall"]) .hb-story-slide[data-layout="compare"] .hb-story-blocks { flex-direction: row; align-items: center; justify-content: center; gap: calc(32 * var(--hb-story-u)); }
+.hb-story-slide[data-layout="compare"] .hb-story-block { flex: 1 1 0; }
+
+/* The slide has the title; one a block brings is a quiet label over it. */
+.hb-story-block :is(.hb-card-title, .hb-list-heading) { font-size: calc(12.5 * var(--hb-px, 1px)); font-weight: 600; letter-spacing: 0; color: var(--hb-muted); }
+/* A block on a slide has the slide for its ground: drawings lose their card, tiles and tables keep theirs. */
+.hb-story-block > .hb-chart, .hb-story-block > .hb-info-corner > .hb-chart,
+.hb-story-block > :is(.hb-motion, .hb-flow, .hb-drawing, .hb-timeline) { max-width: none; padding: 0; border: 0; background: none; box-shadow: none; }
+.hb-story-block .hb-kpis { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: calc(14 * var(--hb-story-u)); }
+.hb-story-block .hb-kpi { padding: calc(18 * var(--hb-story-u)) calc(18 * var(--hb-story-u)); }
+.hb-story-block .hb-table-card { width: 100%; }
+.hb-story-block .hb-table { width: 100%; min-width: 0; }
+.hb-story-block .hb-table :is(td:not(.hb-num), th, th button) { min-width: 0; white-space: normal; }
+.hb-story-card[data-shape="tall"] .hb-story-block .hb-table { font-size: calc(12 * var(--hb-px, 1px)); }
+.hb-story-card[data-shape="tall"] .hb-story-block .hb-table :is(td, th) { min-width: 0; padding-inline: 6px; white-space: normal; overflow-wrap: break-word; }
+.hb-story-block .hb-table-caption { white-space: normal; }
+/* A column's name may take two lines; its button grows with it. */
+.hb-story-block .hb-table th button { height: auto; min-height: 34px; padding-block: 6px; line-height: 1.3; text-align: left; }
+.hb-story-card[data-shape="tall"] .hb-story-block .hb-table th button { padding-inline: 0; }
+.hb-story-block .hb-table :is(td, th) { height: calc(34 * var(--hb-px, 1px)); }
+.hb-story-card:not([data-shape="tall"]) .hb-story-slide[data-dense="true"] .hb-story-block .hb-table :is(td, th) { height: calc(27 * var(--hb-px, 1px)); padding-block: 3px; }
+.hb-story-card:not([data-shape="tall"]) .hb-story-slide[data-dense="true"] .hb-story-block .hb-table th button { min-height: 0; padding-block: 3px; }
+.hb-story-block .hb-table-scroll { max-height: none; }
+/* A calculator with a chart: what is set on the left, what comes of it on the right. */
+.hb-story-card:not([data-shape="tall"]) .hb-story-block > .hb-calc:has(> .hb-chart) { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: calc(36 * var(--hb-story-u)); align-items: center; max-width: none; padding: 0; border: 0; background: none; box-shadow: none; }
+.hb-story-card:not([data-shape="tall"]) .hb-story-block > .hb-calc:has(> .hb-chart) > * { grid-column: 1; }
+.hb-story-card:not([data-shape="tall"]) .hb-story-block > .hb-calc:has(> .hb-chart) > .hb-chart { grid-column: 2; grid-row: 1 / span 12; margin: 0; padding: 0; border: 0; }
+/* A ring takes a little under half its place, so the names beside it keep their words whole. */
+.hb-story-card:not([data-shape="tall"]) .hb-story-block .hb-pie-svg { width: 44%; height: auto; }
+/* A long timeline runs on in a second column. */
+.hb-story-card:not([data-shape="tall"]) .hb-story-block:is([data-timeline="two"], [data-timeline="crowded"], [data-timeline="packed"]) > .hb-timeline { display: block; columns: 2; column-gap: calc(40 * var(--hb-story-u)); }
+.hb-story-card:not([data-shape="tall"]) .hb-story-block[data-timeline="packed"] > .hb-timeline { columns: 3; column-gap: calc(24 * var(--hb-story-u)); }
+.hb-story-block .hb-timeline .hb-stop { break-inside: avoid; }
+.hb-story-block .hb-timeline-group { display: block; }
+.hb-story-block .hb-timeline:has(.hb-timeline-group ~ .hb-timeline-group) .hb-timeline-group { break-inside: avoid; }
+.hb-story-block .hb-timeline > .hb-card-title { margin-bottom: calc(8 * var(--hb-px, 1px)); }
+.hb-story-block:is([data-timeline="crowded"], [data-timeline="packed"]) .hb-stop-note { display: none; }
+.hb-story-block[data-timeline="packed"] .hb-stop-place { display: none; }
+.hb-story-card:not([data-shape="tall"]) .hb-story-block[data-timeline="packed"] .hb-stop { grid-template-columns: calc(48 * var(--hb-px, 1px)) 22px 1fr; }
+.hb-story-block .hb-timeline-group > .hb-chip { display: inline-block; break-after: avoid; }
+.hb-story-block .hb-timeline-group + .hb-timeline-group { margin-top: calc(10 * var(--hb-px, 1px)); }
+.hb-story-block .hb-stop { grid-template-columns: calc(74 * var(--hb-px, 1px)) 22px 1fr; }
+.hb-story-block .hb-stop-time { overflow-wrap: normal; }
+/* A flow's boxes have the slide's height to breathe in, and what they hold keeps inside them. */
+.hb-story-card:not([data-shape="tall"]) .hb-story-block .hb-flow-node { min-height: calc(128 * var(--hb-story-u)); gap: calc(10 * var(--hb-story-u)); padding: calc(14 * var(--hb-story-u)) calc(10 * var(--hb-story-u)); }
+.hb-story-block .hb-flow-chip { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; font-family: inherit; }
+/* What opens a box is offered to the pointer, not shown to a room. */
+.hb-story-block .hb-flow-node:not(:hover, :focus-visible, [aria-expanded="true"]) .hb-flow-more { opacity: 0; }
+.hb-story-block .hb-flow-icon { width: calc(26 * var(--hb-px, 1px)); height: calc(26 * var(--hb-px, 1px)); }
+.hb-story-block .hb-flow-icon svg { width: 62%; height: 62%; }
+/* One tile alone is the slide's one number: no tile, the figure as large as on a number slide. */
+.hb-story-block .hb-kpis:has(> .hb-kpi:only-child) .hb-kpi { gap: calc(6 * var(--hb-story-u)); padding: 0; border: 0; background: none; }
+.hb-story-block .hb-kpi:only-child .hb-kpi-label { font-size: calc(22 * var(--hb-story-u)); }
+.hb-story-block .hb-kpi:only-child .hb-kpi-value:not(.hb-kpi-value-text, .hb-kpi-value-empty) { font-size: calc(112 * var(--hb-story-u)); line-height: 1.05; letter-spacing: -0.04em; font-family: var(--hb-story-face, inherit); }
+.hb-story-block .hb-kpi:only-child .hb-kpi-change { font-size: calc(22 * var(--hb-story-u)); }
+.hb-story-block .hb-kpi:only-child .hb-kpi-spark { max-width: 44%; height: calc(80 * var(--hb-story-u)); margin-top: calc(14 * var(--hb-story-u)); }
+/* The words on a film's axes, a little larger (Motion.tsx, useLabelPx, keeps the same size). */
+.hb-story-block :is(.hb-motion-tick, .hb-motion-axis-name, .hb-motion-label, .hb-motion-total) { font-size: min(14px, calc(11 * var(--hb-px, 1px))); }
+.hb-story-card[data-shape="tall"] .hb-story-block .hb-kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.hb-story-card[data-shape="tall"] .hb-story-block .hb-kpis { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.hb-story-card[data-shape="tall"] .hb-story-block .hb-kpi { padding: 12px; }
+/* Flash cards two to a row on a phone, as on a book's page: one under another, five of them are taller than the slide. */
+.hb-story-card[data-shape="tall"] .hb-story-block .hb-flip-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.hb-story-card[data-shape="tall"] .hb-story-block .hb-flip-inner { min-height: 104px; }
+.hb-story-card[data-shape="tall"] .hb-story-block .hb-flip-face { padding: 8px 11px; gap: 3px; }
+.hb-story-card[data-shape="tall"] .hb-story-block .hb-flip-question { font-size: calc(13.5 * var(--hb-px, 1px)); line-height: 1.3; }
+.hb-story-card[data-shape="tall"] .hb-story-block .hb-flip-answer { font-size: calc(12.5 * var(--hb-px, 1px)); line-height: 1.35; }
+
+/* A phone held upright: one column, the type a little smaller. */
+.hb-story-card[data-shape="tall"] .hb-story-body { height: calc(100% - 38 * var(--hb-story-u)); padding: calc(26 * var(--hb-story-u)) calc(22 * var(--hb-story-u)) calc(4 * var(--hb-story-u)); }
+.hb-story-card[data-shape="tall"] .hb-story-footer { right: calc(22 * var(--hb-story-u)); left: calc(22 * var(--hb-story-u)); bottom: calc(14 * var(--hb-story-u)); }
+.hb-story-card[data-shape="tall"] .hb-story-slide { --hb-story-title: 26; --hb-story-words: 16; }
+.hb-story-card[data-shape="tall"] .hb-story-slide[data-layout="title"] { --hb-story-title: 42; --hb-story-words: 19; }
+.hb-story-card[data-shape="tall"] .hb-story-slide[data-layout="title"]:last-child:not(:first-child) { --hb-story-title: 36; --hb-story-words: 18; }
+.hb-story-card[data-shape="tall"] .hb-story-slide[data-layout="section"] { --hb-story-title: 36; }
+.hb-story-card[data-shape="tall"] .hb-story-slide[data-layout="statement"] { --hb-story-title: 32; --hb-story-words: 18; }
+.hb-story-card[data-shape="tall"] .hb-story-slide[data-layout="number"] { --hb-story-title: 21; --hb-story-words: 16; }
+.hb-story-card[data-shape="tall"] .hb-story-figure-label { font-size: calc(19 * var(--hb-story-u)); }
+.hb-story-card[data-shape="tall"] .hb-story-points { --hb-story-point: 20; gap: calc(16 * var(--hb-story-u)); }
+.hb-story-card[data-shape="tall"] .hb-story-points[data-many="true"] { --hb-story-point: 18; gap: calc(12 * var(--hb-story-u)); }
+/* With little on it, a phone's slide keeps its title and its words together, in the middle. */
+.hb-story-card[data-shape="tall"] .hb-story-slide:is([data-layout="number"], [data-layout="points"]) .hb-story-body { justify-content: safe center; }
+.hb-story-card[data-shape="tall"] .hb-story-slide[data-layout="points"] .hb-story-points { flex: none; padding-top: calc(26 * var(--hb-story-u)); }
+.hb-story-card[data-shape="tall"] .hb-story-figure { flex: none; padding-block: calc(30 * var(--hb-story-u)); }
+.hb-story-card[data-shape="tall"] .hb-story-point { padding-left: calc(24 * var(--hb-story-u)); }
+.hb-story-card[data-shape="tall"] .hb-story-point-detail { font-size: 0.8em; }
+
+/* --- How things arrive -------------------------------------------------------------------------------------------- */
+/* The slide itself: the one that leaves fades out, the one that comes fades in from the side it comes from (from
+   nowhere for a fade, from a little further off for a zoom). A swipe has already done this with the finger. */
+.hb-story-slide[data-arrival="forward"] { --hb-story-from: translateX(calc(24 * var(--hb-story-u))); }
+.hb-story-slide[data-arrival="back"] { --hb-story-from: translateX(calc(-24 * var(--hb-story-u))); }
+.hb-story-track[data-transition="fade"] .hb-story-slide { --hb-story-from: none; }
+.hb-story-track[data-transition="zoom"] .hb-story-slide:not([data-arrival="swipe"]) { --hb-story-from: scale(0.94); }
+.hb-story-slide[data-on="true"]:is([data-arrival="forward"], [data-arrival="back"], [data-arrival="jump"]) { animation: hb-story-enter 0.32s var(--hb-ease-out) 0.08s backwards; }
+@keyframes hb-story-enter { from { opacity: 0; transform: var(--hb-story-from, none); } }
+.hb-story-slide[data-leaving="true"] { animation: hb-story-leave 0.14s ease-out; }
+@keyframes hb-story-leave { from { opacity: 1; } to { opacity: 0; } }
+/* Going forward, what is on it follows: the title, its words, then what it shows. */
+.hb-story-slide[data-on="true"][data-arrival="forward"] .hb-story-title { animation: hb-story-arrive 0.42s var(--hb-ease-out) 0.14s backwards; }
+.hb-story-slide[data-on="true"][data-arrival="forward"] :is(.hb-story-text, .hb-story-by, .hb-story-section) { animation: hb-story-arrive 0.42s var(--hb-ease-out) 0.24s backwards; }
+.hb-story-slide[data-on="true"][data-arrival="forward"] :is(.hb-story-block, .hb-story-stage, .hb-story-foot) { animation: hb-story-arrive 0.48s var(--hb-ease-out) 0.32s backwards; }
+.hb-story-slide[data-on="true"][data-arrival="forward"] .hb-story-block + .hb-story-block { animation-delay: 0.44s; }
+.hb-story-slide[data-on="true"][data-arrival="forward"] :is(.hb-story-words-rule, .hb-story-figure-rule) { animation: hb-story-grow-in 0.6s var(--hb-ease-out) 0.3s backwards; }
+@keyframes hb-story-arrive { from { opacity: 0; transform: translateY(calc(14 * var(--hb-story-u))); } }
+@keyframes hb-story-grow-in { from { transform: scaleX(0); } }
+/* In a reply nothing waits behind a press: the points come by themselves. */
+.hb-story-slide[data-on="true"][data-arrival="forward"] .hb-story-points[data-steps="false"] .hb-story-point { animation: hb-story-arrive 0.42s var(--hb-ease-out) backwards; animation-delay: calc(0.32s + var(--hb-story-i, 0) * 0.11s); }
+/* A chart on a slide draws itself as its slide comes, not before: a line from its start, columns from the ground up,
+   rows from the left, a ring as it settles. */
+.hb-story-slide:not([data-on="true"]) .hb-chart-draw { animation: none; }
+.hb-story-slide[data-on="true"] .hb-chart-draw { animation-delay: 0.45s; }
+.hb-story-block .hb-chart-bar { transform-box: fill-box; transform-origin: 50% 100%; }
+.hb-story-slide[data-on="true"][data-arrival="forward"] .hb-story-block .hb-chart-bar { animation: hb-story-up 0.7s var(--hb-ease-out) 0.45s backwards; }
+@keyframes hb-story-up { from { transform: scaleY(0); } }
+.hb-story-slide[data-on="true"][data-arrival="forward"] .hb-story-block .hb-hbar-bar { transform-origin: left; animation: hb-story-grow-in 0.7s var(--hb-ease-out) 0.45s backwards; }
+.hb-story-slide[data-on="true"][data-arrival="forward"] .hb-story-block .hb-pie-svg { animation: hb-story-settle 0.6s var(--hb-ease-out) 0.4s backwards; }
+@keyframes hb-story-settle { from { opacity: 0; transform: scale(0.86); } }
+
+/* While a story plays, the rows of a list on the slide arrive one at a time, as points do: each a little after the one
+   before (a list's heading, when it has one, is its first child and simply takes the first turn). Rows past the tenth
+   arrive with the tenth. The slide waits for them: show.ts (rowsArriveMs) keeps the same times. */
+.hb-story[data-playing="true"] .hb-story-slide[data-on="true"] .hb-list > * {
+  animation: hb-story-arrive 0.45s var(--hb-ease-out) backwards;
+  animation-delay: calc(0.3s + var(--hb-story-turn, 9) * 0.35s);
+}
+.hb-story .hb-list > :nth-child(1) { --hb-story-turn: 0; }
+.hb-story .hb-list > :nth-child(2) { --hb-story-turn: 1; }
+.hb-story .hb-list > :nth-child(3) { --hb-story-turn: 2; }
+.hb-story .hb-list > :nth-child(4) { --hb-story-turn: 3; }
+.hb-story .hb-list > :nth-child(5) { --hb-story-turn: 4; }
+.hb-story .hb-list > :nth-child(6) { --hb-story-turn: 5; }
+.hb-story .hb-list > :nth-child(7) { --hb-story-turn: 6; }
+.hb-story .hb-list > :nth-child(8) { --hb-story-turn: 7; }
+.hb-story .hb-list > :nth-child(9) { --hb-story-turn: 8; }
+
+/* --- Under the slides: where you are, the theme, "Present", and two arrows for a mouse (a finger swipes) ------------ */
+.hb-story-nav { display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 8px 12px 10px; border-top: 1px solid var(--hb-line); }
+.hb-story-showing .hb-story-nav { border-top-color: transparent; }
+.hb-story-count { margin-right: auto; font-size: calc(12 * var(--hb-px, 1px)); color: var(--hb-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hb-story-arrow {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: var(--hb-well);
+  color: var(--hb-ink);
+  cursor: pointer;
+}
+.hb-story-arrow:hover { background: var(--hb-line-strong); }
+.hb-story-arrow:disabled { opacity: 0.35; cursor: default; background: var(--hb-well); }
+.hb-story :is(.hb-story-arrow, .hb-story-present, .hb-story-theme):focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; }
+@media (hover: hover) {
+  .hb-story-arrow { display: inline-flex; }
+}
+/* "Theme" and "Present", and "Play" on the full screen: words with a thin line round them. */
+.hb-story-present {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--hb-line-strong);
+  border-radius: 16px;
+  background: none;
+  color: var(--hb-ink-2);
+  font: inherit;
+  font-size: calc(12.5 * var(--hb-px, 1px));
+  font-weight: 550;
+  cursor: pointer;
+}
+.hb-story-present:hover, .hb-story-present[aria-expanded="true"] { background: var(--hb-well); color: var(--hb-ink); }
+
+/* --- Shown full screen, as a presentation --------------------------------------------------------------------------
+   A <dialog> opened as a modal: it lies over everything on the page, and Escape closes it. The screen round a slide is
+   the slide's own colour, so there are no bars beside it. */
+.hb-story-show {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* The screen as it is now: on a phone, without the part a browser's own bars cover. */
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: var(--hb-story-ground, Canvas);
+  color: var(--hb-ink);
+}
+.hb-story-show:focus { outline: none; }
+.hb-story-show::backdrop { background: rgba(0, 0, 0, 0.5); }
+.hb-story-showing { height: 100%; background: var(--hb-story-paper, var(--hb-story-ground, Canvas)); transition: background-color 0.28s ease; }
+.hb-story-showing > .hb-story-card {
+  flex: 1;
+  min-height: 0;
+  max-width: none;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+.hb-story-showing .hb-story-progress { align-items: center; gap: 5px; height: 40px; padding: 0 16px; }
+.hb-story-showing .hb-story-close { display: inline-flex; flex: 0 0 auto; margin-left: 8px; }
+/* The slide is as large as a 16:9 one can be, and the line on top and the buttons lie over its edges. They go while
+   nobody uses them (data-idle), and the slide's own foot shows in their place. */
+.hb-story-showing .hb-story-track { flex: 0 1 auto; width: min(100%, calc(100dvh * 16 / 9)); min-height: 0; margin: auto; }
+.hb-story-showing > .hb-story-card:not([data-shape="tall"]) > :is(.hb-story-progress, .hb-story-nav) { position: absolute; right: env(safe-area-inset-right, 0px); left: env(safe-area-inset-left, 0px); z-index: 2; transition: opacity 0.3s ease; }
+.hb-story-showing > .hb-story-card:not([data-shape="tall"]) > .hb-story-progress { top: env(safe-area-inset-top, 0px); }
+.hb-story-showing > .hb-story-card:not([data-shape="tall"]) > .hb-story-nav { bottom: env(safe-area-inset-bottom, 0px); }
+.hb-story-showing > .hb-story-card:not([data-shape="tall"]) .hb-story-footer { opacity: 0; transition: opacity 0.3s ease; }
+.hb-story-showing[data-idle="true"] > .hb-story-card:not([data-shape="tall"]) .hb-story-footer { opacity: 1; }
+.hb-story-showing[data-idle="true"] > .hb-story-card:not([data-shape="tall"]) > :is(.hb-story-progress, .hb-story-nav):not(:has(:focus-visible, [aria-expanded="true"])) { opacity: 0; pointer-events: none; }
+.hb-story-showing[data-idle="true"] { cursor: none; }
+/* The closing slide's button talks to the chat, which nobody sees now: it stays on the card. */
+.hb-story-showing .hb-story-foot { display: none; }
+.hb-story-showing > .hb-story-card[data-shape="tall"] > .hb-story-track { flex: 1; width: 100%; aspect-ratio: auto; margin: 0; }
+.hb-story-showing .hb-story-nav { padding: 8px 16px 10px; border-top: 0; }
+.hb-story-showing .hb-story-arrow { display: inline-flex; }
+/* Playing: the piece of the slide shown fills as its time runs (Story.tsx gives the time). */
+.hb-story-seg-filling::before {
+  background: linear-gradient(to right, var(--hb-ink) 50%, var(--hb-line-strong) 50%) 100% 0 / 200% 100%;
+  animation: hb-story-fill var(--hb-story-stay, 6000ms) linear both;
+}
+@keyframes hb-story-fill { to { background-position: 0 0; } }
+
+.hb-story-count-up { font-variant-numeric: tabular-nums; }
+/* Words for a screen reader only: where the story is now. */
+.hb-story-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@keyframes hb-story-in { to { opacity: 1; } }
+@keyframes hb-story-grow { to { transform: scaleX(1); } }
+
+/* --- One small picture (bars, a line, a flow of stops, a photo) ----------------------------------------------------- */
+.hb-story-stage { --hb-px: calc(1.35 * var(--hb-story-u)); position: relative; display: flex; align-items: center; justify-content: center; width: 100%; min-width: 0; }
+.hb-story-stage[data-kind="flow"] { --hb-px: calc(1.8 * var(--hb-story-u)); }
+.hb-story-card[data-shape="tall"] .hb-story-stage { --hb-px: calc(1.1 * var(--hb-story-u)); }
+/* A photo runs to the slide's own edge. */
+.hb-story-stage[data-kind="photo"] { flex: 1; min-height: 220px; border-radius: calc(8 * var(--hb-story-u)); overflow: hidden; }
+
+/* ---------- bars: each grows from the left, one after another ---------- */
+.hb-story-bars { display: flex; flex-direction: column; gap: calc(14 * var(--hb-px, 1px)); width: 100%; }
+/* Few bars: the words above, the bar under them. */
+.hb-story-bar-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 12px; row-gap: 6px; }
+.hb-story-bar-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(13 * var(--hb-px, 1px)); color: var(--hb-ink-2); }
+.hb-story-bar-value { font-size: calc(16 * var(--hb-px, 1px)); font-weight: 650; letter-spacing: -0.01em; color: var(--hb-ink); }
+.hb-story-bar-room { grid-column: 1 / -1; height: calc(12 * var(--hb-px, 1px)); border-radius: 6px; background: var(--hb-line); overflow: hidden; }
+.hb-story-bar { display: block; height: 100%; min-width: 0; border-radius: 5px; background: var(--hb-accent); transform: scaleX(0); transform-origin: left; }
+.hb-story-bar-quiet .hb-story-bar { background: var(--hb-muted); }
+.hb-story-bar-quiet .hb-story-bar-value { color: var(--hb-ink-2); font-weight: 600; }
+.hb-story-slide[data-on="true"] .hb-story-bar { animation: hb-story-grow 0.9s var(--hb-ease-out) both; animation-delay: calc(0.2s + var(--hb-story-i, 0) * 0.15s); }
+/* More bars: one tight row each (label, bar, value), so six still fit. */
+.hb-story-bars-tight { gap: calc(10 * var(--hb-px, 1px)); }
+.hb-story-bars-tight .hb-story-bar-row { grid-template-columns: minmax(0, 34%) minmax(0, 1fr) auto; align-items: center; }
+.hb-story-bars-tight .hb-story-bar-label { font-size: calc(12.5 * var(--hb-px, 1px)); }
+.hb-story-bars-tight .hb-story-bar-value { order: 3; min-width: calc(var(--hb-story-value-ch, 4) * 1ch); text-align: right; font-size: calc(12.5 * var(--hb-px, 1px)); }
+.hb-story-bars-tight .hb-story-bar-room { grid-column: auto; order: 2; height: calc(9 * var(--hb-px, 1px)); }
+
+/* ---------- line: it draws itself; a marked point lands as the line reaches it ---------- */
+.hb-story-line { display: block; width: 100%; height: 100%; }
+.hb-story-line-axis { stroke: var(--hb-line-strong); stroke-width: 1.5; stroke-linecap: round; }
+.hb-story-line-path { fill: none; stroke: var(--hb-ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.hb-story-line-area { fill: var(--hb-accent-soft); opacity: 0; }
+.hb-story-line-landing { opacity: 0; }
+.hb-story-line-end { fill: var(--hb-ink); }
+.hb-story-line-mark { fill: var(--hb-accent); stroke: var(--hb-surface); stroke-width: 2; }
+.hb-story-line-drop { stroke: var(--hb-accent); stroke-width: 1.5; stroke-dasharray: 2 4; stroke-linecap: round; opacity: 0.7; }
+.hb-story-line-value { font-size: 11.5px; font-weight: 650; fill: var(--hb-ink); font-variant-numeric: tabular-nums; }
+.hb-story-line-value-marked { fill: var(--hb-accent-ink); }
+.hb-story-line-tick { font-size: 11px; fill: var(--hb-muted); }
+.hb-story-line-tick-marked { fill: var(--hb-accent-ink); font-weight: 600; }
+/* 1.6s to draw, 0.2s after the slide arrives: Story.tsx times the landings with the same two numbers. */
+.hb-story-slide[data-on="true"] .hb-story-line-path { animation: hb-story-draw 1.6s linear 0.2s both; }
+@keyframes hb-story-draw { to { stroke-dashoffset: 0; } }
+.hb-story-slide[data-on="true"] .hb-story-line-landing { animation: hb-story-in 0.35s ease both; }
+.hb-story-slide[data-on="true"] .hb-story-line-area { animation: hb-story-in 0.9s ease 1.5s both; }
+
+/* ---------- flow: stops light one after another as a dot travels along them ---------- */
+.hb-story-flow { position: relative; display: flex; align-items: flex-start; width: 100%; padding: 0 6px; }
+.hb-story-stop { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.hb-story-node {
+  /* (Above the travelling dot, which passes under each stop and comes out the other side.) */
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(42 * var(--hb-px, 1px));
+  height: calc(42 * var(--hb-px, 1px));
+  border-radius: 50%;
+  border: 1.5px solid var(--hb-line-strong);
+  /* (The page colour under the card's wash, so the rail does not show through a stop.) */
+  background: linear-gradient(var(--hb-card), var(--hb-card)), var(--hb-surface);
+  color: var(--hb-muted);
+  font-size: calc(14 * var(--hb-px, 1px));
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.hb-story-stop-label { max-width: 100%; padding: 0 3px; font-size: calc(12 * var(--hb-px, 1px)); line-height: 1.25; text-align: center; color: var(--hb-ink-2); overflow-wrap: anywhere; }
+/* The rail runs from the first stop's middle to the last one's: half a stop in from each side. */
+.hb-story-flow-rail, .hb-story-flow-dot { position: absolute; top: calc(21 * var(--hb-px, 1px)); }
+.hb-story-flow-rail {
+  left: calc(6px + (100% - 12px) / var(--hb-story-n) / 2);
+  right: calc(6px + (100% - 12px) / var(--hb-story-n) / 2);
+  height: 1.5px;
+  margin-top: -0.75px;
+  background: var(--hb-line-strong);
+}
+.hb-story-flow-dot {
+  left: calc(6px + (100% - 12px) / var(--hb-story-n) / 2);
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 4px;
+  background: var(--hb-accent);
+  opacity: 0;
+  z-index: 1;
+}
+/* The dot sets off 0.3s after the slide arrives and takes 0.7s from one stop to the next; a stop lights as the dot
+   gets to it. (Duration and delay are written out: in the shorthand a lone time is the duration.) */
+.hb-story-slide[data-on="true"] .hb-story-flow-dot {
+  animation-name: hb-story-travel;
+  animation-timing-function: linear;
+  animation-duration: calc((var(--hb-story-n) - 1) * 0.7s + 0.8s);
+  animation-delay: 0.3s;
+  animation-fill-mode: backwards;
+}
+@keyframes hb-story-travel {
+  0% { left: calc(6px + (100% - 12px) / var(--hb-story-n) / 2); opacity: 0; }
+  6% { opacity: 1; }
+  72% { left: calc(100% - 6px - (100% - 12px) / var(--hb-story-n) / 2); opacity: 1; }
+  88% { left: calc(100% - 6px - (100% - 12px) / var(--hb-story-n) / 2); opacity: 0; }
+  100% { left: calc(100% - 6px - (100% - 12px) / var(--hb-story-n) / 2); opacity: 0; }
+}
+.hb-story-slide[data-on="true"] .hb-story-node {
+  animation: hb-story-light 0.35s ease both;
+  animation-delay: calc(0.3s + var(--hb-story-i, 0) * ((var(--hb-story-n) - 1) * 0.7s + 0.8s) * 0.72 / (var(--hb-story-n) - 1));
+}
+@keyframes hb-story-light { to { border-color: var(--hb-accent); color: var(--hb-accent-ink); } }
+
+/* ---------- photo: it fills the stage and drifts closer, very slowly ---------- */
+.hb-story-photo { position: absolute; inset: 0; margin: 0; }
+.hb-story-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hb-story-slide[data-on="true"] .hb-story-photo img { animation: hb-story-drift 7s ease-out both; }
+@keyframes hb-story-drift { from { transform: scale(1); } to { transform: scale(1.07); } }
+.hb-story-photo figcaption {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  max-width: calc(100% - 16px);
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: calc(11.5 * var(--hb-px, 1px));
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hb-story-nophoto { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 20px; color: var(--hb-muted); font-size: calc(13 * var(--hb-px, 1px)); text-align: center; }
+
+/* ---------- icon: a line drawing above a slide's words, drawing itself ---------- */
+.hb-story-icon { display: block; margin-bottom: calc(22 * var(--hb-story-u)); color: var(--hb-accent-ink); }
+.hb-story-icon svg { display: block; width: calc(60 * var(--hb-story-u)); height: calc(60 * var(--hb-story-u)); }
+/* (No icon's stroke is longer than 160 of its own units, so a dash that long hides it whole.) */
+.hb-story-icon svg * { stroke-dasharray: 160; stroke-dashoffset: 160; }
+.hb-story-slide[data-on="true"] .hb-story-icon svg * { animation: hb-story-stroke 1.8s ease-out 0.15s both; }
+@keyframes hb-story-stroke { to { stroke-dashoffset: 0; } }
+
+/* Less motion asked for: every picture shows its last frame at once, slides change in one cut, nothing travels. */
+@media (prefers-reduced-motion: reduce) {
+  .hb-story-seg::before, .hb-story-card, .hb-story-showing, .hb-story-point { transition: none; }
+  .hb-story-point > span { transition: none; }
+  .hb-story-point[data-out="false"] > span { transform: none; }
+  .hb-story-slide, .hb-story-slide[data-on="true"] * { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; }
+  .hb-story-flow-dot { display: none; }
+}

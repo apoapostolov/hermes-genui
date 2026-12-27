@@ -43,6 +43,18 @@ describe("passVerticalWheel", () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
+  it("never moves the chat behind a layer over the page (a details sheet)", () => {
+    const { page, board } = chat();
+    // A sheet: a fixed layer inside the board, holding a sideways table, with nothing in it that scrolls down.
+    board.insertAdjacentHTML("beforeend", `<div id="layer"><div id="wide"><span id="word">x</span></div></div>`);
+    const $ = (id: string) => document.getElementById(id)!;
+    box($("layer"), {}, { position: "fixed" });
+    box($("wide"), { sw: 900, cw: 300 }, { overflowX: "auto", overflowY: "hidden" });
+    const event = wheel($("word"), { deltaY: 40, deltaX: 2 });
+    passVerticalWheel(event, board);
+    expect(page.scrollTop).toBe(0);
+  });
+
   it("leaves a sideways swipe to the strip", () => {
     const { page, board, photo } = chat();
     const event = wheel(photo, { deltaY: 3, deltaX: 30 });

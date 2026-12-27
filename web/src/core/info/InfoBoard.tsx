@@ -5,6 +5,8 @@
 //   a wide board: tap Kempty's ⓘ → open = {id: "timeline:0#groups.0.items.2", …, mode: "panel"}; no room for the
 //   panel beside it → showPeek → mode "peek"; tap the ⓘ again → open = null
 //   a narrow board: the same tap → mode "peek"; the board widens past 560px → mode "panel" (placed afresh)
+//   on a phone (core/phone.ts): the same tap → mode "sheet", whatever the board's width (InfoSheet.tsx); the phone
+//   turned on its side past 640px → mode "peek" or "panel" by the board's width, as above
 //   Kempty open, tap Sahastradhara's ⓘ → open = Sahastradhara (Kempty closes)
 //   a live update changes Kempty's details (or draws its ⓘ afresh) → open follows them (useInfo calls update)
 //   a live update reorders the rows → open stays with Kempty's ⓘ, not with whatever now holds its old place
@@ -17,16 +19,32 @@ import {
   type RefObject,
 } from "react";
 import type { Block } from "../../registry";
+import { usePhone } from "../phone";
+import { RenderCapabilities } from "../renderCapabilities";
 
 /** At this board width and above, details open as a panel beside the ⓘ (InfoPanel.tsx); below it, inline under
  *  the item. */
 export const INFO_WIDE_MIN = 560;
 
+/** What an item's own tap did before its details took the tap, drawn as the details' main button: it sends its
+ *  message (`run`) or puts it in the composer (`ask`). The label is the words on the button.
+ *    {label: "Book the Lonavala cottage", run: "Book the Lonavala cottage"} */
+export type InfoAct = { label: string; run?: string; ask?: string };
+
+/** An item's headline, said again at the top of a sheet (a sheet covers the item it belongs to): its figure, the
+ *  words under the figure, and its badge.   {value: "₹4,200", label: "per night", badge: "My pick", pick: true} */
+export type InfoSum = { value?: string; label?: string; badge?: string; pick?: boolean };
+
+/** How open details show: beside their ⓘ (a wide board), under their item (a narrow one), or as a sheet from the
+ *  bottom of the screen (a phone). */
+export type InfoMode = "panel" | "peek" | "sheet";
+
 /** The details open on a board: whose (`id`), what they hold, the ⓘ they belong to, and how they show. `opening`
  *  counts the board's openings (each tap that opens details is one more), so the panel is drawn afresh for new
  *  details only, never because their item moved (its id changes when its row is reordered). */
 export type OpenInfo = {
-  id: string; info: Block[]; title: string; meta?: string; anchor: HTMLElement; mode: "panel" | "peek"; opening: number;
+  id: string; info: Block[]; title: string; meta?: string; act?: InfoAct; sum?: InfoSum; anchor: HTMLElement;
+  mode: InfoMode; opening: number;
 };
 
 /** What an item says about its details: the open details without how they show. */
@@ -66,17 +84,30 @@ export function useInfoBoard(): InfoBoardValue {
   return useContext(InfoBoardContext) ?? NO_BOARD;
 }
 
+/** How details open on this board right now: a sheet on a phone (when the host allows one), else the panel on a wide
+ *  board and the peek on a narrow one.
+ *    modeFor(true, 380) → "sheet";  modeFor(false, 900) → "panel";  modeFor(false, 420) → "peek" */
+export function modeFor(sheet: boolean, width: number): InfoMode {
+  if (sheet) return "sheet";
+  return width >= INFO_WIDE_MIN ? "panel" : "peek";
+}
+
 /** Holds one board's open details. `boardRef` is the board's `.hb-blocks` root, measured for its width. */
 export function InfoBoard({ boardRef, children }: { boardRef: RefObject<HTMLElement | null>; children: ReactNode }) {
   const width = useBoardWidth(boardRef);
   const wide = width >= INFO_WIDE_MIN;
+  const phone = usePhone();
+  const { detailSheet } = useContext(RenderCapabilities);
+  const sheet = phone && detailSheet !== false;
+  const mode = modeFor(sheet, width);
   const [open, setOpen] = useState<OpenInfo | null>(null);
   const openings = useRef(0);
-  // A wide board tries the panel first (the panel falls back to showPeek when it finds no room); a narrow one peeks.
+  // A phone opens a sheet. A wide board tries the panel first (the panel falls back to showPeek when it finds no
+  // room); a narrow one peeks.
   const toggle = useCallback((o: ItemInfo) => {
     const opening = ++openings.current;
-    setOpen((cur) => (cur?.id === o.id ? null : { ...o, mode: wide ? "panel" : "peek", opening }));
-  }, [wide]);
+    setOpen((cur) => (cur?.id === o.id ? null : { ...o, mode, opening }));
+  }, [mode]);
   const close = useCallback(() => setOpen(null), []);
   const update = useCallback((o: ItemInfo, prev: HTMLElement | null | undefined) => {
     setOpen((cur) => (cur && isOpenFor(cur, o.id, o.anchor, prev) && !sameItem(cur, o)
@@ -85,12 +116,11 @@ export function InfoBoard({ boardRef, children }: { boardRef: RefObject<HTMLElem
   const showPeek = useCallback((id: string) => {
     setOpen((cur) => (cur && cur.id === id && cur.mode !== "peek" ? { ...cur, mode: "peek" } : cur));
   }, []);
-  // The board crossed 560px with details open: open them again the new way (a panel is placed afresh), before the
-  // board paints, so no panel is ever left where the old width put it.
+  // The board crossed 560px, or the window crossed a phone's width, with details open: open them again the new way
+  // (a panel is placed afresh), before the board paints, so no panel is ever left where the old width put it.
   useLayoutEffect(() => {
-    const mode = wide ? "panel" : "peek";
     setOpen((cur) => (cur && cur.mode !== mode ? { ...cur, mode } : cur));
-  }, [wide]);
+  }, [mode]);
   // Open details keep the ⓘ they were opened from. When an update takes that ⓘ off the page (its item was replaced
   // or removed), they close rather than show what is no longer on the board. Checked after every draw of the board,
   // and after a recheck: that draws the board again, which skips its unchanged children but runs this check (after
@@ -127,6 +157,7 @@ export function isOpenFor(
  *  builds its details afresh on every draw does not redraw the board each time. */
 function sameItem(a: ItemInfo, b: ItemInfo): boolean {
   return a.id === b.id && a.anchor === b.anchor && a.title === b.title && a.meta === b.meta
+    && JSON.stringify(a.act) === JSON.stringify(b.act) && JSON.stringify(a.sum) === JSON.stringify(b.sum)
     && (a.info === b.info || JSON.stringify(a.info) === JSON.stringify(b.info));
 }
 

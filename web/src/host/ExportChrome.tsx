@@ -91,6 +91,41 @@ export function cornerOf(block: Box, tag: Box): { left: number; top: number } {
   return { left: Math.max(left, 0), top: Math.max(top, 0) };
 }
 
+/** How far an item's ⓘ moves left so that the tag's corner stack does not cover it: a headline number's, a tile's, a
+ *  photo's or a card's sits in its own top-right corner, which for the item at the end of a board's first row is the
+ *  board's corner too. A block's own ⓘ (.hb-info-corner) keeps clear by itself (core/info/info.css), to the same edge.
+ *
+ *    mark 610..632 x 8..30, tag 0..640                      ->  34   (its right edge goes to 598, 42px from the tag's)
+ *    the same mark, already moved: 576..598, moved by 34    ->  34
+ *    mark 410..432 x 8..30, or 610..632 x 90..112           ->  0    (nothing there to keep clear of)
+ */
+export const MARK_END = 42;
+export function markShift(mark: Box, tag: Box, moved = 0): number {
+  const right = mark.right + moved;
+  const under = right > tag.right - MARK_END && mark.bottom > tag.top && mark.top < tag.top + GLOBAL_BAND - EXPORT_INSET;
+  return under ? Math.round(right - (tag.right - MARK_END)) : 0;
+}
+
+/** What an item's ⓘ stands in, for the blocks that make room for it when it moves: each has a rule that adds
+ *  --hb-info-shift to the ⓘ's place. Without that rule the ⓘ would stay where it is and be asked to move for ever. */
+const MARK_HOLDERS = [".hb-kpi-info", ".hb-tile-cell", ".hb-photo-info", ".hb-card-head", ".hb-list-open", ".hb-list-split",
+  ".hb-task-has", ".hb-checklist-row-info"].join(", ");
+
+/** Puts --hb-info-shift on the parent of each item's ⓘ that needs it. An expanded board has left the tag, and the tag's
+ *  buttons with it, so nothing moves there. */
+function clearMarks(board: HTMLElement, host: HTMLElement): void {
+  const tag = host.getBoundingClientRect();
+  const expanded = board.closest(".hb-board-overlay") !== null;
+  for (const mark of board.querySelectorAll<HTMLElement>(`:is(${MARK_HOLDERS}) > .hb-info-mark`)) {
+    const holder = mark.parentElement as HTMLElement;
+    const moved = parseFloat(holder.style.getPropertyValue("--hb-info-shift")) || 0;
+    const shift = expanded ? 0 : markShift(mark.getBoundingClientRect(), tag, moved);
+    if (shift === moved) continue;
+    if (shift) holder.style.setProperty("--hb-info-shift", `${shift}px`);
+    else holder.style.removeProperty("--hb-info-shift");
+  }
+}
+
 export function useExportChrome(args: {
   blocks: Block[]; stored: unknown;
   boardId: string | undefined; drawnVersion: number | null;
@@ -147,6 +182,7 @@ export function useExportChrome(args: {
       setUnresolved(false);
       return;
     }
+    clearMarks(board, host);
     const out: Candidate[] = [];
     const measure = (block: Block, root: HTMLElement, kind: "chart" | "table"): void => {
       const r = root.getBoundingClientRect();

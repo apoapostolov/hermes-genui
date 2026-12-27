@@ -10,7 +10,7 @@ import { registerLive } from "./live/register";
 import { openAndFill } from "./live/open";
 import { pageLayer } from "./host/pageLayer";
 import { registerPrompts } from "./prompts/register";
-import css from "./styles";
+import { stylesInHermes } from "./styles";
 
 const ID = "hermes-genui";
 const STYLE_ID = "hermes-genui-css";
@@ -23,7 +23,7 @@ function injectStyles(): void {
     el.id = STYLE_ID;
     document.head.appendChild(el);
   }
-  el.textContent = css;
+  el.textContent = stylesInHermes();
 }
 
 // One link opener per page, kept across hot reloads: a reload swaps it for the new one rather than adding a second.

@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BlockActions, type SendResult } from "./actions";
 import { BlockTag } from "./BlockTag";
 import { csvOf } from "../lib/csv";
+import { MARK_END, markShift } from "./ExportChrome";
 import { getSlotStatus, setSlotStatus } from "../core/slotDraw";
 
 afterEach(() => {
@@ -479,5 +480,22 @@ describe("the board's own DOM is none of the export's business", () => {
     }
     await waitFor(() => expect(files.length).toBe(1));             // the PNG act only said a word; the CSV wrote bytes
     expect(t.board.innerHTML).toBe(before);                        // every act ran; the board never moved
+  });
+});
+
+describe("an item's ⓘ in the board's top-right corner", () => {
+  const tag = { left: 0, top: 0, right: 640, bottom: 500 };
+  const mark = (left: number, top: number) => ({ left, top, right: left + 22, bottom: top + 22 });
+
+  it("moves left of Expand and Export, and says the same once it has moved", () => {
+    const shift = markShift(mark(610, 8), tag);
+    expect(632 - shift).toBe(640 - MARK_END);
+    expect(markShift(mark(610 - shift, 8), tag, shift)).toBe(shift);
+  });
+
+  it("stays in its own corner where there is nothing to keep clear of", () => {
+    expect(markShift(mark(410, 8), tag)).toBe(0);
+    expect(markShift(mark(610, 90), tag)).toBe(0);
+    expect(markShift(mark(576, 90), tag, 34)).toBe(0);
   });
 });

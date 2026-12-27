@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readBlocks } from "../../core/readBlocks";
-import { axisNames, binTotals, changePct, chartKind, chartLabel, chartScales, fmtSpan, isOrderedLabel, kindToDraw,
+import { axisNames, binTotals, changePct, chartKind, chartLabel, chartScales, fmtSpan, isMoment, isOrderedLabel, kindToDraw,
   maxSeries, pieSlices, scatterPoints, waterfallBars, type ChartKind, type ChartSpec } from "./chartData";
 
 describe("chart reading", () => {
@@ -87,6 +87,16 @@ describe("isOrderedLabel", () => {
   });
   it("counts plain numbers as ordered too (a calculator's x: 0, 0.25, 0.5 …)", () => {
     for (const label of ["0", "7", "0.25", "-3", "1799"]) expect(isOrderedLabel(label), label).toBe(true);
+  });
+});
+
+describe("isMoment", () => {
+  it("knows what isOrderedLabel knows, and weekdays, times of day, half years and estimates", () => {
+    for (const label of ["Mar 2025", "Q1", "Mon", "Tues", "Wednesday", "thu", "Saturday", "9am", "9:30 PM", "18:00", "H1", "H2 2025",
+      "FY25 H1", "2026E", "FY26F", "1990s", "W12", "Today"]) expect(isMoment(label), label).toBe(true);
+  });
+  it("leaves names alone", () => {
+    for (const label of ["Asha", "Sunil", "Monica", "Rent", "Pune", "H3", "Satara", "Nowhere"]) expect(isMoment(label), label).toBe(false);
   });
 });
 

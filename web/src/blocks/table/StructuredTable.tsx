@@ -313,9 +313,9 @@ function TableRow({ row, rows, columns, id, first, span, sticky, pick, previousl
               </span>
             ) : column.kind === "bar" ? (
               <span className="hb-table-bar">
-                <span className="hb-table-bar-fill"
-                  style={{ width: `${Math.min(100, Math.max(0, ((row.cells[column.id]?.value ?? 0) / (column.max ?? Math.max(1, ...rows.map((r) => r.cells[column.id]?.value ?? 0)))) * 100))}%` }} />
-                <span className="hb-table-bar-value">{shownCell(row.cells[column.id], column)}</span>
+                <span className="hb-table-bar-track"><span className="hb-table-bar-fill"
+                  style={{ width: `${Math.min(100, Math.max(0, ((row.cells[column.id]?.value ?? 0) / (column.max ?? Math.max(1, ...rows.map((r) => r.cells[column.id]?.value ?? 0)))) * 100))}%` }} /></span>
+                <span className="hb-table-bar-value" style={{ minWidth: `${Math.max(...rows.map((r) => shownCell(r.cells[column.id], column).length))}ch` }}>{shownCell(row.cells[column.id], column)}</span>
               </span>
             ) : column.kind === "badge" ? (
               <span className={`hb-chip hb-chip-${row.cells[column.id]?.tone ?? column.tone ?? "plain"}`}>

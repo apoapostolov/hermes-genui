@@ -26,7 +26,8 @@ def client(tmp_path, monkeypatch):
 
 # The block kinds the list can name and sketch (web/src/prompts/recipes.ts: BLOCK_NAMES).
 KINDS = {"upnext", "calendar", "tabs", "table", "line", "bar", "buttons", "kpis", "callout", "tiles", "weather",
-         "tasks", "checklist", "flow", "flip", "progress", "calculator", "streak", "heatmap", "sections"}
+         "tasks", "checklist", "flow", "flip", "progress", "calculator", "streak", "heatmap", "sections", "story",
+         "motion", "drawing", "notes", "video", "options", "gauge", "funnel", "pareto"}
 
 
 def _recipes() -> list[dict]:
@@ -40,7 +41,8 @@ def test_recipes_ship_and_nothing_is_saved_at_first(client):
     assert body["templates"] == _recipes()
     assert [r["title"] for r in body["templates"]] == [
         "Trip planner", "Stock deep-dive", "Compare & pick", "My week", "Learn a topic", "Loan what-if",
-        "Habit tracker", "Research report",
+        "Habit tracker", "Research report", "Presentation", "Draw it for me", "Notes like a book",
+        "Watch it change", "Learn from a video", "Help me decide", "Numbers check-up",
     ]
     trip = body["templates"][0]
     assert trip["text"].startswith(
@@ -51,8 +53,8 @@ def test_recipes_ship_and_nothing_is_saved_at_first(client):
 
 def test_each_recipe_is_whole_and_its_fields_are_its_blanks():
     recipes = _recipes()
-    assert len(recipes) == 8
-    assert len({r["id"] for r in recipes}) == 8
+    assert len(recipes) == 15
+    assert len({r["id"] for r in recipes}) == 15
     for r in recipes:
         assert r["title"].strip() and r["glyph"].strip(), r["id"]
         assert r["blocks"] and set(r["blocks"]) <= KINDS, r["id"]
@@ -62,10 +64,10 @@ def test_each_recipe_is_whole_and_its_fields_are_its_blanks():
 
 
 def test_a_recipe_with_money_lets_you_change_the_currency():
-    # The trip and the report pick their money themselves, so the currency is a blank of its own. The loan and the
-    # comparison carry it inside their amounts ([₹50 lakh], [phones under ₹50,000]), already blanks.
+    # The trip, the report and the options pick their money themselves, so the currency is a blank of its own. The loan
+    # and the comparison carry it inside their amounts ([₹50 lakh], [phones under ₹50,000]), already blanks.
     recipes = {r["id"]: r for r in _recipes()}
-    for rid in ("trip", "report"):
+    for rid in ("trip", "report", "options"):
         assert recipes[rid]["fields"].get("INR") == "Currency", rid
     assert "[₹50 lakh]" in recipes["loan"]["text"]
     assert "[phones under ₹50,000]" in recipes["cmp"]["text"]

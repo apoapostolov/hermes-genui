@@ -10,8 +10,8 @@
 #   The placement rule compounds its two classes (.hb-place.hb-place-center) so the ask outranks every block
 #   root reset; the centered chart must measure equal left and right margins here;
 # - grid and row twins: a placed block inside a cell fills exactly like its unplaced twin (no shrink);
-# - a placed kpis row: the ask moves the CARDS, not the box — the grid's auto-fill tracks collapse (auto-fit)
-#   and the used ones gather symmetrically (center) or end at the edge (right), while the row keeps filling
+# - a placed kpis row: the ask moves the CARDS, not the box — the cards gather symmetrically (center) or
+#   end at the edge (right), while the row keeps filling
 #   its column and an unplaced row parks its cards flush left exactly as shipped (maintainer note 2);
 # - text voice: `text_align` moves the WORDS (Range rects, not computed style) inside heading, text, stat and
 #   callout without moving or resizing any box; a plain placement never implies a voice, and a callout opens
@@ -132,14 +132,13 @@ def callout(base: str, words: str = "Short note") -> str:
             f'<div id="{base}-words" data-word>{words}</div></div></div>')
 
 
-def kpis_row(base: str, extra: str = "") -> str:
-    """A kpis row as the frozen renderer draws it: a grid of identical cards (auto-fill tracks, min 130 max 200).
-    The cards are the thing the ask must move — the grid box itself fills its column, placed or not."""
+def kpis_row(base: str, extra: str = "", count: int = 3) -> str:
+    """Placement moves the cards; the row itself fills its column, placed or not."""
     style = f' style="{extra}"' if extra else ""
     cards = "".join(
-        f'<div class="hb-kpi" id="{base}-c{i}">'
+        f'<div class="hb-card hb-kpi" id="{base}-c{i}">'
         f'<div class="hb-kpi-label">Revenue</div><div class="hb-kpi-value">12.4M</div></div>'
-        for i in (1, 2, 3))
+        for i in range(1, count + 1))
     return f'<div class="hb-kpis" id="{base}"{style}>{cards}</div>'
 
 
@@ -174,6 +173,16 @@ def measure_script() -> str:
     """
 
 
+# (number of cards, available width, chat text size, cards per line). Just below the fit point,
+# a three-card row must stack, not leave one card alone. Four can fall back to two equal pairs.
+KPI_CASES = [
+    (3, 120, 14, 1), (3, 405.875, 14, 1), (3, 406, 14, 3), (3, 500, 14, 3),
+    (4, 267, 14, 1), (4, 268, 14, 2), (4, 360, 14, 2), (4, 543.875, 14, 2),
+    (4, 544, 14, 4), (4, 640, 14, 4),
+    (3, 440, 16, 1), (3, 500, 16, 3), (4, 640, 20, 2), (4, 960, 24, 4),
+]
+
+
 def fixture_html() -> str:
     css = "\n".join(p.read_text() for p in CSS)
     board = f"""
@@ -200,7 +209,7 @@ def fixture_html() -> str:
       {kpis_row("kpis-plain")}
       {place("center", kpis_row("kpis-center"))}
       {place("right", kpis_row("kpis-right"))}
-      {place("center", kpis_row("kpis-neg", "grid-template-columns: repeat(auto-fill, minmax(130px, 200px)); "
+      {place("center", kpis_row("kpis-neg", "display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,200px));"
                                 "justify-content: start"))}
     </div>
     """
@@ -266,7 +275,13 @@ def fixture_html() -> str:
     </div>
     """
     neg_css += "\n#neg-voice .hb-callout-body { flex: 0 1 auto; }\n"
-    body = board + nested_board + narrow + ctrl + voice + neg_voice
+    wrapping = "".join(
+        f'<div class="hb-blocks" data-root id="wrap-{i}" '
+        f'style="width:{width}px;--conversation-text-font-size:{font}px">'
+        + kpis_row(f"row-{i}", count=count) + "</div>"
+        for i, (count, width, font, _) in enumerate(KPI_CASES)
+    )
+    body = board + nested_board + narrow + ctrl + voice + neg_voice + wrapping
     return (
         "<!doctype html><html><head><meta charset='utf-8'>"
         f"<style>{css}\n{neg_css}</style></head>"
@@ -364,11 +379,19 @@ class TestPlacementSizing:
         assert near(wp, wu), (wp, wu)   # same cell width both cells share
         assert near(hp, hu), (hp, hu)   # flex:1 reached through the place: heights end together
 
+    @pytest.mark.parametrize("index,case", list(enumerate(KPI_CASES)))
+    def test_kpis_wrap_in_complete_lines(self, rects, index, case):
+        count, width, font, across = case
+        cards = [rects[f"row-{index}-c{i}"] for i in range(1, count + 1)]
+        # Left offsets repeat from zero on each new line. Check both the grouping and the card width.
+        expected = min(200 * font / 14, (width - 8 * (across - 1)) / across)
+        for i, (size, left, _) in enumerate(cards):
+            assert near(size, expected), cards
+            assert near(left, (i % across) * (expected + 8)), cards
+            assert left + size <= width + 0.1, cards
+
     def test_kpis_row_moves_its_cards_when_placed(self, rects):
-        # Sagar's note 2: align:center on a kpis row had no visible effect — the row is a grid that fills its
-        # column, and auto-fill tracks park the cards left; no auto margin can move a box that wide. Placed,
-        # the empty tracks collapse and the used ones gather symmetrically off the edge; unplaced, the row
-        # sits exactly where it has always sat.
+        # Placement must gather the cards even when the row itself fills the column.
         col = rects["wide"][0]
 
         def span(base: str) -> tuple[float, float]:
@@ -387,7 +410,7 @@ class TestPlacementSizing:
         x2, r2 = span("kpis-right")
         assert near(r2, col, 1.0), (r2, col)
         assert x2 > 20, x2
-        # the grid box keeps filling the column placed or not — the wrapper fills width, the CARDS moved
+        # the row keeps filling the column placed or not — the wrapper fills width, the CARDS moved
         for base in ("kpis-plain", "kpis-center", "kpis-right"):
             assert near(rects[base][0], col), (base, rects[base][0])
 

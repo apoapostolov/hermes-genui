@@ -81,6 +81,8 @@ def test_compiled_photo_opt_in(standalone_bundle: bytes, tmp_path: Path, version
                 {"type": "images", "title": "Gallery", "images": [
                     {"url": base + "/" + mode + ".gif", "caption": "Synthetic photo", "source": "Synthetic credit"}
                 ]},
+                {"type": "drawing", "title": "Sun",
+                 "svg": '<svg viewBox="0 0 40 20"><circle cx="20" cy="10" r="8"/></svg>'},
                 {"type": "link", "text": "External link", "url": base + "/link"},
             ]
             if version == 2:
@@ -98,19 +100,22 @@ def test_compiled_photo_opt_in(standalone_bundle: bytes, tmp_path: Path, version
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   const mode = MODE;
   const base = BASE;
+  const PHOTO = "img:not(.hb-drawing-picture)";
   const root = document.getElementById("hb-standalone-root");
   try {
     for (let i = 0; i < 150; i++) {
-      if (root.querySelector(".hb-blocks") && (mode === "off" ||
-          root.querySelector("img")?.naturalWidth > 0)) break;
+      if (root.querySelector(".hb-drawing-picture")?.naturalWidth > 0 && (mode === "off" ||
+          root.querySelector(PHOTO)?.naturalWidth > 0)) break;
       await pause(50);
     }
-    const picture = root.querySelector("img");
+    const picture = root.querySelector(PHOTO);
+    const drawing = root.querySelector(".hb-drawing-picture");
     const content = {
       opaque: self.origin === "null",
       correctPhoto: mode === "on" ? !!picture && picture.naturalWidth > 0 : !picture,
       correctLabel: mode === "on" ? root.textContent.includes("Synthetic credit") :
         root.textContent.includes("Photos hidden") && !root.textContent.includes("Synthetic credit"),
+      drawingShown: drawing?.naturalWidth > 0 && !root.querySelector(".hb-drawing-missing"),
       noLinks: !root.querySelector("a[href], [download]"),
       noFailure: !root.querySelector(".hb-block-failed"),
       noReferrer: mode === "off" || picture?.referrerPolicy === "no-referrer",
@@ -183,7 +188,7 @@ window.addEventListener("message", event => {
     for mode in ("off", "on"):
         assert "error" not in result[mode], result[mode]
         assert all(result[mode]["content"].values()), result[mode]
-        assert result[mode]["outcomes"] == {"fetch": "blocked", "script": "blocked", "dataImage": "blocked"}
+        assert result[mode]["outcomes"] == {"fetch": "blocked", "script": "blocked", "dataImage": "loaded"}
     assert any(path == "/on.gif" for path, _, _ in requests), requests
     assert not any(path == "/off.gif" or path.startswith(("/fetch", "/script", "/link"))
                    for path, _, _ in requests), requests

@@ -1,6 +1,6 @@
 {
   "name": "hermes-genui",
   "label": "Hermes GenUI",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "api": "plugin_api.py"
 }

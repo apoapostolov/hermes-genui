@@ -36,17 +36,30 @@ export const BLOCK_NAMES: Record<string, string> = {
   streak: "Streak",
   heatmap: "Heatmap",
   sections: "Sections + charts",
+  story: "Slides to swipe",
+  motion: "Numbers that play",
+  drawing: "Its own drawing",
+  notes: "Notes like a book",
+  video: "Video",
+  options: "Option cards",
+  gauge: "Gauge",
+  funnel: "Funnel",
+  pareto: "Pareto chart",
 };
 
 /** A saved prompt's blocks, from its words: "a table of fees" → table. Matched at a word's start ("flow", not
- *  "workflow"). */
+ *  "workflow"). A word that also means something else is matched as a phrase: "slides", not "sliders"; "like a book",
+ *  not "book a hotel". */
 const DETECT: [string, string][] = [
   ["up next", "upnext"], ["calendar", "calendar"], ["tabs", "tabs"], ["timeline", "tabs"], ["table", "table"],
   ["line chart", "line"], ["bar chart", "bar"], ["kpi", "kpis"], ["callout", "callout"], ["verdict", "callout"],
   ["tiles", "tiles"], ["photo", "tiles"], ["weather", "weather"], ["tasks", "tasks"], ["checklist", "checklist"],
   ["flow", "flow"], ["flash card", "flip"], ["progress", "progress"], ["slider", "calculator"],
   ["calculator", "calculator"], ["streak", "streak"], ["heatmap", "heatmap"], ["section", "sections"],
-  ["button", "buttons"],
+  ["button", "buttons"], ["slides?\\b", "story"], ["presentation", "story"], ["bar race", "motion"], ["race of", "motion"],
+  ["moving numbers", "motion"], ["drawing", "drawing"], ["animated picture", "drawing"], ["like a book", "notes"],
+  ["study notes", "notes"], ["page of a book", "notes"], ["video", "video"], ["option card", "options"],
+  ["gauge", "gauge"], ["funnel", "funnel"], ["pareto", "pareto"],
 ];
 
 const BLANK = /\[([^\]\n]+)\]/g;

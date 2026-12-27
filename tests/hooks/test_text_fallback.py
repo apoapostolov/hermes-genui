@@ -476,6 +476,66 @@ def test_flip_cards():
     )
 
 
+def test_story_slides():
+    assert render(EXAMPLES["story"]) == (
+        "**Rooftop solar: is it worth it?**\n"
+        "Family budget · 2026\n"
+        "1. **A roof that pays its own bill** (20,000 ₹ saved a year)\n"
+        "2. **Paid back in year 6**\n"
+        "**Chart** (₹): Saved 0 → 160,000\n"
+        "3. **Why now**\n"
+        "   - Panels cost half of 2015\n"
+        "   - The subsidy ends in March\n"
+        "   - Bills rise 6% a year\n"
+        "4. **Three quotes, one weekend** Next: Plan my roof"
+    )
+
+
+def test_notes_read_as_a_title_an_opening_and_numbered_sections():
+    notes = {"type": "notes", "title": "First principles", "intro": "Most people copy.",
+             "sections": [{"title": "Copying", "text": "It is fast.", "rule": "Check the reasons."},
+                          {"title": "Reasoning", "text": "Start from facts.",
+                           "children": [{"type": "callout", "text": "Facts first."}]}]}
+    text = render(notes)
+    assert text.startswith("**First principles**\n\nMost people copy.\n\n"
+                           "**1. Copying**\nIt is fast.\nRemember: Check the reasons.\n\n"
+                           "**2. Reasoning**\nStart from facts.")
+    assert "Facts first." in text
+    assert render(EXAMPLES["notes"]).startswith("**How compound interest works**")
+
+
+def test_motion_says_where_each_item_started_and_ended():
+    race = {"type": "motion", "kind": "race", "title": "Cups sold by shop", "unit": "cups", "items": ["North", "South"],
+            "frames": [{"label": "Jan", "values": [120, None]}, {"label": "Feb", "values": [130, 150]},
+                       {"label": "Mar", "values": [125, 190]}]}
+    assert render(race) == "**Cups sold by shop** (Jan → Mar)\n- North: 120 → 125 cups\n- South: 150 → 190 cups"
+    # Lines read the same way, and may go below zero.
+    lines = {"type": "motion", "kind": "lines", "title": "Shimla", "unit": "°C", "items": ["Night"],
+             "frames": [{"label": "Jan", "values": [-2.5]}, {"label": "Feb", "values": [None]},
+                        {"label": "Mar", "values": [9]}]}
+    assert render(lines) == "**Shimla** (Jan → Mar)\n- Night: -2.5 → 9 °C"
+    for kind in ("donut", "stack"):
+        assert render({**race, "kind": kind}) == render(race)
+    assert render(EXAMPLES["motion"]) == (
+        "**Three shops, three years** (2023 → 2025)\n"
+        "- North: Price 120 → 140 ₹, Rating 3.9 → 4.3\n"
+        "- South: Price 90 → 110 ₹, Rating 4.2 → 4.5\n"
+        "- East: Price 150 → 160 ₹, Rating 3.5 → 4.2"
+    )
+
+
+def test_drawing_is_its_title_and_caption():
+    assert render(EXAMPLES["drawing"]) == (
+        "**Day and night** — The Earth turns once a day: the side that faces the Sun has day.")
+    assert render({"type": "drawing", "svg": "<svg/>"}) == ""
+
+
+def test_story_leaves_out_what_it_cannot_say():
+    board = {"type": "story", "slides": [{"text": "no title"}, "junk", {"title": "A photo", "kind": "photo",
+             "image": "https://a/x.jpg", "caption": "[Fushimi](javascript:x)"}, {"title": "Words only"}]}
+    assert render(board) == "1. **A photo** (\\[Fushimi\\](javascript:x))\n2. **Words only**"
+
+
 def test_checklist():
     assert render(EXAMPLES["checklist"]) == "**Packing**\n- [ ] Jacket\n- [ ] ID card (in progress)"
 
@@ -517,10 +577,52 @@ def test_tiles():
     assert render(tiles) == "- Arashiyama: Bamboo\n- Gion"
 
 
+def test_option_tiles_say_their_figure_badge_and_facts():
+    tiles = {"type": "tiles", "items": [
+        {"title": "Lonavala", "subtitle": "Lakes and forts", "value": "2 h", "value_label": "by road",
+         "badge": "My pick", "pick": True, "run": "a",
+         "facts": [{"label": "Stay", "value": "Cottage"}, {"label": "Cost", "value": 9000}]},
+        {"title": "Matheran", "value": 4.6, "pick": False},
+        {"title": "Kashid", "facts": [{"label": "Drive", "value": "4 h"}, {"label": "No value"}, "x"]},
+        {"title": "Alibaug", "badge": "Closest"}]}
+    assert render(tiles) == (
+        "- Lonavala (My pick): 2 h by road · Lakes and forts · Stay: Cottage · Cost: 9,000\n"
+        "- Matheran: 4.6\n"
+        "- Kashid: Drive: 4 h\n"
+        "- Alibaug (Closest)"
+    )
+
+
+def test_option_tiles_read_as_the_app_reads_them():
+    """The text version repairs what the app repairs: a blank is no field, a fact may be a pair or use name / text,
+    the first three whole facts and the first pick count, and a long value is words, not a figure."""
+    tiles = {"type": "tiles", "items": [
+        {"title": "Lonavala", "pick": True, "badge": "", "value": "",
+         "facts": [{"label": "No value"}, ["Drive", "2 h"], {"name": "Stay", "value": "Cottage"},
+                   {"label": "Cost", "text": "₹9,000"}, {"label": "Fifth", "value": "left out"}]},
+        {"title": "Matheran", "pick": True, "value": "A calm hill station with no cars", "value_label": "never said"},
+        {"title": "Kashid", "value": "exactly 14 ch.", "badge": ["not words"]},
+    ]}
+    assert render(tiles) == (
+        "- Lonavala (recommended): Drive: 2 h · Stay: Cottage · Cost: ₹9,000\n"
+        "- Matheran\n"
+        "- Kashid: exactly 14 ch."
+    )
+
+
 def test_form_lists_fields_and_asks_for_a_message():
     assert render(EXAMPLES["form"]) == (
         "**Weekend**\n- Where: Hills (Hills / Beach)\n- Budget: 12 k\n(answer in a message)"
     )
+
+
+def test_notes_keep_paragraphs_apart_and_escape_the_opening_once():
+    notes = {"type": "notes", "title": "T", "intro": "See [x](y)", "sections": [
+        {"title": "One", "text": "First para.\n\nSecond\npara."}, {"title": "Two", "body": "Only."}]}
+    text = render(notes)
+    assert "See \\[x\\](y)" in text and "\\\\[" not in text
+    assert "First para.\n\nSecond para." in text
+    assert "**2. Two**\nOnly." in text
 
 
 def test_form_shows_group_headings_and_option_notes():
@@ -1013,9 +1115,81 @@ def test_a_two_column_table_with_column_names_is_read_as_the_table():
 
 
 @pytest.mark.parametrize("platform", ["local", "desktop"])
-def test_text_only_swaps_tags_for_a_phone_app_in_a_desktop_session(stored, platform, monkeypatch):
-    monkeypatch.setattr(tf.surface, "phone_turn", lambda client=None: True)
+def test_a_phone_reader_gets_the_board_as_a_page_and_no_text(stored, platform, monkeypatch):
+    monkeypatch.setattr(tf.surface, "phone_reader", lambda session_id="": True)
+    monkeypatch.setattr(tf.phone_page, "preview_line", lambda block_id: f'::preview{{file="/w/{block_id}.html"}}')
     reply = f'Plan:\n::blocks{{id="{stored}"}}'
-    assert tf.text_only(response_text=reply, session_id="s", model="m", platform=platform) == (
-        "Plan:\n**Kyoto**\n\nDays: 3"
-    )
+    assert tf.text_only(response_text=reply, session_id="s", platform=platform) == (
+        f'Plan:\n\n::preview{{file="/w/{stored}.html"}}\n')
+
+
+def test_a_phone_reader_gets_text_when_the_page_cant_be_made(stored, monkeypatch):
+    monkeypatch.setattr(tf.surface, "phone_reader", lambda session_id="": True)
+    monkeypatch.setattr(tf.phone_page, "preview_line", lambda block_id: "")
+    reply = f'Plan:\n::blocks{{id="{stored}"}}'
+    assert tf.text_only(response_text=reply, session_id="s", platform="local") == "Plan:\n**Kyoto**\n\nDays: 3"
+
+
+def test_telegram_gets_text_even_while_a_phone_app_is_open(stored, monkeypatch):
+    monkeypatch.setattr(tf.surface, "phone_reader", lambda session_id="": True)
+    reply = f'Plan:\n::blocks{{id="{stored}"}}'
+    assert tf.text_only(response_text=reply, session_id="s", platform="telegram") == "Plan:\n**Kyoto**\n\nDays: 3"
+
+
+def page_of(block_id):
+    return f'::preview{{file="/w/genui-boards/{block_id}.html"}}'
+
+
+@pytest.mark.parametrize("reply", [
+    "Up 2%.\n\n{page}",  # the model copied the line of its earlier reply, and no tag
+    "Up 2%.\n\n{page}\n\n{tag}",
+    "Up 2%.\n\n{tag}\n\n{page}",
+])
+def test_a_page_line_the_model_copied_shows_the_board_once(stored, monkeypatch, reply):
+    tag = f'::blocks{{id="{stored}"}}'
+    written = reply.format(page=page_of(stored), tag=tag)
+    monkeypatch.setattr(tf.phone_page, "preview_line", page_of)
+
+    def shown(on_phone, platform="desktop"):
+        monkeypatch.setattr(tf.surface, "phone_reader", lambda session_id="": on_phone)
+        tf.drawn.note("s-copied", stored)  # the board was drawn this turn, as in the chat this comes from
+        return tf.text_only(response_text=written, session_id="s-copied", platform=platform) or written
+
+    phone, desktop, telegram = shown(True), shown(False), shown(False, "telegram")
+    assert phone.count("::preview") == 1 and "::blocks" not in phone
+    assert desktop.count(tag) == 1 and "::preview" not in desktop
+    assert telegram.count("Kyoto") == 1 and "::" not in telegram
+
+
+def test_another_page_of_the_users_is_left_alone(monkeypatch):
+    monkeypatch.setattr(tf.surface, "phone_reader", lambda session_id="": True)
+    reply = 'Your site:\n\n::preview{file="/w/site/index.html"}'
+    assert tf.text_only(response_text=reply, session_id="s", platform="desktop") is None
+
+
+def test_an_example_in_a_code_block_does_not_stand_for_the_board(stored, monkeypatch):
+    monkeypatch.setattr(tf.phone_page, "preview_line", page_of)
+    monkeypatch.setattr(tf.surface, "phone_reader", lambda session_id="": False)
+    tag = f'::blocks{{id="{stored}"}}'
+    example = f"```\n{tag}\n{page_of(stored)}\n```"
+    reply = f"The line looks like this:\n\n{example}\n\n{page_of(stored)}"
+    assert tf.text_only(response_text=reply, session_id="s", platform="desktop") == (
+        f"The line looks like this:\n\n{example}\n\n{tag}")
+    assert tf._code_spans("Hi\n```\nx\n```\nBye") == [(3, 13)]
+    assert tf._code_spans("a\n~~~~\n~~~\nb") == [(2, 13)]  # a shorter run doesn't close it
+
+
+def test_a_phone_keeps_a_code_example_and_draws_the_board_after_it(stored, monkeypatch):
+    monkeypatch.setattr(tf.phone_page, "preview_line", page_of)
+    monkeypatch.setattr(tf.surface, "phone_reader", lambda session_id="": True)
+    tag = f'::blocks{{id="{stored}"}}'
+    example = f"```\n{tag}\n```"
+    reply = tf.text_only(response_text=f"{example}\n\n{tag}", session_id="s", platform="desktop")
+    assert reply == f"{example}\n\n\n{page_of(stored)}\n"
+
+
+def test_code_in_a_sentence_does_not_open_a_block(stored, monkeypatch):
+    monkeypatch.setattr(tf.surface, "phone_reader", lambda session_id="": False)
+    assert tf._code_spans("```example```\nmore") == []
+    reply = f"```example```\n\n{page_of(stored)}"
+    assert "Kyoto" in tf.text_only(response_text=reply, session_id="s", platform="telegram")

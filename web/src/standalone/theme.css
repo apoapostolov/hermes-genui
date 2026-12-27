@@ -180,3 +180,25 @@ html.hb-standalone-page
 > [role="note"] {
   display: none;
 }
+
+/* A photo keeps its place before it has loaded: a host that measures the page once would
+   otherwise size the board as if the photo were not there. One of another shape is shown whole in that place. */
+html.hb-standalone-page .hb-image img {
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
+}
+
+/* On a phone's width the number tiles stand two to a row and fill it; an odd last one takes the row.
+   The class is named twice to outweigh the rule that stacks three tiles (blocks/kpis/kpis.css). */
+@media (max-width: 430px) {
+  html.hb-standalone-page.hb-standalone-page .hb-kpis:not(:where(.hb-story-block *, .hb-notes-figure *)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  html.hb-standalone-page.hb-standalone-page .hb-kpis:not(:where(.hb-story-block *, .hb-notes-figure *)) > .hb-kpi {
+    max-width: none;
+  }
+  html.hb-standalone-page .hb-kpis:not(:where(.hb-story-block *, .hb-notes-figure *)) > .hb-kpi:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}

@@ -1,0 +1,186 @@
+/* The themes of a story (themes.ts): the board's tones, said again inside the story, so a chart or a table on a slide
+   wears them too. "plain" says nothing: it is the app's own look. data-deck names the theme; data-flood is on while the
+   slide shown is set on the theme's solid colour (signal's title and number slides), so the buttons round it change with
+   it. --hb-story-paper is the colour of the slide and of the screen round it. */
+.hb-story[data-deck="ink"] {
+  --hb-story-paper: #101826;
+  --hb-surface: #101826;
+  --hb-ink: #f4f6fa;
+  --hb-ink-2: #c5ccd8;
+  --hb-muted: #8e98a8;
+  --hb-line: rgb(255 255 255 / 0.12);
+  --hb-line-strong: rgb(255 255 255 / 0.24);
+  --hb-card: rgb(255 255 255 / 0.05);
+  --hb-well: rgb(255 255 255 / 0.08);
+  --hb-accent: #5b9dff;
+  --hb-accent-soft: rgb(91 157 255 / 0.18);
+  --hb-accent-ink: #8bb8ff;
+  --hb-on-accent: #0b1220;
+  --hb-good: #5fd39a;
+  --hb-warn: #f7a35c;
+  --hb-bad: #ff8a80;
+  --hb-chart-1: #6ea8ff;
+  --hb-chart-2: #ffb74a;
+  --hb-chart-3: #4fd1a5;
+  --hb-chart-4: #b79cff;
+  --hb-chart-5: #4dd0e1;
+  --hb-chart-6: #ff7a7a;
+  --hb-story-weight: 700;
+  --hb-story-track-in: -0.03em;
+}
+:where(.dark) .hb-story[data-deck="ink"] { --hb-story-paper: #000; --hb-surface: #000; }
+
+.hb-story[data-deck="paper"] {
+  --hb-story-paper: #f6f1e7;
+  --hb-surface: #f6f1e7;
+  --hb-ink: #1b1712;
+  --hb-ink-2: #40372d;
+  --hb-muted: #73695b;
+  --hb-line: rgb(27 23 18 / 0.14);
+  --hb-line-strong: rgb(27 23 18 / 0.28);
+  --hb-card: #fffdf7;
+  --hb-well: rgb(27 23 18 / 0.05);
+  --hb-accent: #8c2f1c;
+  --hb-accent-soft: rgb(140 47 28 / 0.12);
+  --hb-accent-ink: #8c2f1c;
+  --hb-on-accent: #fff;
+  --hb-good: #3f6f4a;
+  --hb-warn: #a8541a;
+  --hb-chart-1: #8c2f1c;
+  --hb-chart-2: #1f5f8b;
+  --hb-chart-3: #b7791f;
+  --hb-chart-4: #3f6f4a;
+  --hb-chart-5: #6b4a86;
+  --hb-chart-6: #5a6470;
+  --hb-story-face: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --hb-story-text-face: var(--hb-story-face);
+  --hb-story-weight: 600;
+  --hb-story-track-in: -0.015em;
+}
+.dark .hb-story[data-deck="paper"] {
+  --hb-story-paper: #1c1814;
+  --hb-surface: #1c1814;
+  --hb-ink: #f0e6d2;
+  --hb-ink-2: #d3c6ae;
+  --hb-muted: #a2947d;
+  --hb-line: rgb(255 240 215 / 0.15);
+  --hb-line-strong: rgb(255 240 215 / 0.3);
+  --hb-card: #272019;
+  --hb-well: rgb(255 240 215 / 0.07);
+  --hb-accent: #e5805f;
+  --hb-accent-soft: rgb(229 128 95 / 0.16);
+  --hb-accent-ink: #e5805f;
+  --hb-on-accent: #1c1814;
+  --hb-good: #8fc49a;
+  --hb-warn: #e8a45f;
+  --hb-chart-1: #e5805f;
+  --hb-chart-2: #7fb3d9;
+  --hb-chart-3: #e0b25a;
+  --hb-chart-4: #8fc49a;
+  --hb-chart-5: #b9a0d4;
+  --hb-chart-6: #a9b0ba;
+}
+/* Paper's opening slide is a title page: in the middle, under a thin double rule, its second line in italics. */
+.hb-story[data-deck="paper"] .hb-story-slide[data-layout="title"] .hb-story-words { display: flex; flex-direction: column; align-items: center; text-align: center; }
+/* Said to its lines as well: Hermes sets every heading and paragraph of a reply to the left. */
+.hb-story[data-deck="paper"] .hb-story-slide[data-layout="title"] .hb-story-words > * { text-align: center; }
+.hb-story[data-deck="paper"] .hb-story-slide[data-layout="title"] .hb-story-words-rule { width: calc(120 * var(--hb-story-u)); height: calc(5 * var(--hb-story-u) + 2px); border-block: 1px solid var(--hb-ink); background: none; transform-origin: center; }
+.hb-story[data-deck="paper"] .hb-story-slide[data-layout="title"] .hb-story-title { max-width: 18ch; }
+.hb-story[data-deck="paper"] .hb-story-slide[data-layout="title"] .hb-story-text { font-style: italic; }
+.hb-story[data-deck="paper"] .hb-story-figure-number { letter-spacing: -0.02em; font-variant-numeric: lining-nums; }
+
+.hb-story[data-deck="signal"] {
+  --hb-story-paper: #fbfbfd;
+  --hb-surface: #fbfbfd;
+  --hb-ink: #0e1320;
+  --hb-ink-2: #353c4d;
+  --hb-muted: #6b7385;
+  --hb-line: rgb(14 19 32 / 0.1);
+  --hb-line-strong: rgb(14 19 32 / 0.2);
+  --hb-card: #fff;
+  --hb-well: rgb(14 19 32 / 0.045);
+  --hb-accent: #1f44e0;
+  --hb-accent-soft: rgb(31 68 224 / 0.12);
+  --hb-accent-ink: #1a38b8;
+  --hb-on-accent: #fff;
+  --hb-chart-1: #1f44e0;
+  --hb-chart-2: #f08a24;
+  --hb-chart-3: #12a37f;
+  --hb-chart-4: #7c5cff;
+  --hb-chart-5: #0fa3c7;
+  --hb-chart-6: #e5484d;
+  --hb-story-weight: 750;
+  --hb-story-track-in: -0.035em;
+}
+.dark .hb-story[data-deck="signal"] {
+  --hb-story-paper: #0c0f1a;
+  --hb-surface: #0c0f1a;
+  --hb-ink: #eef1f8;
+  --hb-ink-2: #c3c9d8;
+  --hb-muted: #8a93a6;
+  --hb-line: rgb(255 255 255 / 0.12);
+  --hb-line-strong: rgb(255 255 255 / 0.22);
+  --hb-card: rgb(255 255 255 / 0.05);
+  --hb-well: rgb(255 255 255 / 0.08);
+  --hb-accent: #5b7cff;
+  --hb-accent-soft: rgb(91 124 255 / 0.18);
+  --hb-accent-ink: #93a8ff;
+  --hb-chart-1: #6f8cff;
+  --hb-chart-2: #ffad4d;
+  --hb-chart-3: #3fd0a6;
+  --hb-chart-4: #a48bff;
+  --hb-chart-5: #44c8e8;
+  --hb-chart-6: #ff7b7f;
+}
+/* The solid slides. The tones are the whole story's while one is shown; the words of the slide it replaces are gone in
+   the time the colour takes to change. */
+.hb-story[data-deck="signal"][data-flood="true"] {
+  --hb-story-paper: #1f44e0;
+  --hb-surface: #1f44e0;
+  --hb-ink: #fff;
+  --hb-ink-2: rgb(255 255 255 / 0.88);
+  --hb-muted: rgb(255 255 255 / 0.74);
+  --hb-line: rgb(255 255 255 / 0.18);
+  --hb-line-strong: rgb(255 255 255 / 0.36);
+  --hb-card: rgb(255 255 255 / 0.08);
+  --hb-well: rgb(255 255 255 / 0.14);
+  --hb-accent: #fff;
+  --hb-accent-soft: rgb(255 255 255 / 0.18);
+  --hb-accent-ink: #fff;
+  --hb-on-accent: #1f44e0;
+}
+/* Signal's opening slide sits at the bottom left, with no rule. */
+.hb-story[data-deck="signal"] .hb-story-slide[data-layout="title"] .hb-story-body { justify-content: safe flex-end; }
+.hb-story[data-deck="signal"] .hb-story-slide[data-layout="title"] .hb-story-words-rule { display: none; }
+
+/* Dark slides on a light page: the tones that Hermes' dark mode gives a board (styles/tokens.css). */
+.hb-story-card.dark {
+  --hb-warn: #f0883e;
+  --hb-bad: var(--ui-danger, var(--dt-destructive, #f0796c));
+  --hb-shadow: 0 8px 28px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
+}
+
+/* --- The row of themes -------------------------------------------------------------------------------------------- */
+.hb-story-theme-row {
+  position: absolute;
+  right: 12px;
+  bottom: 52px;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 72px));
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--hb-line-strong);
+  border-radius: 14px;
+  background: linear-gradient(var(--hb-card), var(--hb-card)), var(--hb-surface);
+  box-shadow: var(--hb-shadow);
+}
+.hb-story-theme { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0; padding: 7px 2px; border: 0; border-radius: 9px; background: none; font: inherit; font-size: calc(11.5 * var(--hb-px, 1px)); line-height: 1.2; color: var(--hb-ink); cursor: pointer; }
+.hb-story-theme:hover { background: var(--hb-well); }
+.hb-story-theme[aria-pressed="true"] { background: var(--hb-well); font-weight: 600; }
+.hb-story-swatch { display: grid; place-items: center; width: 56px; height: 34px; border: 1px solid var(--hb-line-strong); border-radius: 4px; font-size: 15px; line-height: 1; font-weight: 700; }
+.hb-story-theme[aria-pressed="true"] .hb-story-swatch { outline: 2px solid var(--hb-ink); outline-offset: 2px; }
+.hb-story-swatch[data-swatch="plain"] { background: #fff; color: #1f2328; }
+.hb-story-swatch[data-swatch="ink"] { background: #101826; color: #f4f6fa; }
+.hb-story-swatch[data-swatch="paper"] { background: #f6f1e7; color: #8c2f1c; font-family: "Iowan Old Style", Palatino, Georgia, serif; }
+.hb-story-swatch[data-swatch="signal"] { background: #1f44e0; color: #fff; }

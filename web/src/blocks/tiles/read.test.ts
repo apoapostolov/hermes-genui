@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { readBlocksNoted } from "../../core/readBlocks";
 import { cutAtWord } from "../../core/fields";
+import { hasOptionCards } from "./read";
 
 const one = (block: unknown) => readBlocksNoted([block]);
 
@@ -16,9 +17,58 @@ describe("tiles", () => {
       { title: "Kyoto", subtitle: "Temples", image: "https://x.example/k.jpg", icon: "walk", ask: "Plan Kyoto" },
       { title: "Nara", run: "Plan Nara" }] }]);
   });
-  it("takes label/value/note when there is no title or subtitle", () => {
+  it("takes label/value/note when there is no title or subtitle: a short value is the card's figure", () => {
     const r = one({ type: "tiles", tiles: [{ label: "Right now", value: "24°C", note: "0 mm rain", ask: "Weather?" }] });
-    expect((r.blocks[0] as any).items).toEqual([{ title: "Right now", subtitle: "24°C · 0 mm rain", ask: "Weather?" }]);
+    expect((r.blocks[0] as any).items).toEqual([{ title: "Right now", value: "24°C", subtitle: "0 mm rain", ask: "Weather?" }]);
+  });
+  it("reads a long value as words under the title, as it always did", () => {
+    const r = one({ type: "tiles", items: [{ title: "Lonavala", value: "Lakes, forts and a long ridge walk", note: "2 h away", run: "Plan it" }] });
+    expect((r.blocks[0] as any).items).toEqual([
+      { title: "Lonavala", subtitle: "Lakes, forts and a long ridge walk · 2 h away", run: "Plan it" }]);
+  });
+
+  // Option cards: what an option is worth weighing by.
+  it("reads an option card's figure, the words under it, its badge, the pick and its facts", () => {
+    const r = one({ type: "tiles", items: [
+      { title: "Lonavala", subtitle: "Lakes and forts", value: "₹4,200", value_label: "per night", badge: "My pick", pick: true,
+        facts: [{ label: "Drive", value: "2 h" }, { label: "Stay", value: "Cottage" }], run: "Plan Lonavala" },
+      { title: "Matheran", value: 4.6, facts: [["Drive", "3 h"], { name: "Stay", text: "Lodge" }] }] });
+    expect(r.dropped).toEqual([]);
+    expect((r.blocks[0] as any).items).toEqual([
+      { title: "Lonavala", subtitle: "Lakes and forts", value: "₹4,200", valueLabel: "per night", badge: "My pick", pick: true,
+        facts: [{ label: "Drive", value: "2 h" }, { label: "Stay", value: "Cottage" }], run: "Plan Lonavala" },
+      { title: "Matheran", value: "4.6", facts: [{ label: "Drive", value: "3 h" }, { label: "Stay", value: "Lodge" }] }]);
+  });
+  it("keeps the first three facts and leaves out a fact missing a half, saying so", () => {
+    const r = one({ type: "tiles", items: [{ title: "Lonavala", facts: [
+      { label: "Drive", value: "2 h" }, { label: "No value" }, { value: "No label" }, "nonsense",
+      { label: "Stay", value: "Cottage" }, { label: "Cost", value: 4200 }, { label: "Best", value: "Monsoon" }] }, { title: "Matheran" }] });
+    expect((r.blocks[0] as any).items[0].facts).toEqual([
+      { label: "Drive", value: "2 h" }, { label: "Stay", value: "Cottage" }, { label: "Cost", value: "4200" }]);
+    expect(r.dropped).toEqual([
+      { path: "0.items.0.facts.1", why: "fact needs a label and a value" },
+      { path: "0.items.0.facts.2", why: "fact needs a label and a value" },
+      { path: "0.items.0.facts.3", why: "fact needs a label and a value" },
+      { path: "0.items.0.facts", why: "kept the first 3 facts of 4" }]);
+  });
+  it("leaves facts off when none is whole, or when facts is not a list", () => {
+    const r = one({ type: "tiles", items: [{ title: "A", facts: [{ label: "x" }] }, { title: "B", facts: { Drive: "2 h" } }] });
+    expect((r.blocks[0] as any).items).toEqual([{ title: "A" }, { title: "B" }]);
+  });
+  it("keeps one pick: the first", () => {
+    const r = one({ type: "tiles", items: [{ title: "A" }, { title: "B", pick: true }, { title: "C", pick: true }, { title: "D", pick: "yes" }] });
+    expect((r.blocks[0] as any).items).toEqual([{ title: "A" }, { title: "B", pick: true }, { title: "C" }, { title: "D" }]);
+  });
+  it("drops the words under a figure when there is no figure, and cuts a long badge", () => {
+    const r = one({ type: "tiles", items: [{ title: "A", value_label: "per night", badge: "The very best one of them all" }, { title: "B" }] });
+    expect((r.blocks[0] as any).items[0]).toEqual({ title: "A", badge: "The very best…" });
+  });
+  it("says which tiles are options to weigh", () => {
+    expect(hasOptionCards([{ title: "A" }, { title: "B", value: "2 h" }])).toBe(true);
+    expect(hasOptionCards([{ title: "A", facts: [{ label: "Drive", value: "2 h" }] }])).toBe(true);
+    expect(hasOptionCards([{ title: "A", badge: "New" }])).toBe(true);
+    expect(hasOptionCards([{ title: "A", pick: true }])).toBe(true);
+    expect(hasOptionCards([{ title: "A", subtitle: "s", image: "https://x.example/a.jpg", run: "r" }])).toBe(false);
   });
 
   // The card keeps its cover shape and shows the reason in up to three lines, so the reader cuts it to what three

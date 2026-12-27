@@ -2,6 +2,7 @@
 // Board data is JSON, never executable markup. The page producer
 // must separately ensure safe HTML serialization and isolation.
 import { useLayoutEffect } from "react";
+import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import styles from "../styles";
 import { StandaloneBoard } from "./StandaloneBoard";
@@ -127,11 +128,12 @@ export function mountStandalonePage(
   };
 
   try {
-    root.render(
+    // Drawn before the page counts as loaded: the Hermes phone app measures its height once, at that moment.
+    flushSync(() => root.render(
       <StandalonePage doc={doc} data={data}
         target={target} onHeight={onHeight}
         coordinator={coordinator} persistence={persistence} remoteImages={remoteImages} />,
-    );
+    ));
   } catch (error) {
     handle.unmount();
     throw error;

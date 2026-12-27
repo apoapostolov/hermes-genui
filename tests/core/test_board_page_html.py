@@ -271,7 +271,7 @@ def test_csp_matches_exact_executable_bytes(
         "script-src": [f"'sha256-{expected_hash}'"],
         "style-src": ["'unsafe-inline'"],
         "connect-src": ["'none'"],
-        "img-src": ["'none'"],
+        "img-src": ["data:"],
         "object-src": ["'none'"],
         "frame-src": ["'none'"],
         "worker-src": ["'none'"],

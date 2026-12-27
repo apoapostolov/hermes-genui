@@ -9,29 +9,34 @@ Data
 - chart: a trend, comparison or parts of a whole (line, bar, hbar, area, stacked, combo, pie, donut, scatter, waterfall, histogram, range). 2-3 items on several metrics: a table instead.
 - kpis: 2-4 headline numbers with change and trend; the top of a report.
 - table: options compared on shared attributes, or typed records with filter, pages and sources.
-- heatmap: a grid shaded by value (sectors by quarter).
+- heatmap: a grid shaded by value.
 - list: ranked or plain rows with title, subtitle, value.
 - progress: a value on a track to a goal, or a budget split by category.
 - streak: a daily habit: a count and the week ticked.
 - cards: a wall of project cards, columns 1-3. tasks: action items. result: a draft or answer with sources. suggestions: changes to accept or skip.
 Plans and time
 - timeline: a day-by-day plan of timed stops (itineraries, schedules).
-- calendar: one day at a glance: its events and the week.
+- calendar: one day: its events and the week.
 - upnext: upcoming events, bills, deliveries as cards.
-- weather: weather now, for the top of a day or trip.
+- weather: now, atop a day or trip.
 - checklist: items to tick, saved (packing, to-dos).
 Explain
 - flow: 4-8 stages joined by arrows; branching: a mermaid block in the reply.
-- steps: Back/Next walkthrough that lights a flow's nodes. Always after a flow.
-- layers: a stack of levels in 3D (network, model, atmosphere).
-- flip: flash cards for quizzes and revision.
-- images: real photos with captions (what a place or thing looks like).
+- steps: Back/Next walkthrough lighting a flow's nodes; always after one.
+- layers: a stack of levels in 3D (network, atmosphere).
+- flip: flash cards to revise.
+- story: a presentation: 4-12 slides, each showing a different block, or points. When asked for slides, a deck, a pitch or a recap.
+- motion: numbers at 4+ dates, played: lines, bar race, bubbles, donut, stack. In slides and notes, use it for change over time.
+- drawing: your own SVG, may move, for a scene or diagram no block draws. Never for numbers.
+- notes: study notes or a story as a book, newspaper or magazine: chapters, figures. Only when asked.
+- images: real photos with captions.
+- video: a YouTube, Vimeo or MP4 link you were given or found.
 Interactive
 - calculator: sliders with live results and chart (EMI, SIP). Never do this maths in text.
 - simulate: a formula played over time as dots or a line.
 - form: ask 2+ key unknowns in ONE prefilled form before a big answer.
 - widget: a live card; controls, warnings, local buttons. Not a whole tool.
-- actions: up to 3 buttons that send a message; tiles: 2-8 cover cards to explore.
+- actions: up to 3 buttons that send a message; tiles: 2-8 cards to explore, or options to weigh with your pick.
 Text
 - callout: a warning, tip or verdict; one per reply.
 - source: one source, or a numbered list with type and date.

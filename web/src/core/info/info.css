@@ -1,6 +1,7 @@
 /* Details (core/info): the ⓘ mark an item or a block with details carries, the panel it opens beside the ⓘ on a
-   wide board (direction A of mockups/popover-ux-2026-12-06.html) and the inline peek it opens under the item on a
-   narrow board, or when the panel has no room (direction C). */
+   wide board (direction A of mockups/popover-ux-2026-12-06.html), the inline peek it opens under the item on a
+   narrow board, or when the panel has no room (direction C), and the sheet it raises from the bottom of a phone's
+   screen (InfoSheet.tsx). */
 
 /* The board's panel is placed in board coordinates (InfoPanel.tsx). */
 .hb-blocks { position: relative; }
@@ -28,6 +29,9 @@
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }
+/* --hb-info-shift: the item at the end of a board's first row moves its mark left of the board's own buttons. The host
+   measures it and says how far (host/ExportChrome.tsx MARK_HOLDERS); each block adds it to the mark's own place, so what
+   stands beside the mark makes room. */
 .hb-info-mark::after { content: ""; position: absolute; inset: -9px; border-radius: 999px; }
 .hb-info-mark:hover { background: var(--hb-accent-soft); color: var(--hb-accent-ink); }
 .hb-info-mark:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; }
@@ -333,9 +337,135 @@
 .hb-info-compact .hb-info-actions > .hb-link > a { align-self: center; }
 .hb-info-compact .hb-info-actions .hb-pill { width: 100%; justify-content: center; }
 
+/* The details' main button (InfoContent.tsx): what the item's own tap used to do, under the body. The body scrolls
+   in the panel and the sheet; this stays in view. A long message is cut with an ellipsis (its title says it whole). */
+.hb-info-foot { flex: none; display: flex; }
+.hb-info-act { width: 100%; min-height: 40px; justify-content: center; }
+.hb-info-act-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hb-info-peek > .hb-info-foot { padding: 0 14px 14px; }
+.hb-info-panel > .hb-info-foot { padding: 10px 16px 14px; border-top: 1px solid var(--hb-line); }
+
+/* The sheet (InfoSheet.tsx): details on a phone. A fixed layer over the whole screen: a dim, and at its foot the
+   sheet, at most 86% of the screen tall (the details scroll inside it) and clear of the home bar. Never inside a
+   box that moves or clips: the layer is a child of the board root, like the panel.
+   A swipe on the dim or the head moves nothing behind it (touch-action: none; InfoSheet.tsx stops the rest), and the
+   details keep their own scroll to themselves (overscroll-behavior).
+   The sheet carries no transform once it has risen, so a photo or a chart opened large from inside it (fixed layers
+   of their own) still gets the whole screen. */
+.hb-info-sheet-layer {
+  --hb-sheet-dim: rgba(8, 9, 12, 0.44);
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background-color: var(--hb-sheet-dim);
+  cursor: auto;
+  touch-action: none;
+  overscroll-behavior: contain;
+  -webkit-tap-highlight-color: transparent;
+  animation: hb-sheet-dim 0.3s ease-out;
+  transition: background-color 0.24s ease-in;
+}
+.dark .hb-info-sheet-layer { --hb-sheet-dim: rgba(0, 0, 0, 0.6); }
+.hb-info-sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  max-height: 86vh;
+  max-height: min(86dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 24px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  border-radius: 26px 26px 0 0;
+  background: var(--hb-surface);
+  color: var(--hb-ink);
+  box-shadow: 0 0 0 1px var(--hb-line), 0 -18px 48px rgba(0, 0, 0, 0.22);
+  font-size: calc(14 * var(--hb-px, 1px));
+  line-height: 1.45;
+  text-align: start;
+  /* It rises on one long ease; let go after a short pull, it settles back on the board's own curve. */
+  animation: hb-sheet-rise 0.46s cubic-bezier(0.19, 1, 0.22, 1);
+  transition: transform 0.3s var(--hb-ease-out);
+}
+/* Leaving (InfoSheet.tsx keeps it drawn for as long as this takes): the sheet slides down from wherever it is, a
+   finger's pull included, and the dim clears. */
+.hb-info-sheet-layer[data-leaving] { background-color: transparent; animation: none; }
+.hb-info-sheet-layer[data-leaving] > .hb-info-sheet {
+  transform: translateY(100%);
+  animation: none;
+  transition: transform 0.24s cubic-bezier(0.4, 0, 1, 1);
+}
+/* The grab pill and the title row are where a finger pulls the sheet down. */
+.hb-info-sheet-grab { flex: none; display: block; padding: 8px 0 2px; touch-action: none; cursor: grab; }
+.hb-info-sheet-grab::before {
+  content: "";
+  display: block;
+  width: 38px;
+  height: 5px;
+  margin: 0 auto;
+  border-radius: 3px;
+  background: var(--hb-line-strong);
+}
+.hb-info-sheet > .hb-info-head {
+  align-items: flex-start;
+  padding: 8px 14px 10px 20px;
+  touch-action: none;
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.hb-info-sheet .hb-info-title {
+  font-size: calc(19 * var(--hb-px, 1px));
+  line-height: calc(25 * var(--hb-px, 1px));
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.hb-info-sheet .hb-info-meta { margin-top: 2px; font-size: calc(13 * var(--hb-px, 1px)); }
+.hb-info-sheet .hb-info-close { width: 34px; height: 34px; background: var(--hb-well); color: var(--hb-ink-2); cursor: pointer; }
+.hb-info-sheet > .hb-info-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 14px;
+  padding: 4px 20px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+/* The details scroll inside the sheet, so their blocks keep their own height: as flex items of a box with a capped
+   height they would otherwise shrink to fit, and a card that clips its overflow (a list, a table) would lose its
+   last rows. (A slot draws no box: its block is the item.) */
+.hb-info-sheet > .hb-info-body > *,
+.hb-info-sheet > .hb-info-body > .hb-slot > * { flex-shrink: 0; }
+/* The item's headline, said again where the sheet covers the item: its figure and its badge. */
+.hb-info-sum { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.hb-info-sum-figure { display: flex; flex-direction: column; min-width: 0; }
+.hb-info-sum-value {
+  font-size: calc(40 * var(--hb-px, 1px));
+  line-height: 1.05;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.hb-info-sum-label { margin-top: 4px; font-size: calc(13 * var(--hb-px, 1px)); color: var(--hb-muted); }
+/* A thumb reads these at arm's length: the facts get the room the peek saves. */
+.hb-info-sheet .hb-info-facts { font-size: calc(14 * var(--hb-px, 1px)); line-height: calc(20 * var(--hb-px, 1px)); }
+.hb-info-sheet .hb-info-facts dt { padding: 9px 14px 9px 0; }
+.hb-info-sheet .hb-info-facts dd { padding: 9px 0; }
+.hb-info-sheet > .hb-info-foot { padding: 10px 16px 12px; border-top: 1px solid var(--hb-line); }
+.hb-info-sheet .hb-info-act { min-height: 50px; font-size: calc(15.5 * var(--hb-px, 1px)); }
+
 @keyframes hb-info-appear { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @keyframes hb-info-slide { from { opacity: 0; transform: var(--hb-info-from, none); } to { opacity: 1; transform: none; } }
+@keyframes hb-sheet-rise { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes hb-sheet-dim { from { background-color: transparent; } }
+@keyframes hb-sheet-fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .hb-info-mark { transition: none; }
   .hb-info-peek, .hb-info-panel[data-side] { animation: none; }
+  /* The sheet appears where it rests, with a short fade, and is gone at once when closed. */
+  .hb-info-sheet-layer { animation: none; transition: none; }
+  .hb-info-sheet { animation: hb-sheet-fade 0.16s ease-out; transition: none; }
+  .hb-info-sheet-layer[data-leaving] > .hb-info-sheet { transition: none; }
 }

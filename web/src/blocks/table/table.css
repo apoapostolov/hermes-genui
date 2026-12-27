@@ -100,8 +100,10 @@
 .hb-table-sources a { color: var(--hb-accent-ink); text-decoration: underline; text-underline-offset: 2px; }
 .hb-table-source-hint { margin-left: 4px; color: var(--hb-muted); }
 .hb-table-bar { display: flex; align-items: center; gap: 6px; min-width: 90px; }
-.hb-table-bar-fill { display: block; flex: 1 1 auto; height: 6px; border-radius: 999px; background: var(--hb-accent); }
-.hb-table-bar-value { flex: none; font-variant-numeric: tabular-nums; }
+/* The track is as long in every row, so a bar's share of it can be compared with the rows above and below. */
+.hb-table-bar-track { flex: 1 1 60px; min-width: 48px; height: 6px; border-radius: 999px; background: var(--hb-well); overflow: hidden; }
+.hb-table-bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--hb-accent); }
+.hb-table-bar-value { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
 .hb-table-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 8px; }
 .hb-table-tools input { min-width: 140px; max-width: 240px; padding: 5px 9px; border: 1px solid var(--hb-line-strong); border-radius: 8px; background: var(--hb-well); color: var(--hb-ink); font: inherit; font-size: calc(12 * var(--hb-px, 1px)); }
 .hb-table-tools input:focus-visible, .hb-table-pages button:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; }

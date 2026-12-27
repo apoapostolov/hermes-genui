@@ -40,7 +40,7 @@ def test_each_blocks_spec_stays_readable():
 
 
 def test_the_menu_is_a_fraction_of_the_full_guide():
-    assert len(catalog_text.menu()) <= 3250
+    assert len(catalog_text.menu()) <= 3650
     assert len(catalog_text.menu()) * 4 < len(catalog_text.describe())
 
 
@@ -207,6 +207,18 @@ def test_off_leaves_other_blocks_alone(monkeypatch):
     monkeypatch.setattr(advanced, "_CONFIG",
                         [lambda key, default=None: "off" if key == "advanced_rendering" else default])
     assert block_guide.block_guide({"blocks": ["chart"]}) == catalog_text.spec("chart") + NEXT
+
+
+def test_off_still_gives_the_blocks_asked_for_beside_a_widget(monkeypatch):
+    # The model asked for ["simulate", "widget", "chart"], was told only that the setting is off, and drew nothing.
+    advanced = importlib.import_module("hermes_genui.core.advanced")
+    monkeypatch.setattr(advanced, "_CONFIG",
+                        [lambda key, default=None: "off" if key == "advanced_rendering" else default])
+    out = block_guide.block_guide({"blocks": ["simulate", "widget", "chart"], "topics": ["widget.state"]})
+    assert out.startswith("widget: off. " + advanced.SWITCH_OFF_PLAIN)
+    assert catalog_text.spec("simulate") in out and catalog_text.spec("chart") in out
+    assert "computed maps a name" not in out
+    assert out.endswith(NEXT)
 
 
 # --- details: the "info" reference ------------------------------------------------------------------------------

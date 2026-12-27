@@ -8,6 +8,14 @@
   line-height: calc(18 * var(--hb-px, 1px));
   color: var(--hb-muted);
 }
+/* What Hermes Desktop gives the lists, quotes, headings, table heads and links of a reply (a margin, a line at the side,
+   another weight), set back to what a browser gives them. :where() weighs nothing, so every rule of a block goes first;
+   over the host's own rules it is styles/aboveHost.ts that puts it. */
+:where(.hb-blocks, .hb-tag) :where(li) { margin-block: 0; padding-inline-start: 0; }
+:where(.hb-blocks, .hb-tag) :where(blockquote) { padding-inline-start: 0; border-inline-start: 0; }
+:where(.hb-blocks, .hb-tag) :where(h1, h2, h3, h4) { line-height: inherit; color: inherit; }
+:where(.hb-blocks, .hb-tag) :where(th) { font-weight: bold; color: inherit; }
+:where(.hb-blocks, .hb-tag) :where(a) { text-underline-offset: auto; }
 /* Cards */
 .hb-card {
   background: var(--hb-card);

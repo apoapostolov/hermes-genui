@@ -31,7 +31,7 @@
 .hb-tile-cell { position: relative; min-width: 0; }
 .hb-tile-cell > .hb-tile { width: 100%; }
 .hb-tile-open { cursor: pointer; }
-.hb-tile-cell > .hb-info-mark { position: absolute; top: 8px; right: 8px; z-index: 1; }
+.hb-tile-cell > .hb-info-mark { position: absolute; top: 8px; right: calc(8px + var(--hb-info-shift, 0px)); z-index: 1; }
 .hb-tile-cell > .hb-info-mark:not([aria-expanded="true"]) { color: #fff; background: rgba(12, 8, 24, 0.42); backdrop-filter: blur(6px); }
 .hb-tiles:has(> .hb-info-peek-at) { grid-auto-flow: row dense; }
 .hb-tiles > .hb-info-peek-at > .hb-info-peek { grid-column: 1 / -1; margin-top: 0; }
@@ -75,6 +75,171 @@
   color: #fff;
   text-shadow: 0 1px 2px rgba(12, 8, 24, 0.55);
 }
+
+/* Option cards (Tiles.tsx): tiles that say what an option is worth weighing by. A card on the board's own paper with
+   a hairline: the figure large, the badge beside it, the title, the facts as quiet label and value lines, and a foot
+   row that says what a tap does. Cards in one row are as tall as the tallest, and the foot row sits at the bottom of
+   each, so the rows line up across cards. */
+.hb-opts { min-width: 0; }
+.hb-opts-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+/* Open details are a row of the grid right after their card's own row, as for cover tiles. */
+.hb-opts-strip:has(> .hb-info-peek-at) { grid-auto-flow: row dense; }
+.hb-opts-strip > .hb-info-peek-at > .hb-info-peek { grid-column: 1 / -1; margin-top: 0; }
+.hb-opt {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--hb-line);
+  border-radius: 22px;
+  background: var(--hb-card);
+  color: var(--hb-ink);
+  font: inherit;
+  text-align: start;
+  transition: transform 0.15s var(--hb-ease-out), border-color 0.15s ease;
+}
+.hb-opt-open, .hb-opt-act { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.hb-opt-open:active, .hb-opt-act:active { transform: scale(0.985); }
+.hb-opt-act:disabled { cursor: default; transform: none; }
+.hb-opt-pick { border-color: var(--hb-line-strong); }
+.hb-opt-act:focus-visible, .hb-opt-more:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; }
+@media (hover: hover) {
+  .hb-opt-open:hover, .hb-opt-act:not(:disabled):hover { border-color: var(--hb-line-strong); }
+}
+/* A photo fills the card's top edge to edge, inside its rounding. */
+.hb-opt-photo {
+  display: block;
+  margin: -14px -14px 2px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 21px 21px 0 0;
+  background: var(--hb-well);
+}
+.hb-opt-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hb-opt-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.hb-opt-figure { display: flex; flex-direction: column; min-width: 0; }
+/* A block's figures step down in size together as its longest one gets longer (figureSize), so each still fits
+   beside its badge and the cards of one block read on one line. */
+.hb-opt-value {
+  font-size: calc(38 * var(--hb-px, 1px));
+  line-height: 1;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hb-opt-value-long { font-size: calc(30 * var(--hb-px, 1px)); letter-spacing: -0.035em; }
+.hb-opt-value-longer { font-size: calc(24 * var(--hb-px, 1px)); letter-spacing: -0.03em; }
+.hb-opt-value-label {
+  margin-top: 6px;
+  font-size: calc(12 * var(--hb-px, 1px));
+  line-height: calc(16 * var(--hb-px, 1px));
+  color: var(--hb-muted);
+}
+/* The badge is a quiet chip; on the recommended card it is solid ink, the one strong mark on the row. A recommended
+   card with no badge words carries a small solid tick in the same place. */
+.hb-opt-badge { flex: none; }
+.hb-opt-badge-pick { background: var(--hb-ink); color: var(--hb-surface); }
+.hb-opt-tick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--hb-ink);
+  color: var(--hb-surface);
+}
+.hb-opt-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: calc(18 * var(--hb-px, 1px));
+  line-height: calc(23 * var(--hb-px, 1px));
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.hb-opt-name > svg { flex: none; color: var(--hb-muted); }
+.hb-opt-title { flex: 1; min-width: 0; }
+.hb-opt-sub {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: -5px;
+  font-size: calc(13 * var(--hb-px, 1px));
+  line-height: calc(18 * var(--hb-px, 1px));
+  color: var(--hb-ink-2);
+}
+.hb-opt-facts {
+  display: grid;
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
+  gap: 6px 14px;
+  font-size: calc(13 * var(--hb-px, 1px));
+  line-height: calc(18 * var(--hb-px, 1px));
+}
+.hb-opt-fact { display: contents; }
+.hb-opt-fact-label { color: var(--hb-muted); }
+.hb-opt-fact-value { text-align: end; font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+/* The foot row: "Look inside" on a card with details (the button the details belong to), or the words a tap sends
+   on a card without. Pushed to the card's bottom. */
+.hb-opt-more {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin: auto 0 0;
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid var(--hb-line);
+  border-radius: 0;
+  background: none;
+  color: var(--hb-ink-2);
+  font: inherit;
+  font-size: calc(13 * var(--hb-px, 1px));
+  line-height: calc(18 * var(--hb-px, 1px));
+  font-weight: 550;
+  text-align: start;
+  cursor: pointer;
+}
+.hb-opt-more > svg { flex: none; color: var(--hb-muted); }
+.hb-opt-more-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hb-opt-act:disabled .hb-opt-more { cursor: default; }
+
+/* On a phone: one row that swipes sideways and comes to rest a card at a time, the next card showing at the edge.
+   The row may run past the board to the screen's edges: a host says how far that is with --hb-bleed (0 unless said),
+   so the next card peeks in from the edge of the screen, not of the board. No scrollbar is drawn; the dots under the
+   row say where it rests, the resting card's dot drawn long. */
+.hb-opts-row > .hb-opts-strip {
+  display: flex;
+  margin-inline: calc(-1 * var(--hb-bleed, 0px));
+  /* (Room above and below for a card's focus ring: the row clips what leaves it.) */
+  padding: 4px var(--hb-bleed, 0px) 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--hb-bleed, 0px);
+  scrollbar-width: none;
+}
+.hb-opts-row > .hb-opts-strip::-webkit-scrollbar { display: none; }
+.hb-opts-row > .hb-opts-strip > .hb-opt { flex: 0 0 min(78%, 320px); scroll-snap-align: start; }
+/* The row clips what leaves it at its sides, so a card's focus ring is drawn just inside the card there. */
+.hb-opts-row > .hb-opts-strip > .hb-opt-act:focus-visible { outline-offset: -2px; }
+.hb-opts-dots { display: flex; justify-content: center; gap: 5px; margin-top: 6px; }
+.hb-opts-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--hb-line-strong);
+  transition: width 0.25s var(--hb-ease-out), background-color 0.25s ease;
+}
+.hb-opts-dot-on { width: 14px; background: var(--hb-ink-2); }
 @media (prefers-reduced-motion: reduce) {
-  .hb-tile { transition: none; }
+  .hb-tile, .hb-opt, .hb-opts-dot { transition: none; }
 }

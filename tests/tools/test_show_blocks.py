@@ -628,3 +628,12 @@ def test_person_photo_written_as_photo_is_checked():
 def test_person_image_wins_over_photo():
     both = {"type": "person", "name": "Ada", "image": "https://a.example/i.jpg", "photo": "https://made.up/p.jpg"}
     assert tools.photos_in(both) == [("image", "https://a.example/i.jpg")]
+
+
+def test_a_notes_cover_picture_must_come_from_find_photos(store_dir):
+    sections = [{"title": "One", "text": "Some prose."}, {"title": "Two", "text": "Some more."}]
+    note = {"type": "notes", "title": "T", "sections": sections, "cover": {"type": "image", "url": "https://made.up/c.jpg"}}
+    assert tools.show_blocks({"blocks": [note]}).endswith(f"- 0.cover.url: {WHY_PHOTO}")
+    assert tools.unknown_photos([note], {"https://made.up/c.jpg"}) == []
+    drawn = {"type": "drawing", "svg": "<svg/>", "info": [{"type": "image", "url": "https://made.up/i.jpg"}]}
+    assert tools.unknown_photos([{**note, "cover": drawn}], set()) == [f"0.cover.info.0.url: {WHY_PHOTO}"]

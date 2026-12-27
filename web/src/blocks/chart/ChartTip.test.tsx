@@ -18,6 +18,13 @@ describe("tipPlace", () => {
   it("never leaves through the left edge", () => {
     expect(tipPlace(50, 200, 120, 60, 100).left).toBe(2);
   });
+
+  it("keeps a tall card inside a short drawing when there is no room above the point", () => {
+    expect(tipPlace(100, 170, 120, 190, 600, 200).top).toBe(8);
+    // With room below, or where the height is not known, it goes below the point as before.
+    expect(tipPlace(100, 20, 120, 60, 600, 400).top).toBe(34);
+    expect(tipPlace(100, 170, 120, 190, 600).top).toBe(184);
+  });
 });
 
 describe("stepPick", () => {

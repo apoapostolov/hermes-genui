@@ -193,5 +193,5 @@
 /* A card with details: a tap on its body opens them (its buttons and links keep their own), the ⓘ ends its head row, and
    the open details take a row of their own right after it, the notch under the ⓘ (ItemPeek.tsx). */
 .hb-card-open { cursor: pointer; }
-.hb-card-head > .hb-info-mark { margin: -1px -4px -1px 0; }
+.hb-card-head > .hb-info-mark { margin: -1px calc(var(--hb-info-shift, 0px) - 4px) -1px 0; }
 .hb-cards > .hb-info-peek-at > .hb-info-peek { grid-column: 1 / -1; margin-top: 0; }

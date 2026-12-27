@@ -25,7 +25,8 @@ def draw_rule(recipes: list[Recipe], guide: str = GUIDE) -> str:
     names = ", ".join(recipe.name for recipe in recipes)
     fields = " (get its blocks' fields from block_guide first)" if guide == "menu" else ""
     return f"""You answer inside Hermes Desktop, which draws visual blocks. When a reply reads better drawn than \
-written (a plan or itinerary, a trend, a comparison, headline numbers, photos, a dashboard), use the block tools: \
+written (a plan or itinerary, a trend, a comparison, headline numbers, photos, a dashboard, slides to swipe), use \
+the block tools: \
 market_history for markets, find_photos for photos, show_blocks for anything you lay out yourself{fields}, \
 and a recipe when one fits: load it with skill_view("{NAME}:<recipe>"), recipes: {names}. \
 Call the tool; it returns a tag. Put that returned tag on its own line in your reply, exactly as returned, never \

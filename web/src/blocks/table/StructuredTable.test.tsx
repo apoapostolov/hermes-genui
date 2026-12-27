@@ -316,3 +316,14 @@ describe("the first column stays solid while a wide table scrolls sideways", () 
     expect(rules(/th\.hb-table-sticky-first/).join("")).toMatch(/z-index:\s*2/);
   });
 });
+
+it("draws each bar as its share of a track that is as long in every row", () => {
+  const rows = [{ bowler: "Meera", wickets: 24 }, { bowler: "Imran", wickets: 18 }, { bowler: "Joel", wickets: 12 }];
+  const { container } = render(<Blocks blocks={readBlocks([{ type: "table", rows, columns: [
+    { id: "bowler", label: "Bowler" }, { id: "wickets", label: "Wickets", kind: "bar", max: 24 }] }])} />);
+  const fills = [...container.querySelectorAll<HTMLElement>(".hb-table-bar-track > .hb-table-bar-fill")];
+  expect(fills.map((fill) => fill.style.width)).toEqual(["100%", "75%", "50%"]);
+  // The fill is not stretched by the row it sits in: that made every bar full length.
+  expect(tableCss).toMatch(/\.hb-table-bar-fill \{ display: block; height/);
+  expect(tableCss).not.toMatch(/\.hb-table-bar-fill \{[^}]*flex:/);
+});

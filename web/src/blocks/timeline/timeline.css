@@ -3,6 +3,9 @@
 .hb-timeline-group { display: flex; flex-direction: column; }
 .hb-timeline-group > .hb-chip { margin-bottom: 10px; }
 .hb-stop { display: grid; grid-template-columns: 46px 22px 1fr; column-gap: 8px; }
+/* Times that are long words ("Afternoon") get a column that holds one whole. */
+.hb-timeline[data-times="words"] .hb-stop { grid-template-columns: calc(68 * var(--hb-px, 1px)) 22px 1fr; }
+.hb-timeline[data-times="words"] .hb-info-peek { margin-left: calc(76 * var(--hb-px, 1px)); }
 .hb-stop-time {
   padding-top: 2px;
   text-align: right;

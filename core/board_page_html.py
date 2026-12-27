@@ -107,7 +107,8 @@ def _policy(renderer: bytes, *, remote_images: bool = False) -> str:
         f"script-src 'sha256-{digest}'",
         "style-src 'unsafe-inline'",
         "connect-src 'none'",
-        "img-src https:" if remote_images else "img-src 'none'",
+        # data: is a picture that is already in the page (a drawing); it asks nothing of any network.
+        "img-src https: data:" if remote_images else "img-src data:",
         "object-src 'none'",
         "frame-src 'none'",
         "worker-src 'none'",

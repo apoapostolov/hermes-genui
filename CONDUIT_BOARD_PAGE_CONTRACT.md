@@ -243,6 +243,12 @@ mechanism; do not introduce new platform signaling.
 Opening a session originating on another platform does not
 change its original classification.
 
+A message sent from a phone app gets its board as this same page,
+written to the chat's folder and opened by Hermes' `::preview`
+line (`core/phone_page.py`). Conduit names no client kind to
+Hermes, so its connection's `X-Conduit-Platform` header tells
+the phone app from the desktop one.
+
 Verify rendering behavior on both Conduit applications and
 retain text-only fallback for unsupported surfaces.
 

@@ -563,3 +563,21 @@ describe("a null in the data", () => {
     expect(area.container.querySelectorAll('path[fill-opacity=".3"]').length).toBe(2);
   });
 });
+
+describe("the big number over columns of named things", () => {
+  const bars = (x: string[], data: number[]) => readBlocks([{ type: "chart", kind: "bar", title: "Runs", x, series: [{ name: "Runs", data }] }]);
+  it("is the tallest one's, with its name", () => {
+    const { container } = render(<Blocks blocks={bars(["Asha", "Rohan", "Imran", "Dev"], [402, 486, 351, 298])} />);
+    expect(container.querySelector(".hb-chart-big")!.textContent).toBe("486");
+    expect(container.querySelector(".hb-chart-at")!.textContent).toBe("Rohan");
+  });
+  it("stays the latest one's when the columns are weekdays, though such bars could lie down", () => {
+    const { container } = render(<Blocks blocks={bars(["Mon", "Tue", "Wed", "Thu"], [612, 845, 790, 640])} />);
+    expect(container.querySelector(".hb-chart-big")!.textContent).toBe("640");
+  });
+  it("stays the latest one's when the columns are months", () => {
+    const { container } = render(<Blocks blocks={bars(["Mar", "Apr", "May", "Jun"], [612, 845, 790, 640])} />);
+    expect(container.querySelector(".hb-chart-big")!.textContent).toBe("640");
+    expect(container.querySelector(".hb-chart-at")!.textContent).toBe("");
+  });
+});

@@ -19,7 +19,8 @@
 .hb-list-split { display: flex; align-items: center; border-top: 1px solid var(--hb-line); }
 .hb-list > .hb-list-split:first-child, .hb-list-heading + .hb-list-split { border-top: 0; }
 .hb-list-split > .hb-list-row { flex: 1 1 auto; min-width: 0; border-top: 0; padding-inline-end: 10px; }
-.hb-list-split > .hb-info-mark { margin-inline-end: 16px; }
+.hb-list-split > .hb-info-mark { margin-inline-end: calc(16px + var(--hb-info-shift, 0px)); }
+.hb-list-open > .hb-info-mark { margin-inline-end: var(--hb-info-shift, 0px); }
 /* The open details sit under their row, inset like the row's own padding, the notch over the ⓘ. */
 .hb-list > .hb-info-peek { margin: 4px 12px 10px; }
 .hb-list-rank {

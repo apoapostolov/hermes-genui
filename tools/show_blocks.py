@@ -5,13 +5,15 @@ import math
 
 from ..blocks.chart import CHART_KINDS
 from ..blocks.common import align_word, board_address, follow_up_problems, follow_up_words, link_problems, link_words
+from ..blocks.notes import FIRST_LOOK, look_of, with_looks
 from ..core import advanced, drawn, store, surface
 from ..core.catalog_text import describe, icons_line, spec
 from ..core.catalog_text import menu as core_menu
 from ..core.guide import GUIDE
-from ..core.check import (IMAGE_URL_FIELDS, MAX_NESTING, check_blocks, child_lists, guess_kinds, too_deep,
-                          too_many_details)
+from ..core.check import (HOLDERS, IMAGE_URL_FIELDS, MAX_NESTING, check_blocks, child_lists, guess_kinds,
+                          too_deep, too_many_details)
 from ..core.info import info_lists
+from . import videos
 
 __all__ = ["SHOW_BLOCKS_SCHEMA", "child_lists", "paste_instruction", "resolve_includes", "show_blocks",
            "tag_for", "unknown_photos"]
@@ -107,6 +109,7 @@ def photos_in(block: dict) -> list[tuple[str, object]]:
     → [("cards.1.image", "https://a/z.jpg")]   (a card or list row without an image has nothing to check)
     {"type": "tiles", "items": [{"title": "Kyoto", "image": "https://a/k.jpg"}]} → [("items.0.image", "https://a/k.jpg")]
     {"type": "steps", "items": [{"title": "Attend", "image": "https://a/s.jpg"}]} → [("items.0.image", "https://a/s.jpg")]
+    {"type": "story", "slides": [{"title": "Kyoto", "image": "https://a/k.jpg"}]} → [("slides.0.image", "https://a/k.jpg")]
     {"type": "person", "name": "Ada", "image": "https://a/ada.jpg"}                 → [("image", "https://a/ada.jpg")]
     {"type": "person", "name": "Ada", "photo": "https://a/ada.jpg"}                 → [("photo", "https://a/ada.jpg")]
     (A photo inside details is found by unknown_photos, which walks the details' blocks as it does any child.)
@@ -122,7 +125,8 @@ def photos_in(block: dict) -> list[tuple[str, object]]:
     if kind == "image":
         field = next((k for k in IMAGE_URL_FIELDS if str(block.get(k, "")).startswith("https://")), None)
         return [(field, block[field])] if field else []
-    parts = {"flip": ("cards",), "list": ("items", "rows"), "tiles": ("items",), "steps": ("items",)}.get(kind)
+    parts = {"flip": ("cards",), "list": ("items", "rows"), "tiles": ("items",), "steps": ("items",),
+             "story": ("slides",)}.get(kind)
     if not parts:
         return []
     name = next((k for k in parts if isinstance(block.get(k), list)), None)
@@ -137,12 +141,19 @@ def _with_child_lists(block: dict, lists: dict[str, list]) -> dict:
 
     ({"type": "tabs", "tabs": [{"label": "A", "children": [inc]}]}, {"tabs.0.children": [chart]})
     → {"type": "tabs", "tabs": [{"label": "A", "children": [chart]}]}
+    A story's slides the same way, under "slides.0.children".
     """
     if "children" in lists:
         return {**block, "children": lists["children"]}
-    tabs = [{**tab, "children": lists[f"tabs.{j}.children"]} if f"tabs.{j}.children" in lists else tab
-            for j, tab in enumerate(block["tabs"])]
-    return {**block, "tabs": tabs}
+    # A tabs block or a story: the lists sit one level down, in each tab or slide.
+    holder = HOLDERS[block["type"]]
+    parts = []
+    for j, part in enumerate(block[holder]):
+        where = f"{holder}.{j}.children"
+        if where in lists:
+            part = {**part, "children": lists[where]}
+        parts.append(part)
+    return {**block, holder: parts}
 
 
 def unknown_photos(blocks: list, known: set[str], path: str = "") -> list[str]:
@@ -154,6 +165,8 @@ def unknown_photos(blocks: list, known: set[str], path: str = "") -> list[str]:
     → ["0.url: use only image URLs that find_photos or image_generate returned"]
     [{"type": "callout", "text": "Hi", "info": [{"type": "person", "name": "Ada", "image": "https://made.up/a.jpg"}]}]
     → ["0.info.0.image: use only image URLs that find_photos or image_generate returned"]
+    [{"type": "notes", "title": "T", "cover": {"type": "image", "url": "https://made.up/c.jpg"}, "sections": [...]}]
+    → ["0.cover.url: use only image URLs that find_photos or image_generate returned"]
     """
     problems = []
     for i, block in enumerate(blocks):
@@ -163,6 +176,10 @@ def unknown_photos(blocks: list, known: set[str], path: str = "") -> list[str]:
         for where, url in photos_in(block):
             if url not in known:
                 problems.append(f"{here}.{where}: use only image URLs that find_photos or image_generate returned")
+        # A note's cover is one block, not a list of them, so child_lists does not name it.
+        if block.get("type") == "notes" and isinstance(block.get("cover"), dict):
+            on_cover = unknown_photos([block["cover"]], known)
+            problems += [f"{here}.cover{problem.removeprefix('0')}" for problem in on_cover]
         for where, children in child_lists(block) + info_lists(block):
             problems += unknown_photos(children, known, f"{here}.{where}.")
     return problems
@@ -277,6 +294,17 @@ LIVING_MENU = ("\n\nBoards live: the id in a board's tag is its address, so a bo
                "in place (target) or connected to (links) instead of redrawn. See target and links.")
 
 
+def _what_plays(on_video: list[str]) -> str:
+    """What the board's video links really lead to, so the model can take back one it did not mean; "" without any.
+
+    ['"Big Buck Bunny" by Blender'] → 'The video on this board is "Big Buck Bunny" by Blender. ...'
+    """
+    if not on_video:
+        return ""
+    opening = "The video on this board is" if len(on_video) == 1 else "The videos on this board are"
+    return f"{opening} {'; '.join(on_video)}. If that is not what you meant, draw the board again without it.\n"
+
+
 def _gate(blocks: list, **kwargs) -> str | None:
     """The refusal a widget in this board gets under the Advanced rendering setting, or None to go on drawing.
 
@@ -323,6 +351,10 @@ def show_blocks(params: dict, **kwargs) -> str:
         problems = [p for p in (too_deep(blocks), too_many_details(blocks)) if p]
     if problems:
         return _not_drawn(problems)
+    blocks, problems, on_video = videos.look_up(blocks)
+    if problems:
+        return _not_drawn(problems)
+    blocks = with_looks(blocks, look_of(store.last_note_look()) or FIRST_LOOK)
     # The board's own placement words ride beside its blocks; said or not, a block can override either one.
     word, text_word = align_word(params.get("align")), align_word(params.get("text_align"))
     envelope: dict = {}
@@ -346,10 +378,10 @@ def show_blocks(params: dict, **kwargs) -> str:
         block_id = store.update(target, board)
         version = store.version_of(store.load(block_id, store.find_root(block_id)))
         drawn.note(str(kwargs.get("session_id") or ""), block_id)
-        return UPDATED.format(addr=block_id, version=version) + paste_instruction(block_id)
+        return UPDATED.format(addr=block_id, version=version) + _what_plays(on_video) + paste_instruction(block_id)
     block_id = store.save(board)
     drawn.note(str(kwargs.get("session_id") or ""), block_id)  # so a reply that loses the tag gets it back
-    return paste_instruction(block_id)
+    return _what_plays(on_video) + paste_instruction(block_id)
 
 
 # Each item is an object of the block's own fields, which the plugin checks itself. "additionalProperties: true"

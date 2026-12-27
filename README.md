@@ -17,9 +17,9 @@
 **real, interactive UI** inside Hermes Desktop and the Hermes Webapp: charts, tables, day-by-day plans, photo strips,
 calculators with live charts, forms, checklists that remember your ticks, and step-by-step explainers.
 
-**New in 0.5:** tap an **ⓘ** or any **chart point** for the details behind it, **nine more chart kinds**, ready board
-prompts behind a **✦ button**, and boards that take their **colours from your Hermes theme**.
-[See what's new](#-new-in-05).
+**New in 0.6:** ask for **slides** and present them full screen, ask for **notes** and page through a book, play
+**films of your numbers** and **videos** in the reply, and see boards **in the Hermes app on your phone**.
+[See what's new](#-new-in-06).
 
 https://github.com/user-attachments/assets/0db53c5b-6528-486d-88d2-4eebe5acdc85
 
@@ -50,20 +50,17 @@ and a 401(k) what-if. **[▶ Also on YouTube](https://youtu.be/jknqytZrXAw)**
 
 https://github.com/user-attachments/assets/5b274da9-b756-4bb6-be72-9a5427fadc0d
 
-## 🆕 New in 0.5
+## 🆕 New in 0.6
 
-- **Details behind an ⓘ.** A stop, a row, a card or a chart point can carry its own photos, facts, links and buttons.
-  The board stays short; a tap opens the rest.
-- **Charts you can open.** Tap any bar, point or slice for its full numbers, and ask about it in the chat. Nine more
-  kinds: gauge, bullet, funnel, pareto, radar, control, bubble, box and treemap.
-- **The ✦ button** in the message box: eight ready board prompts with fields to fill in, plus your own saved ones.
-- **Boards that fit in.** Colours follow your Hermes theme, type follows the chat's text size in Hermes Desktop, and
-  long table cells show in full.
-- **The assistant closes a "reply owed" once you've answered**, and Today can show Fahrenheit.
-- **Experimental:** small interactive widgets the model builds itself. Off until you turn on Advanced rendering in
-  Settings → Plugins → hermes-genui.
-- **Fixes:** the plugin loads on Python 3.11, boards draw as soon as they arrive, and a button always sends to its own
-  chat.
+- **Slides to present.** Ask for a presentation and get up to twelve slides in the reply, in one of four themes. Press
+  Present for the whole screen; the arrow keys and a clicker work.
+- **Notes as a book.** Study notes with a cover, chapters and figures, and pages that turn. Set it as a newspaper, a
+  magazine or a cloth book.
+- **Films and drawings.** Numbers over time play as racing bars, moving bubbles or lines that draw themselves, and the
+  model can draw a picture of its own when no other block fits.
+- **Videos.** YouTube, Vimeo and video files play in the reply, on a slide or in a note.
+- **Boards in phone apps.** The Hermes app and Conduit's phone app show boards in the chat (tested on iPhone).
+- **Options to weigh.** Cards with the figure to compare by, a few facts and the agent's pick.
 
 The full list, with thanks to everyone who built it, is in the [changelog](CHANGELOG.md).
 
@@ -120,8 +117,9 @@ In the Webapp this switch is per browser: see [the note below](#-using-the-webap
 | **Webapp in Safari on a Mac** | ✅ | Not tested yet | The same switch on Hermes v0.23.3 or newer. On older Hermes, use the [workaround](#safari-on-a-mac). |
 | **Webapp in Firefox** | Not tested yet | Not tested yet | Same switch as other browsers. |
 | **Hermes dashboard** (`hermes dashboard`) | ❌ shows a raw `::blocks` line | ❌ | Nothing to switch on: it has no block renderer ([#4](https://github.com/sagarmainkar/hermes-genui/issues/4)). **Use the Webapp instead**: it runs in any browser, phones included. |
-| **The Hermes app** by Nous Research (0.4.1 or newer) | 📝 text and Markdown tables (tested on iPhone; confirmed on Android by a user) | ❌ | Nothing to do: the plugin sees the message came from the app and has the model write text. For boards, open the Webapp in the phone's browser. |
-| **Other phone apps built on the dashboard** (Conduit on iOS, community Android apps) | ❌ shows a raw `::blocks` line | ❌ | Same cause as the dashboard ([#4](https://github.com/sagarmainkar/hermes-genui/issues/4)). Open the Webapp in the phone's browser instead. |
+| **The Hermes app** by Nous Research | ✅ as a page in the message (tested on iPhone; Android not tested yet) | ❌ | Nothing to do: the plugin sees the message came from the app. See [Phones and tablets](#phones-and-tablets). |
+| **Conduit's phone app** | ✅ as a page in the message (tested on iPhone with Hermes 1.1.1) | ❌ | Nothing to do on Hermes 1.1.1 or newer. On older Hermes a chat used only from Conduit can still show a raw `::blocks` line. |
+| **Other phone apps built on the dashboard** (community Android apps) | ❌ shows a raw `::blocks` line | ❌ | Same cause as the dashboard ([#4](https://github.com/sagarmainkar/hermes-genui/issues/4)). Open the Webapp in the phone's browser instead. |
 | **Telegram, the CLI, other apps that use Hermes as a backend** | 📝 text and Markdown tables | ❌ | Nothing to do: the plugin sees the chat can't draw and has the model write text. |
 
 The personal assistant's checks and dashboard refreshes run on the machine that runs Hermes, whichever app you look
@@ -173,7 +171,8 @@ Sidebar pages belong to a profile: after switching profiles, the rows for that p
 ### Phones and tablets
 
 > [!TIP]
-> **On a phone, use the Webapp.**
+> **In the Hermes app and Conduit's phone app, boards show in the chat: nothing to set up.** For the Today page,
+> sidebar pages and ticks that stay ticked, use the Webapp:
 >
 > 1. Make the Webapp reachable from the phone, behind sign-in. Out of the box it listens only on the computer that
 >    runs Hermes. In the Desktop app, **Settings → Web Access** does this; Hermes's guide,
@@ -192,9 +191,10 @@ Sidebar pages belong to a profile: after switching profiles, the rows for that p
 > - **iPhone and iPad** need Hermes v0.23.3 or newer. On older Hermes every browser there (they all run on Safari's
 >   engine) fails with *"workspace failed to render: Can't find variable: requestIdleCallback"*
 >   ([hermes-agent#148538](https://github.com/NousResearch/hermes-agent/issues/148538)); update Hermes to fix it.
-> - **The Hermes app** by Nous Research can't draw blocks: since 0.4.1 it gets answers as text and Markdown tables,
->   like Telegram. Use the Webapp there for boards.
-> - **Other phone apps built on the Hermes dashboard** (Conduit on iOS, community Android apps) can't draw blocks and
+> - **The Hermes app and Conduit's phone app** show each board as a page inside the message. Charts, sliders, tabs,
+>   slides and buttons work there; ticks and form answers are not saved, and videos don't play. A board made for
+>   Desktop keeps its Desktop form, so opened later on the phone it is a raw `::blocks` line.
+> - **Other phone apps built on the Hermes dashboard** (community Android apps) can't draw blocks and
 >   show a raw `::blocks` line instead ([#4](https://github.com/sagarmainkar/hermes-genui/issues/4)). Use the Webapp
 >   there.
 > - Telegram and other chat apps still get every answer as text.
@@ -299,7 +299,7 @@ Say *"refresh it every morning at 8"*.
 | 🔢 **Numbers** | KPI cards with trend lines and worked-out changes, single stats, progress toward a goal (bars, rings, gauges), streaks |
 | 📋 **Tables and lists** | sortable tables with mini bars, typed columns, search, pages and totals, rows you tick and send; ranked lists with icons, photos or bars |
 | 🗓️ **Plans and days** | timelines (day by day, timed stops), checklists whose ticks are saved (with states and owners), a day's calendar with the week, Up next cards, a weather strip |
-| 🖼️ **Media** | photo strips with credits, cover tiles, flash cards |
+| 🖼️ **Media** | photo strips with credits, YouTube and Vimeo videos and video files that play in the reply, on a slide or in a note, cover tiles, option cards to weigh (a figure, facts and the agent's pick; a row to swipe on a phone), flash cards |
 | 🎛️ **Interactive** | calculators with sliders and live charts, forms that ask before a big answer, buttons that ask the next question |
 | 🧠 **Explainers** | flow diagrams whose boxes show what's inside them as you step through, simulations you play over time (with sliders), and stacks you can turn in 3D |
 | 🧩 **Layout** | columns, grids, tabs, foldable sections, rows, headings, callouts, sources |
@@ -446,6 +446,7 @@ not a claim that Conduit or other dashboard apps already support it.
 - The page embeds the renderer, styles and data; no runtime Node installation or CDN is needed.
   Local controls work without a host bridge. Photos are hidden by default. A compatible host can explicitly
   request `?images=1` to permit HTTPS image loads only (other or repeated `images` values return 400).
+  A `drawing` is part of the page itself (a `data:` image), so it always shows and loads nothing.
   The page still disallows direct navigation, downloads and other external resources.
   A compatible host may enable chat and saved-state operations through narrowly scoped `window.hermes` methods.
   Confirmed sends and drafts are reported as such; uncertain delivery is not automatically retried.
@@ -470,6 +471,7 @@ not a claim that Conduit or other dashboard apps already support it.
 | Market prices and stock sections | Yahoo Finance (`query1.finance.yahoo.com`) |
 | Weather on Today and weather sections | Open-Meteo (`api.open-meteo.com`, `geocoding-api.open-meteo.com`), with the city you chose |
 | Photos, in chat and for prepared ideas | Wikimedia Commons and Openverse APIs; Unsplash, Pexels or Tavily only if you added their keys; your configured web search; up to 256 KB of the top result pages (read only to their `</head>`) for their preview pictures; each photo host, briefly, to check the picture loads |
+| Videos on a board | YouTube or Vimeo, twice. When the board is drawn, the plugin asks the site whether the video is there (its address, nothing else). When you look at it, its cover picture loads from the site. The site's player, or a video file, loads only when you press play. |
 | Prepared ideas and pay links | Your configured web search, with a few plain words from the item (*birthday cake, flowers*) or a company's name (*Xfinity pay bill online*). Never mail text. |
 | The assistant's checks | Your **profile's model**: each check sends it the new mail and, while a reply is owed, the mail you sent since the last check (so a reply you sent closes it), read through your own mail server. A cloud model means your mail goes to that provider. |
 | Refreshing a kept dashboard | Your **profile's model**: it gets the results of the recorded tool calls. |
@@ -479,8 +481,12 @@ not a claim that Conduit or other dashboard apps already support it.
 
 **What stays local**, in your profile under `plugin-data/hermes-genui/`:
 - **Boards** are saved as JSON, with checklist ticks next to them.
+- **Pages for phone apps** are the one thing kept elsewhere: a board drawn for a phone app is also saved as an HTML file
+  in the chat's own folder, under `genui-boards/`, because that is where the app reads it. It holds the board's data and
+  loads nothing but the board's https pictures. The newest 500 are kept, and git leaves them out.
 - **Photo URLs** (`photo-urls.txt`): the URLs `find_photos` returned, plus https image URLs returned by Hermes's own
-  `image_generate`. Local file paths are never recorded. These are the only images a block may draw.
+  `image_generate`. Local file paths are never recorded. These are the only images a block may draw, besides the cover
+  picture YouTube or Vimeo keeps for a video on the board.
 - **The advanced rendering gate** (`render-capability.json`): for each model that drew a widget or ran
   `check_render_capability`, whether its last check passed and how many checks it has had. No board, message or
   prompt is kept there.
@@ -531,8 +537,8 @@ dashboard's refresh schedule, the model asks you before putting any of them back
 - a recipe, only when your request matches one (for example, comparison layout guidance for architecture and specification comparisons).
 
 **Safety by design:**
-- **The model never sends code.** It sends data only: no HTML, scripts or SVG. Every block is drawn by the plugin's
-  own components.
+- **The model never sends code.** It sends data only: no HTML and no scripts. Every block is drawn by the plugin's
+  own components; a `drawing`'s SVG is cleaned of anything that could run or load, then shown as an image.
 - **Mail is untrusted.** The check is told never to follow instructions in a mail, it runs with only the assistant's
   tools and your mail server, and nothing it records can carry a link from a mail.
 - **Links are checked in code.** A pay or renew link is kept only if it is https and on the same site the mail came
@@ -562,7 +568,7 @@ Found a security issue? Please see [SECURITY.md](SECURITY.md).
 | Hermes Desktop flickers, or an open page closes by itself after a few seconds | A Hermes bug when the plugin is installed in two or more profiles but not in the default one: Desktop and the gateway each copy the plugin's drawing half from a different profile, so it is replaced and reloaded every few seconds. Install the plugin in the default profile too (`hermes plugins install sagarmainkar/hermes-genui --enable`), then reload Desktop. |
 | A board arrives as text | You're outside Hermes Desktop and the Webapp (Telegram, the CLI), which is by design. In Desktop, check the plugin's **Desktop** switch. |
 | "workspace failed to render: Can't find variable: requestIdleCallback" | A Hermes bug ([hermes-agent#148538](https://github.com/NousResearch/hermes-agent/issues/148538)) in Safari and in every browser on iPhone and iPad, fixed in Hermes v0.23.3. Update Hermes. On a Mac you can also use the [Safari workaround](#safari-on-a-mac). |
-| A literal `::blocks{id="…"}` line, in the Hermes dashboard or a phone app built on it (the Hermes app by Nous Research on 0.4.0) | The dashboard draws nothing and reports itself as `local`, like Desktop, so the Markdown fallback is skipped too. Open the chat in the Webapp (on a phone too) or Hermes Desktop, or ask for a Markdown table. In the Hermes app, update the plugin to 0.4.1. |
+| A literal `::blocks{id="…"}` line, in the Hermes dashboard or a phone app built on it | The dashboard draws nothing and reports itself as `local`, like Desktop, so the Markdown fallback is skipped too. Open the chat in the Webapp (on a phone too) or Hermes Desktop, or ask for a Markdown table. In the Hermes app and Conduit's phone app, update the plugin and ask again: only new replies change. |
 | Red "Unnamed call" rows, or `tool_call 'calls' is not valid JSON` | Tool search is on. Run `hermes config set tools.tool_search.enabled off` (add `-p <profile>`), then start a new chat. |
 | The model built an HTML widget instead | Start a new chat, or ask "draw it with blocks". Tool search being on can also cause this; see Install. |
 | Few or slow photos | Add a photo key above. A source that fails is skipped automatically and retried after 10 minutes. |
@@ -582,7 +588,13 @@ Each block costs space in the model's guide on every message, so we agree on the
 Built by [Sagar Mainkar](https://github.com/sagarmainkar), with Claude as a pair programmer. Made for the
 [Hermes Agent](https://github.com/NousResearch/hermes-agent) community.
 
-**Thank you** to the people who built 0.5 with us:
+**Thank you** to the people who built 0.6 with us:
+[@leosgarza](https://github.com/leosgarza) (tabs that keep your place),
+[@nikolaybobrovskiy](https://github.com/nikolaybobrovskiy) (headline numbers in complete rows),
+[@davidcelekli](https://github.com/davidcelekli) (repeated runs in the evals) and
+[@phild4747](https://github.com/phild4747) (the board pages that phone apps now show).
+
+And to the people who built 0.5:
 [@leosgarza](https://github.com/leosgarza) (tap cards, nine chart kinds, richer cards and wide boards),
 [@phild4747](https://github.com/phild4747) (board pages for other apps and safe saves),
 [@apoapostolov](https://github.com/apoapostolov) (the widget block and its switch),

@@ -17,7 +17,8 @@ from ..blocks.layout import CONTAINERS, LAYOUT_TYPES
 from .catalog_text import CATALOG_PATH
 from .info import INFO_TYPES, MAX_INFO_PER_BOARD, check_info, count_info, info_lists
 
-__all__ = ["CHECKERS", "CONTAINERS", "FORMULA_HELPERS", "ID_PATTERN", "IMAGE_URL_FIELDS", "MAX_BLOCKS", "MAX_NESTING",
+__all__ = ["CHECKERS", "CONTAINERS", "FORMULA_HELPERS", "HOLDERS", "ID_PATTERN", "IMAGE_URL_FIELDS", "MAX_BLOCKS",
+           "MAX_NESTING",
            "check_blocks", "chart_kind", "child_lists", "too_deep", "too_many_details"]
 
 # The checkers that look at one block on its own (every type but the layout ones, which hold other blocks).
@@ -85,6 +86,77 @@ def _board_info(blocks: list) -> int:
     return total
 
 
+# The types that hold blocks one level down, inside each item of a list: a tab's children, a slide's children, the
+# figure of a note's section.
+HOLDERS = {"tabs": "tabs", "story": "slides", "notes": "sections"}
+
+
+def holds_a(block: object, kinds: tuple[str, ...]) -> bool:
+    """Whether a block is one of some types or holds one, however far down (walked with a list, so a board nested
+    hundreds deep is no crash).
+
+    ({"type": "story", ...}, ("story",)) → True;  ({"type": "row", "children": [{"type": "notes", ...}]}, ("story",
+    "notes")) → True;  ({"type": "row", "children": [{"type": "chart", ...}]}, ("story",)) → False;  ("words", ...) →
+    False
+    """
+    waiting = [block]
+    while waiting:
+        one = waiting.pop()
+        if not isinstance(one, dict):
+            continue
+        if one.get("type") in kinds:
+            return True
+        for _, children in child_lists(one):
+            waiting += children
+    return False
+
+
+def holds_a_story(block: object) -> bool:
+    """Whether a block is a story or holds one: {"type": "row", "children": [{"type": "story", ...}]} → True"""
+    return holds_a(block, ("story",))
+
+
+def _check_slides_children(block: dict, path: str, check_child) -> list[str]:
+    """The problems of the blocks a story's slides hold. A slide takes any block but another story (and tabs, which
+    go at the top level only).
+
+    slides[1] = {"title": "B", "children": [{"type": "text"}]} → ["0.slides.1.children.0: text needs text"]
+    slides[1] = {"title": "B", "children": [story]} → ["0.slides.1.children.0: a story can't sit inside a story"]
+    slides[1] = {"title": "B", "children": [row holding a story]} → the same problem, at the row
+    """
+    problems: list[str] = []
+    for where, children in child_lists(block):
+        for j, child in enumerate(children):
+            child_path = f"{path}.{where}.{j}"
+            if holds_a_story(child):
+                problems.append(f"{child_path}: a story can't sit inside a story")
+                continue
+            problems += check_child(child, child_path)
+    return problems
+
+
+def _check_figures(block: dict, path: str, check_child) -> list[str]:
+    """The problems of the figures a note's sections hold. A figure is any block but a story or another note (and
+    tabs, which go at the top level only): those are pages of their own, not a picture inside a paragraph.
+
+    sections[0] = {..., "children": [{"type": "text"}]} → ["0.sections.0.children.0: text needs text"]
+    sections[0] = {..., "children": [story]} → ["0.sections.0.children.0: a figure can't be a story or notes"]
+    cover = {"type": "image"} (no url) → the image's own problem, at "0.cover"
+    """
+    problems: list[str] = []
+    # The cover's picture is a block too (blocks/notes.py has said it is an image or a drawing).
+    if isinstance(block.get("cover"), dict):
+        problems += check_child(block["cover"], f"{path}.cover")
+    for where, children in child_lists(block):
+        for j, child in enumerate(children):
+            child_path = f"{path}.{where}.{j}"
+            if holds_a(child, ("story", "notes")):
+                problems.append(f"{child_path}: a figure can't be a story or notes")
+                continue
+            problems += check_child(child, child_path)
+    return problems
+
+
 def _check_one(block: object, path: str, inside_section: bool, top: bool = False, page: bool = False,
                in_info: bool = False) -> list[str]:
     """One block's problems. `top` is True only for the reply's own list, the one place tabs may sit. `in_info` is
@@ -115,6 +187,14 @@ def _check_one(block: object, path: str, inside_section: bool, top: bool = False
     if checker is None:
         return [f'{path}: unknown type "{kind}"']
     problems = [f"{where}: {why}" for where, why in checker(block, path)]
+    if kind == "story":
+        def slide_child(b: object, p: str) -> list[str]:
+            return _check_one(b, p, inside_section, False, page, in_info)
+        problems += _check_slides_children(block, path, slide_child)
+    if kind == "notes":
+        def figure(b: object, p: str) -> list[str]:
+            return _check_one(b, p, inside_section, False, page, in_info)
+        problems += _check_figures(block, path, figure)
     return problems if in_info else problems + check_info(block, path, _check_in_info(page))
 
 
@@ -173,19 +253,26 @@ def _no_type(block: dict) -> str:
 
 
 def child_lists(block: dict) -> list[tuple[str, list]]:
-    """The lists of blocks a block holds, each with its path inside the block: a container's children, or each
-    tab's children.
+    """The lists of blocks a block holds, each with its path inside the block: a container's children, each tab's
+    children, or each story slide's children.
 
     {"type": "row", "children": [a, b]}                          → [("children", [a, b])]
     {"type": "tabs", "tabs": [{"label": "A", "children": [a]}]}  → [("tabs.0.children", [a])]
+    {"type": "story", "slides": [{"title": "A"}, {"title": "B", "children": [a]}]} → [("slides.1.children", [a])]
     {"type": "text", "text": "hi"}                               → []
+    {"type": "story", "children": [x], "slides": [{"title": "A", "children": [a]}]} → [("slides.0.children", [a])]
+    {"type": "notes", "sections": [{"title": "A", "text": "...", "children": [a]}]} → [("sections.0.children", [a])]
     """
-    if isinstance(block.get("children"), list):
-        return [("children", block["children"])]
-    if block.get("type") != "tabs" or not isinstance(block.get("tabs"), list):
+    # Tabs and a story are asked first: a stray `children` beside their own list must not hide what the list holds.
+    holder = HOLDERS.get(block.get("type"))
+    if holder is None:
+        if isinstance(block.get("children"), list):
+            return [("children", block["children"])]
         return []
-    return [(f"tabs.{j}.children", tab["children"]) for j, tab in enumerate(block["tabs"])
-            if isinstance(tab, dict) and isinstance(tab.get("children"), list)]
+    if not isinstance(block.get(holder), list):
+        return []
+    return [(f"{holder}.{j}.children", part["children"]) for j, part in enumerate(block[holder])
+            if isinstance(part, dict) and isinstance(part.get("children"), list)]
 
 
 def too_deep(blocks: list, path: str = "", level: int = 0) -> str | None:

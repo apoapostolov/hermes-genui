@@ -7,7 +7,7 @@ import { Icon } from "../../lib/Icon";
 
 export function Timeline({ title, groups }: TimelineBlock) {
   return (
-    <div className="hb-card hb-timeline">
+    <div className="hb-card hb-timeline" data-times={groups.some((g) => g.items.some((s) => /[^\s]{7}/.test(s.time ?? ""))) ? "words" : undefined}>
       {title && <div className="hb-card-title">{title}</div>}
       {groups.map((g, gi) => (
         <div key={gi} className="hb-timeline-group">

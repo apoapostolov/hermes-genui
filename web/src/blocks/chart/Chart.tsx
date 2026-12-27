@@ -4,7 +4,7 @@
 import { useContext, useId, useMemo, useRef, useState, type PointerEvent } from "react";
 import type { Block } from "../../registry";
 import { InInfo } from "../../core/info/context";
-import { binTotals, changePct, chartLabel, chartScales, fmt, fmtSpan, kindToDraw, stackSeries, totalAt, type ChartSpec } from "./chartData";
+import { binTotals, changePct, chartLabel, chartScales, fmt, fmtSpan, isMoment, kindToDraw, stackSeries, totalAt, type ChartSpec } from "./chartData";
 import { seriesEnds, xyLayout, xyTip, type XYLayout } from "./layout";
 import { useWidth } from "./useWidth";
 import { pickKeys } from "./pick";
@@ -28,6 +28,7 @@ import { PieChart } from "./PieChart";
 import { ScatterChart } from "./ScatterChart";
 import { WaterfallChart } from "./WaterfallChart";
 import { PointDetail, PointInfo } from "./PointDetail";
+import { SlideRoom } from "../story/onSlide";
 
 const WIDE_FROM = 60;  // a line with this many points may be drawn wider than the usual cap
 
@@ -35,7 +36,10 @@ const WIDE_FROM = 60;  // a line with this many points may be drawn wider than t
  *  too; StatFrame.tsx is their shared shell), pies and donuts, a scatter, a waterfall, and horizontal bars (asked for,
  *  or bars that read better as rows: see kindToDraw), have drawings of their own; the rest go up and down. */
 export function Chart({ spec, pointInfo }: { spec: ChartSpec; pointInfo?: Record<string, Block[]> }) {
-  return <PointInfo.Provider value={pointInfo}><Drawn spec={spec} /></PointInfo.Provider>;
+  // On a story's slide a chart is as tall as the slide has room for, whatever height it was written with.
+  const room = useContext(SlideRoom);
+  const drawn = useMemo(() => (room === null ? spec : { ...spec, height: room, roomy: true as const }), [spec, room]);
+  return <PointInfo.Provider value={pointInfo}><Drawn spec={drawn} /></PointInfo.Provider>;
 }
 
 function Drawn({ spec }: { spec: ChartSpec }) {
@@ -157,13 +161,28 @@ function lastIndex(spec: ChartSpec): number {
   return last < 0 ? spec.x.length - 1 : last;
 }
 
-/** Where the big number is read when nothing is picked: a histogram's tallest bin, anything else's latest value. */
-function headlineAt(spec: ChartSpec): number {
-  if (spec.type !== "histogram") return lastIndex(spec);
-  return Math.max(binTotals(spec.series[0].data).tallest, 0);
+/** Whether a chart's columns are named things (cities, costs) rather than moments: then no column is "the latest". */
+function namesThings(spec: ChartSpec): boolean {
+  if (spec.type !== "bar" && spec.type !== "combo") return false;
+  return !spec.x.every(isMoment);
 }
 
-/** The title, the line's change chip, and the big number: the value at the picked x label, or the latest. A stacked
+/** Where the big number is read when nothing is picked: a histogram's tallest bin, the tallest column of named things
+ *  (its name stands beside the number), anything else's latest value. */
+function headlineAt(spec: ChartSpec): number {
+  const data = spec.series[0].data;
+  if (spec.type === "histogram") return Math.max(binTotals(data).tallest, 0);
+  if (!namesThings(spec)) return lastIndex(spec);
+  let tallest = lastIndex(spec);
+  data.forEach((value, i) => {
+    const most = data[tallest] ?? null;
+    if (value !== null && (most === null || value > most)) tallest = i;
+  });
+  return tallest;
+}
+
+/** The title, the line's change chip, and the big number: the value at the picked x label, or the latest
+ *  (of named things, the tallest, with its name). A stacked
  *  chart's number is the whole pile; the other series's values sit beside it. A histogram shows the picked or tallest
  *  bin's count beside how many it counted, a range the picked window's dot (both ends when there is no dot). figure:
  *  false keeps only the title. */
@@ -183,7 +202,7 @@ function Headline({ spec, hover }: { spec: ChartSpec; hover: number | null }) {
   const withFigure = spec.figure !== false;
   // The bin's range, the window behind a dot, or the hovered x label: what the big number is about.
   const at = [
-    hover !== null || hist || span ? String(spec.x[shown]) : "",
+    hover !== null || hist || span || namesThings(spec) ? String(spec.x[shown]) : "",
     counted ? `${counted.total} counted` : "",
     span && span.now !== null && span.low !== null && span.high !== null ? fmtSpan(span.low, span.high, unit) : "",
   ].filter(Boolean).join(" · ");

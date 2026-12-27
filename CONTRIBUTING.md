@@ -166,7 +166,7 @@ shipped renderers match their source.
 
 ## What we keep simple
 
-GenUI now draws in more than one app: Hermes Desktop, the Webapp, and soon Conduit on desktop and the phone.
+GenUI now draws in more than one app: Hermes Desktop, the Webapp, and phone apps (the Hermes app and Conduit's).
 Everything a board does has to work the same in each of them, and someone has to keep it working. So we weigh each
 change by what it adds *and* by what it will cost to look after.
 

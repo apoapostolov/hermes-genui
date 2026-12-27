@@ -22,8 +22,9 @@
 // Details (core/info): each board holds its own open details (InfoBoard, one open at a time) and hands the board's
 // drawing to the details through DrawBlocks. A block that carries details of its own grows a .hb-info-corner
 // wrapper with its ⓘ in the corner and, while open inline, its details under it; every other block draws the DOM
-// it always drew. On a wide board details open in the board's one panel (BoardInfoPanel), the root's last child,
-// which draws nothing while no panel is open. Details read left whatever the board's placement (InfoContent.tsx
+// it always drew. On a wide board details open in the board's one panel (BoardInfoPanel), a child of the root
+// that draws nothing while no panel is open; on a phone they rise as the board's one sheet instead
+// (BoardInfoSheet, after the panel). Details read left whatever the board's placement (InfoContent.tsx
 // sets the board's voices back to unsaid, core/boardAlign.tsx).
 import { Component as ReactComponent, Fragment, useContext, useEffect, useRef, type ErrorInfo, type ReactNode } from "react";
 import { installWheelPassthrough } from "../host/wheel";
@@ -41,6 +42,7 @@ import { alignOf, textAlignOf } from "./readBlocks";
 import { DrawBlocks } from "./info/context";
 import { InfoBoard } from "./info/InfoBoard";
 import { BoardInfoPanel } from "./info/InfoPanel";
+import { BoardInfoSheet } from "./info/InfoSheet";
 import { infoOf, NO_OWN_INFO } from "./info/types";
 import { useInfo } from "./info/useInfo";
 
@@ -182,6 +184,7 @@ export function Blocks({ blocks, boardAlign, boardTextAlign, live, boardFollowUp
             {!!boardFollowUps?.length && <FollowUps items={boardFollowUps} />}
             {(parts.length > 0 || live === true) && <ProvenanceFooter parts={parts} live={live} />}
             <BoardInfoPanel />
+            <BoardInfoSheet />
           </div>
         </InfoBoard>
       </DrawBlocks.Provider>

@@ -1,0 +1,537 @@
+/* The looks of a note (looks.ts): newsprint, a cloth-bound book, a magazine. The markup is the same in every look, so
+   changing one is a change of attributes: data-look names the look (cloth-green), data-paper its family (cloth).
+   A plain note has no data-paper and nothing in the first part touches it.
+
+   Colour that must reach the edge of a page: to its sides, with box-shadows as wide as the page's margins, which take
+   no room in the text; to its top and foot, on a layer of its own (.hb-notes-edge; Notes.tsx says why). */
+
+/* --- Paper and ink: the board's tones, said again inside the note, so a figure on the page wears them too ---------- */
+.hb-notes[data-paper] {
+  --hb-notes-paper-tone: #f7f1e3;
+  --hb-notes-acc: #8c2f1c;
+  --hb-notes-rule: #1a150f;
+  --hb-notes-dot: rgb(0 0 0 / 0.035);
+  --hb-ink: #16120d;
+  --hb-ink-2: #3c332a;
+  --hb-muted: #6d6355;
+  --hb-line: rgb(26 21 15 / 0.16);
+  --hb-line-strong: rgb(26 21 15 / 0.3);
+  --hb-well: rgb(26 21 15 / 0.06);
+  --hb-card: #fffdf6;
+  --hb-surface: var(--hb-notes-paper-tone);
+  --hb-accent: var(--hb-notes-acc);
+  --hb-accent-soft: color-mix(in srgb, var(--hb-notes-acc) 15%, transparent);
+  --hb-accent-ink: var(--hb-notes-acc);
+  --hb-notes-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --hb-notes-display: Didot, "Bodoni 72", "Bodoni MT", "Playfair Display", Georgia, "Times New Roman", serif;
+  --hb-notes-small: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: var(--hb-ink);
+  background: radial-gradient(var(--hb-notes-dot) 1px, transparent 1px) 0 0 / 3px 3px, var(--hb-notes-paper-tone);
+}
+.dark .hb-notes[data-paper] {
+  --hb-notes-paper-tone: #1e1914;
+  --hb-notes-acc: #e5805f;
+  --hb-notes-rule: #e9dcc3;
+  --hb-notes-dot: rgb(255 240 215 / 0.03);
+  --hb-ink: #f1e7d3;
+  --hb-ink-2: #d5c8b0;
+  --hb-muted: #a4967f;
+  --hb-line: rgb(255 240 215 / 0.16);
+  --hb-line-strong: rgb(255 240 215 / 0.32);
+  --hb-well: rgb(255 240 215 / 0.07);
+  --hb-card: #29221b;
+}
+/* A turning leaf is the same paper. */
+.hb-notes[data-paper] .hb-notes-leaves {
+  --hb-notes-paper: linear-gradient(var(--hb-notes-paper-tone), var(--hb-notes-paper-tone));
+}
+
+/* --- The layer of colour behind the text: one page wide each, at its page's place in the row of pages --------------- */
+.hb-notes[data-paper] :is(.hb-notes-book, .hb-notes-leaf-page) { isolation: isolate; }
+.hb-notes-edge { position: absolute; top: 0; left: 0; z-index: -1; width: 100%; pointer-events: none; print-color-adjust: exact; }
+.hb-notes-edge-cover { height: 100%; }
+.hb-notes-edge-foot { top: auto; bottom: 0; height: calc(16 * var(--hb-px, 1px)); }
+.hb-notes-edge-head { left: calc(var(--hb-notes-column) * 100%); height: calc(26 * var(--hb-px, 1px)); }
+
+/* --- What the three share ------------------------------------------------------------------------------------------ */
+.hb-notes[data-paper] :is(.hb-notes-heading, .hb-notes-entry) .hb-notes-between { display: none; }
+.hb-notes[data-paper] .hb-notes-second { display: block; }
+.hb-notes[data-paper] p.hb-notes-front-title {
+  font-family: var(--hb-notes-display);
+  font-size: calc(var(--hb-notes-head) * var(--hb-px, 1px));
+  font-weight: 700;
+  /* The lines are set close: the last one's descenders need room of their own, or the clamp cuts them. */
+  padding-bottom: 0.2em;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+}
+/* The cover has said the title; the opening page keeps it for a screen reader only. */
+.hb-notes[data-paper] h2.hb-notes-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.hb-notes[data-paper] ol.hb-notes-contents { clear: both; margin-top: 0; padding-top: 0; border-top: 0; }
+.hb-notes[data-paper] .hb-notes-contents::before {
+  content: "Inside";
+  display: block;
+  margin-bottom: calc(6 * var(--hb-px, 1px));
+  font-family: var(--hb-notes-display);
+  font-size: calc(32 * var(--hb-px, 1px));
+  line-height: 1.1;
+  font-weight: 700;
+  color: var(--hb-ink);
+}
+.hb-notes[data-paper] .hb-notes-intro { margin-bottom: calc(16 * var(--hb-px, 1px)); }
+.hb-notes[data-paper] .hb-notes-entry {
+  padding: calc(8 * var(--hb-px, 1px)) 0;
+  border-bottom: 1px solid var(--hb-line-strong);
+  font-size: calc(16 * var(--hb-px, 1px));
+}
+.hb-notes[data-paper] .hb-notes-entry .hb-notes-number {
+  min-width: calc(20 * var(--hb-px, 1px));
+  font-family: var(--hb-notes-display);
+  font-size: calc(24 * var(--hb-px, 1px));
+  line-height: 1;
+  font-weight: 700;
+  font-variant-numeric: lining-nums;
+  color: var(--hb-notes-acc);
+}
+.hb-notes[data-paper] .hb-notes-entry .hb-notes-second {
+  margin-top: 2px;
+  font-size: calc(13.5 * var(--hb-px, 1px));
+  font-style: italic;
+  color: var(--hb-muted);
+}
+/* A chapter always starts a page, so its heading needs none of the room a plain note's keeps for two lines of text. */
+.hb-notes[data-paper] h3.hb-notes-heading { display: block; padding-bottom: 0; margin-bottom: calc(12 * var(--hb-px, 1px)); }
+.hb-notes[data-paper] .hb-notes-heading-title { display: block; text-wrap: balance; }
+.hb-notes[data-paper] .hb-notes-heading .hb-notes-number {
+  display: block;
+  font-family: var(--hb-notes-small);
+  font-size: calc(11 * var(--hb-px, 1px));
+  line-height: 1.3;
+  font-weight: 800;
+  font-variant-numeric: lining-nums;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--hb-notes-acc);
+}
+.hb-notes[data-paper] .hb-notes-heading .hb-notes-number::before { content: "Chapter "; }
+/* The first letter of a chapter, and of the opening paragraph, three lines deep in the look's colour. */
+.hb-notes[data-paper] .hb-notes-intro::first-letter,
+.hb-notes[data-paper] .hb-notes-heading + .hb-notes-text::first-letter {
+  float: left;
+  margin: 0;
+  padding: calc(5 * var(--hb-px, 1px)) calc(8 * var(--hb-px, 1px)) 0 0;
+  font-family: var(--hb-notes-display);
+  font-size: calc(58 * var(--hb-px, 1px));
+  line-height: 0.8;
+  font-weight: 700;
+  color: var(--hb-notes-acc);
+}
+.hb-notes[data-paper] p.hb-notes-rule { border: 0; border-radius: 0; background: none; padding: 0; margin-top: calc(16 * var(--hb-px, 1px)); }
+.hb-notes[data-paper] .hb-notes-rule-name {
+  font-family: var(--hb-notes-small);
+  font-size: calc(10.5 * var(--hb-px, 1px));
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--hb-notes-acc);
+}
+.hb-notes[data-paper] .hb-notes-rule-text { font-size: calc(18 * var(--hb-px, 1px)); line-height: 1.32; }
+
+/* --- Newspaper ----------------------------------------------------------------------------------------------------- */
+.hb-notes[data-paper="newspaper"] .hb-notes-front { justify-content: flex-start; align-items: stretch; gap: 0; padding: 0; }
+.hb-notes[data-paper="newspaper"] .hb-notes-front > * { order: 3; }
+.hb-notes[data-paper="newspaper"] p.hb-notes-front-by {
+  order: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 calc(12 * var(--hb-px, 1px));
+  padding-bottom: calc(6 * var(--hb-px, 1px));
+  border-bottom: 1px solid var(--hb-notes-rule);
+  font-family: var(--hb-notes-small);
+  font-size: calc(10 * var(--hb-px, 1px));
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: normal;
+  color: var(--hb-ink-2);
+}
+.hb-notes[data-paper="newspaper"] p.hb-notes-front-title {
+  order: 1;
+  margin: calc(14 * var(--hb-px, 1px)) 0 calc(4 * var(--hb-px, 1px));
+  line-height: 0.96;
+  text-transform: uppercase;
+}
+.hb-notes[data-paper="newspaper"] .hb-notes-front-line {
+  order: 2;
+  width: auto;
+  height: auto;
+  margin-bottom: calc(16 * var(--hb-px, 1px));
+  padding: calc(5 * var(--hb-px, 1px)) 0;
+  border-top: 1px solid var(--hb-notes-rule);
+  border-bottom: 3px double var(--hb-notes-rule);
+  background: none;
+}
+.hb-notes[data-paper="newspaper"] .hb-notes-front-line::before {
+  content: attr(data-chapters);
+  font-family: var(--hb-notes-serif);
+  font-size: calc(11.5 * var(--hb-px, 1px));
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--hb-ink-2);
+}
+.hb-notes[data-paper="newspaper"] p.hb-notes-lead {
+  margin: 0;
+  font-family: var(--hb-notes-serif);
+  font-size: calc(17 * var(--hb-px, 1px));
+  line-height: 1.42;
+  font-style: italic;
+  text-align: left;
+  text-wrap: pretty;
+  color: var(--hb-ink-2);
+}
+.hb-notes[data-paper="newspaper"] .hb-notes-lead::before {
+  content: "In brief";
+  display: table;
+  margin-bottom: calc(9 * var(--hb-px, 1px));
+}
+.hb-notes[data-paper="newspaper"] .hb-notes-lead::before,
+.hb-notes[data-paper="newspaper"] .hb-notes-heading .hb-notes-number {
+  width: fit-content;
+  padding: calc(4 * var(--hb-px, 1px)) calc(9 * var(--hb-px, 1px));
+  border-radius: 2px;
+  background: var(--hb-notes-acc);
+  color: var(--hb-notes-paper-tone);
+  font-family: var(--hb-notes-small);
+  font-size: calc(11 * var(--hb-px, 1px));
+  line-height: 1.3;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.hb-notes[data-paper="newspaper"] .hb-notes-contents::before { padding-bottom: calc(10 * var(--hb-px, 1px)); border-bottom: 3px double var(--hb-notes-rule); }
+.hb-notes[data-paper="newspaper"] .hb-notes-heading-title {
+  margin-top: calc(10 * var(--hb-px, 1px));
+  padding-bottom: calc(11 * var(--hb-px, 1px));
+  border-bottom: 1px solid var(--hb-line-strong);
+  font-size: calc(29 * var(--hb-px, 1px));
+  line-height: 1.05;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+.hb-notes[data-paper="newspaper"] .hb-notes-heading .hb-notes-second { font-style: italic; color: var(--hb-notes-acc); }
+.hb-notes[data-paper="newspaper"] p.hb-notes-rule {
+  padding: calc(10 * var(--hb-px, 1px)) 0;
+  border-top: 3px solid var(--hb-notes-rule);
+  border-bottom: 1px solid var(--hb-notes-rule);
+}
+.hb-notes[data-paper="newspaper"] .hb-notes-rule-text { font-size: calc(19 * var(--hb-px, 1px)); }
+
+/* --- Cloth book ---------------------------------------------------------------------------------------------------- */
+.hb-notes[data-paper="cloth"] { --hb-notes-cloth: #6b1d1a; --hb-notes-gold: #e3bf6c; }
+.hb-notes[data-look="cloth-green"] { --hb-notes-cloth: #1f4a38; --hb-notes-acc: #22604a; }
+.hb-notes[data-look="cloth-blue"] { --hb-notes-cloth: #1d355c; --hb-notes-acc: #27518f; }
+.hb-notes[data-look="cloth-plum"] { --hb-notes-cloth: #54284f; --hb-notes-acc: #7b3a73; }
+.dark .hb-notes[data-look="cloth-green"] { --hb-notes-acc: #7cc4a4; }
+.dark .hb-notes[data-look="cloth-blue"] { --hb-notes-acc: #8fb4ee; }
+.dark .hb-notes[data-look="cloth-plum"] { --hb-notes-acc: #d79bcf; }
+.hb-notes[data-paper="cloth"] .hb-notes-front {
+  position: relative;
+  padding: calc(26 * var(--hb-px, 1px)) calc(24 * var(--hb-px, 1px));
+  gap: calc(18 * var(--hb-px, 1px));
+}
+/* The cloth and its weave, over the whole page. */
+.hb-notes-edge-cover {
+  background:
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.09) 0 1px, transparent 1px 3px), var(--hb-notes-cloth);
+}
+/* The gold frame: a thin line and a thick one. */
+.hb-notes[data-paper="cloth"] .hb-notes-front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--hb-notes-gold);
+  outline: 3px solid var(--hb-notes-gold);
+  outline-offset: -9px;
+  pointer-events: none;
+}
+.hb-notes[data-paper="cloth"] p.hb-notes-front-title { line-height: 1.08; color: var(--hb-notes-gold); }
+.hb-notes[data-paper="cloth"] .hb-notes-front-line { width: auto; height: auto; background: none; line-height: 1; color: var(--hb-notes-gold); }
+.hb-notes[data-paper="cloth"] .hb-notes-front-line::before { content: "\25C6\2002\25C6\2002\25C6"; font-size: calc(9 * var(--hb-px, 1px)); }
+.hb-notes[data-paper="cloth"] p.hb-notes-front-by { white-space: normal; line-height: 1.4; color: #f0dcae; }
+.hb-notes[data-paper="cloth"] .hb-notes-piece { display: block; }
+.hb-notes:is([data-paper="cloth"], [data-paper="newspaper"]) .hb-notes-piece .hb-notes-between { display: none; }
+/* A drawing on the cloth writes its own words in the gold. */
+.hb-notes[data-paper="cloth"] .hb-notes-front { --hb-ink: var(--hb-notes-gold); --hb-muted: #f0dcae; }
+.hb-notes[data-paper="cloth"] .hb-notes-contents::before { content: "Contents"; text-align: center; color: var(--hb-notes-acc); }
+.hb-notes[data-paper="cloth"] h3.hb-notes-heading { padding-top: calc(6 * var(--hb-px, 1px)); text-align: center; }
+.hb-notes[data-paper="cloth"] .hb-notes-heading-title {
+  margin-top: calc(8 * var(--hb-px, 1px));
+  font-family: var(--hb-notes-display);
+  font-size: calc(28 * var(--hb-px, 1px));
+  line-height: 1.12;
+}
+.hb-notes[data-paper="cloth"] .hb-notes-heading .hb-notes-second {
+  margin-top: calc(6 * var(--hb-px, 1px));
+  font-family: var(--hb-notes-serif);
+  font-size: calc(16 * var(--hb-px, 1px));
+  font-weight: 400;
+  font-style: italic;
+  color: var(--hb-muted);
+}
+.hb-notes[data-paper="cloth"] .hb-notes-heading::after {
+  content: "\25C6";
+  display: block;
+  margin-top: calc(9 * var(--hb-px, 1px));
+  font-size: calc(9 * var(--hb-px, 1px));
+  line-height: 1;
+  color: var(--hb-notes-acc);
+}
+.hb-notes[data-paper="cloth"] p.hb-notes-rule {
+  padding: calc(16 * var(--hb-px, 1px)) calc(18 * var(--hb-px, 1px));
+  border: 1px solid var(--hb-notes-acc);
+  outline: 1px solid var(--hb-notes-acc);
+  outline-offset: -5px;
+  background: var(--hb-card);
+  text-align: center;
+}
+.hb-notes[data-paper="cloth"] .hb-notes-rule-text { font-size: calc(17 * var(--hb-px, 1px)); }
+
+/* --- Magazine: a colour for each chapter, six of them, then round again. --hb-notes-band is the colour under white
+   words, day and night; --hb-notes-acc is the same colour as ink on the page. ---------------------------------------- */
+.hb-notes[data-paper="magazine"] {
+  --hb-notes-band-1: #a8361f; --hb-notes-band-2: #1d5f63; --hb-notes-band-3: #93650c; --hb-notes-band-4: #663259; --hb-notes-band-5: #27466f; --hb-notes-band-6: #3c5a2c;
+  --hb-notes-acc-1: #a8361f; --hb-notes-acc-2: #1d5f63; --hb-notes-acc-3: #855a08; --hb-notes-acc-4: #663259; --hb-notes-acc-5: #27466f; --hb-notes-acc-6: #3c5a2c;
+}
+.dark .hb-notes[data-paper="magazine"] {
+  --hb-notes-acc-1: #e5805f; --hb-notes-acc-2: #74c0c2; --hb-notes-acc-3: #e0b458; --hb-notes-acc-4: #d79bcf; --hb-notes-acc-5: #8fb4ee; --hb-notes-acc-6: #a5c68c;
+}
+.hb-notes[data-paper="magazine"] :is(.hb-notes-tile, .hb-notes-contents li):nth-child(6n + 1), .hb-notes[data-paper="magazine"] .hb-notes-section:nth-of-type(6n + 1) { --hb-notes-band: var(--hb-notes-band-1); --hb-notes-acc: var(--hb-notes-acc-1); }
+.hb-notes[data-paper="magazine"] :is(.hb-notes-tile, .hb-notes-contents li):nth-child(6n + 2), .hb-notes[data-paper="magazine"] .hb-notes-section:nth-of-type(6n + 2) { --hb-notes-band: var(--hb-notes-band-2); --hb-notes-acc: var(--hb-notes-acc-2); }
+.hb-notes[data-paper="magazine"] :is(.hb-notes-tile, .hb-notes-contents li):nth-child(6n + 3), .hb-notes[data-paper="magazine"] .hb-notes-section:nth-of-type(6n + 3) { --hb-notes-band: var(--hb-notes-band-3); --hb-notes-acc: var(--hb-notes-acc-3); }
+.hb-notes[data-paper="magazine"] :is(.hb-notes-tile, .hb-notes-contents li):nth-child(6n + 4), .hb-notes[data-paper="magazine"] .hb-notes-section:nth-of-type(6n + 4) { --hb-notes-band: var(--hb-notes-band-4); --hb-notes-acc: var(--hb-notes-acc-4); }
+.hb-notes[data-paper="magazine"] :is(.hb-notes-tile, .hb-notes-contents li):nth-child(6n + 5), .hb-notes[data-paper="magazine"] .hb-notes-section:nth-of-type(6n + 5) { --hb-notes-band: var(--hb-notes-band-5); --hb-notes-acc: var(--hb-notes-acc-5); }
+.hb-notes[data-paper="magazine"] :is(.hb-notes-tile, .hb-notes-contents li):nth-child(6n + 6), .hb-notes[data-paper="magazine"] .hb-notes-section:nth-of-type(6n + 6) { --hb-notes-band: var(--hb-notes-band-6); --hb-notes-acc: var(--hb-notes-acc-6); }
+
+.hb-notes[data-paper="magazine"] .hb-notes-front {
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  text-align: left;
+  /* The tiles' colour runs out to the page's edges: cut there, not at the text's own box. One piece all the same. */
+  overflow: visible;
+  contain: size;
+  clip-path: inset(0 -20px);
+}
+.hb-notes[data-paper="magazine"] .hb-notes-front > * { order: 2; }
+.hb-notes[data-paper="magazine"] .hb-notes-front-line { order: 0; width: auto; height: auto; background: none; }
+.hb-notes[data-paper="magazine"] .hb-notes-front-line::before {
+  content: attr(data-chapters);
+  font-family: var(--hb-notes-small);
+  font-size: calc(11 * var(--hb-px, 1px));
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--hb-notes-acc);
+}
+.hb-notes[data-paper="magazine"] p.hb-notes-front-title { order: 1; margin: calc(10 * var(--hb-px, 1px)) 0 calc(3 * var(--hb-px, 1px)); line-height: 0.96; letter-spacing: -0.02em; }
+.hb-notes[data-paper="magazine"] p.hb-notes-front-by { font-size: calc(13.5 * var(--hb-px, 1px)); }
+.hb-notes[data-paper="magazine"] .hb-notes-front-picture { order: 3; margin-top: calc(16 * var(--hb-px, 1px)); }
+.hb-notes-tiles { order: 3; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(calc(60 * var(--hb-px, 1px)), calc(118 * var(--hb-px, 1px))); max-height: calc(240 * var(--hb-px, 1px)); margin-top: auto; }
+.hb-notes-tile {
+  --hb-notes-side-way: -20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: calc(9 * var(--hb-px, 1px)) calc(12 * var(--hb-px, 1px));
+  border: 0;
+  border-radius: 0;
+  background: var(--hb-notes-band);
+  /* Out to the page's side. */
+  box-shadow: var(--hb-notes-side-way) 0 0 var(--hb-notes-band);
+  font-family: var(--hb-notes-serif);
+  font-size: calc(14.5 * var(--hb-px, 1px));
+  line-height: 1.15;
+  font-weight: 700;
+  text-align: left;
+  color: #fff;
+  cursor: pointer;
+  print-color-adjust: exact;
+}
+.hb-notes-tile:nth-child(odd) { padding-left: 0; }
+.hb-notes-tile:nth-child(even) { --hb-notes-side-way: 20px; padding-right: 0; }
+.hb-notes-tile:last-child:nth-child(odd) { grid-column: 1 / -1; box-shadow: -20px 0 0 var(--hb-notes-band), 20px 0 0 var(--hb-notes-band); }
+.hb-notes-tile::before { content: attr(data-number); font-family: var(--hb-notes-display); font-size: calc(28 * var(--hb-px, 1px)); line-height: 0.9; opacity: 0.9; }
+/* Many chapters: low tiles, the number beside the name. */
+.hb-notes-tiles:has(.hb-notes-tile:nth-child(5)) .hb-notes-tile { flex-direction: row; justify-content: flex-start; align-items: center; gap: calc(9 * var(--hb-px, 1px)); font-size: calc(13 * var(--hb-px, 1px)); }
+.hb-notes-tile span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.hb-notes-tile:hover { filter: brightness(1.12); }
+.hb-notes-tile:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+
+.hb-notes[data-paper="magazine"] h3.hb-notes-heading {
+  position: relative;
+  /* The number lies under the title inside the band only: neither may rise over a turning page. */
+  isolation: isolate;
+  margin-bottom: calc(18 * var(--hb-px, 1px));
+  padding-bottom: calc(14 * var(--hb-px, 1px));
+  background: var(--hb-notes-band);
+  box-shadow: -20px 0 0 var(--hb-notes-band), 20px 0 0 var(--hb-notes-band);
+  color: #fff;
+  print-color-adjust: exact;
+}
+.hb-notes[data-paper="magazine"] .hb-notes-heading::after {
+  content: attr(data-number);
+  position: absolute;
+  right: -8px;
+  bottom: calc(12 * var(--hb-px, 1px));
+  font-family: var(--hb-notes-display);
+  font-size: calc(112 * var(--hb-px, 1px));
+  line-height: 0.8;
+  opacity: 0.2;
+}
+.hb-notes[data-paper="magazine"] .hb-notes-heading > span { position: relative; z-index: 1; }
+.hb-notes[data-paper="magazine"] .hb-notes-heading .hb-notes-number { color: #fff; }
+.hb-notes[data-paper="magazine"] .hb-notes-heading-title { margin-top: calc(22 * var(--hb-px, 1px)); font-family: var(--hb-notes-display); font-size: calc(29 * var(--hb-px, 1px)); line-height: 1.05; }
+.hb-notes[data-paper="magazine"] .hb-notes-heading .hb-notes-second { margin-top: calc(6 * var(--hb-px, 1px)); font-family: var(--hb-notes-serif); font-size: calc(16 * var(--hb-px, 1px)); font-weight: 400; font-style: italic; }
+.hb-notes[data-paper="magazine"] .hb-notes-figure { --hb-accent: var(--hb-notes-acc); --hb-accent-ink: var(--hb-notes-acc); --hb-accent-soft: color-mix(in srgb, var(--hb-notes-acc) 15%, transparent); }
+.hb-notes[data-paper="magazine"] .hb-notes-text strong { color: var(--hb-notes-acc); }
+.hb-notes[data-paper="magazine"] p.hb-notes-rule { padding: calc(13 * var(--hb-px, 1px)) calc(16 * var(--hb-px, 1px)) calc(14 * var(--hb-px, 1px)); border-radius: 4px; background: var(--hb-notes-band); print-color-adjust: exact; }
+.hb-notes[data-paper="magazine"] :is(.hb-notes-rule-name, .hb-notes-rule-text) { color: #fff; }
+
+/* --- Figures, printed: on paper a figure has no card of its own. It lies on the page between rules, its title in the
+   look's display face, and its series wear the look's inks. The inks keep the board's order of hues apart enough to
+   tell neighbours from each other; day and night each have their own set. ------------------------------------------- */
+.hb-notes[data-paper] {
+  --hb-chart-1: #a8361f; --hb-chart-2: #27518f; --hb-chart-3: #b27a10; --hb-chart-4: #2b7a6b;
+  --hb-chart-5: #7b3a73; --hb-chart-6: #5d7a2a; --hb-chart-7: #6b5c4b; --hb-chart-8: #c2607a;
+}
+.dark .hb-notes[data-paper] {
+  --hb-chart-1: #e5805f; --hb-chart-2: #8fb4ee; --hb-chart-3: #e0b458; --hb-chart-4: #74c0a8;
+  --hb-chart-5: #d79bcf; --hb-chart-6: #a9c878; --hb-chart-7: #b9a992; --hb-chart-8: #ee9db2;
+}
+.hb-notes[data-paper] .hb-notes-figure .hb-card {
+  padding: calc(10 * var(--hb-px, 1px)) 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.hb-notes[data-paper] .hb-notes-figure :is(.hb-card-title, .hb-chart-title) {
+  font-family: var(--hb-notes-display);
+  font-size: calc(20 * var(--hb-px, 1px));
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: 0;
+  white-space: normal;
+  text-wrap: balance;
+  color: var(--hb-ink);
+}
+/* Two headline numbers stand side by side on a phone's page too. */
+.hb-notes[data-paper] .hb-notes-figure .hb-kpis:not(:has(> :nth-child(4):last-child)) { grid-template-columns: repeat(auto-fit, minmax(calc(120 * var(--hb-px, 1px)), 1fr)); }
+.hb-notes[data-paper] .hb-notes-figure .hb-kpis { gap: 0 calc(16 * var(--hb-px, 1px)); }
+/* The names above a film reach 6px past its card; a page has no card to reach into. */
+.hb-notes[data-paper] .hb-notes-figure .hb-motion-legend { margin-inline: 0; }
+.hb-notes[data-paper] .hb-notes-figure:not([data-kind="image"]) { border-top: 1px solid var(--hb-line-strong); border-bottom: 1px solid var(--hb-line-strong); }
+/* On a page of its own a figure needs no rules to part it from the text. */
+.hb-notes[data-paper] .hb-notes-plate:not([data-kind="image"]) { border: 0; }
+.hb-notes[data-paper="newspaper"] .hb-notes-figure:not([data-kind="image"]) .hb-card { border-top: 3px solid var(--hb-notes-rule); }
+.hb-notes[data-paper="newspaper"] .hb-notes-figure:not([data-kind="image"]) { border-top: 0; }
+.hb-notes[data-paper="cloth"] .hb-notes-figure .hb-card-title { text-align: center; }
+.hb-notes[data-paper="magazine"] .hb-notes-figure:not([data-kind="image"]) .hb-card { border-top: 6px solid var(--hb-notes-band); }
+.hb-notes[data-paper="magazine"] .hb-notes-figure:not([data-kind="image"]) { border-top: 0; }
+.hb-notes[data-paper="magazine"] .hb-notes-figure :is(.hb-card-title, .hb-chart-title) { color: var(--hb-notes-acc); }
+
+/* --- The button that changes the look, on a plain note too --------------------------------------------------------- */
+.hb-notes-nav { position: relative; z-index: 2; }
+.hb-notes-look-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--hb-well);
+  font: inherit;
+  font-size: calc(12.5 * var(--hb-px, 1px));
+  color: var(--hb-ink);
+  cursor: pointer;
+}
+.hb-notes-look-button:hover, .hb-notes-look-button[aria-expanded="true"] { background: var(--hb-line-strong); }
+.hb-notes-look-row {
+  position: absolute;
+  right: calc(12 * var(--hb-px, 1px));
+  bottom: calc(100% + 2px);
+  left: calc(12 * var(--hb-px, 1px));
+  max-width: 420px;
+  margin-left: auto;
+  padding: 10px;
+  border: 1px solid var(--hb-line-strong);
+  border-radius: 14px;
+  background: linear-gradient(var(--hb-card), var(--hb-card)), var(--hb-surface);
+  box-shadow: var(--hb-shadow);
+}
+.hb-notes-look-choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.hb-notes-look-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 7px 2px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  font: inherit;
+  font-size: calc(11.5 * var(--hb-px, 1px));
+  line-height: 1.2;
+  color: var(--hb-ink);
+  cursor: pointer;
+}
+.hb-notes-look-choice:hover { background: var(--hb-well); }
+.hb-notes-look-choice[aria-pressed="true"] { background: var(--hb-well); font-weight: 600; }
+.hb-notes-look-swatch { display: grid; place-items: center; width: 40px; height: 50px; border: 1px solid var(--hb-line-strong); border-radius: 4px; font: 700 18px/1 Didot, "Bodoni 72", "Playfair Display", Georgia, serif; }
+.hb-notes-look-choice[aria-pressed="true"] .hb-notes-look-swatch { outline: 2px solid var(--hb-ink); outline-offset: 2px; }
+[data-swatch="newspaper"] { background: linear-gradient(#8c2f1c, #8c2f1c) 50% 8px / 24px 3px no-repeat #f7f1e3; color: #16120d; }
+[data-swatch="cloth"] { background: #6b1d1a; color: #e3bf6c; }
+[data-swatch="cloth-green"] { background: #1f4a38; }
+[data-swatch="cloth-blue"] { background: #1d355c; }
+[data-swatch="cloth-plum"] { background: #54284f; }
+[data-swatch="magazine"] { background: linear-gradient(#1d5f63, #1d5f63) 0 100% / 50% 14px no-repeat, linear-gradient(#93650c, #93650c) 100% 100% / 50% 14px no-repeat, #a8361f; color: #fff; }
+[data-swatch="plain"] { font-family: ui-serif, Georgia, serif; font-weight: 500; }
+.hb-notes-look-cloths { display: flex; justify-content: center; gap: 10px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--hb-line); }
+.hb-notes-look-cloth { width: 30px; height: 30px; margin: 0; padding: 0; border: 2px solid transparent; border-radius: 15px; cursor: pointer; }
+.hb-notes-look-cloth[aria-pressed="true"] { border-color: #e3bf6c; }
+.hb-notes :is(.hb-notes-look-button, .hb-notes-look-choice, .hb-notes-look-cloth):focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; }
+
+/* Two pages side by side have room for a larger title. */
+@container (min-width: 700px) {
+  .hb-notes-edge { width: 50%; }
+  /* Two columns to a page: a chapter's column is half as far along. */
+  .hb-notes-edge-head { left: calc(var(--hb-notes-column) * 50%); }
+  .hb-notes[data-paper] p.hb-notes-front-title { font-size: calc(var(--hb-notes-head) * 1.12 * var(--hb-px, 1px)); }
+}
+
+@media print {
+  .hb-notes-looks, .hb-notes-edge { display: none; }
+  /* The title at the head of the first page, as a plain note prints it; the cover stays on the screen. */
+  .hb-notes[data-paper] .hb-notes-front { display: none; }
+  .hb-notes[data-paper] h2.hb-notes-title { position: static; width: auto; height: auto; margin-bottom: 14px; clip-path: none; font-family: var(--hb-notes-display); }
+}

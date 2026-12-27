@@ -20,6 +20,13 @@ import table from "../blocks/table/table.css";
 import list from "../blocks/list/list.css";
 import heatmap from "../blocks/heatmap/heatmap.css";
 import flip from "../blocks/flip/flip.css";
+import story from "../blocks/story/story.css";
+import storyThemes from "../blocks/story/themes.css";
+import motion from "../blocks/motion/motion.css";
+import drawing from "../blocks/drawing/drawing.css";
+import video from "../blocks/video/video.css";
+import notes from "../blocks/notes/notes.css";
+import noteLooks from "../blocks/notes/looks.css";
 import flow from "../blocks/flow/flow.css";
 import steps from "../blocks/steps/steps.css";
 import layers from "../blocks/layers/layers.css";
@@ -44,12 +51,19 @@ import quote from "../blocks/quote/quote.css";
 import info from "../core/info/info.css";
 import dashboard from "../live/dashboard.css";
 import prompts from "../prompts/prompts.css";
+import { aboveHost } from "./aboveHost";
 
 export const STYLE_PARTS = [
   tokens, shared, blockTag, atoms, source, callout, kpis, cards, tasks, result, suggestions, timeline, layout, chart,
-  images, table, list, heatmap, flip, flow, steps, layers, progress, streak, actions, tiles, checklist, calculator,
+  images, table, list, heatmap, flip, story, storyThemes, motion, drawing, video, notes, noteLooks, flow, steps, layers, progress, streak, actions, tiles, checklist, calculator,
   simulate, form, briefing, tracker, prepared, calendar, upnext, weather, widget, calendarAdd, person, quote, info,
   dashboard, prompts,
 ];
 
 export default STYLE_PARTS.join("\n");
+
+/** The stylesheet in Hermes's own window: a board's rules go before the app's rules for a reply. The ✦ button is one of
+ *  the message box's buttons, whose height and place the app sets, so its rules keep the weight they are written with. */
+export function stylesInHermes(): string {
+  return STYLE_PARTS.map((part) => (part === prompts ? part : aboveHost(part))).join("\n");
+}

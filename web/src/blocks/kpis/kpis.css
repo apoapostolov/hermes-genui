@@ -1,9 +1,32 @@
 /* Headline numbers */
-/* Cards keep a readable width (130-200px) instead of stretching across a wide chat. */
+/* Keep the grid for short rows, older engines and surfaces with their own tracks. */
 .hb-kpis {
+  --hb-kpi-gap: 8px;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(130px, 200px));
-  gap: 8px;
+  gap: var(--hb-kpi-gap);
+}
+/* At 500px three 130px cards fit, but auto-fill counts 200px tracks and leaves one card alone.
+   When a full line won't fit, stack three cards or pair four. Round the shortfall UP to a full
+   line: even a fractional pixel short must switch all the cards together. Round the minimum to
+   whole pixels first so the fit test and the sum of the actual card widths agree at larger fonts. */
+@supports (flex-basis: round(up, 1px - 100%, 1px)) {
+  .hb-kpis:not(:where(.hb-dash *, .hb-story-block *, .hb-notes-figure *)):has(> :is(:nth-child(3), :nth-child(4)):last-child) {
+    display: flex;
+    flex-wrap: wrap;
+    --hb-kpi-min: round(up, 130 * var(--hb-px, 1px), 1px);
+    --hb-kpi-fit: calc(3 * var(--hb-kpi-min) + 2 * var(--hb-kpi-gap));
+    --hb-kpi-fallback: 100%;
+    &:has(> :nth-child(4)) {
+      --hb-kpi-fit: calc(4 * var(--hb-kpi-min) + 3 * var(--hb-kpi-gap));
+      --hb-kpi-fallback: calc((100% - var(--hb-kpi-gap)) / 2);
+    }
+    & > .hb-kpi {
+      --hb-kpi-shortfall: round(up, var(--hb-kpi-fit) - 100%, var(--hb-kpi-fit));
+      flex: 1 1 max(var(--hb-kpi-min), min(var(--hb-kpi-fallback), var(--hb-kpi-shortfall)));
+      max-width: calc(200 * var(--hb-px, 1px));
+    }
+  }
 }
 .hb-kpi { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; }
 .hb-kpi-label { font-size: calc(12 * var(--hb-px, 1px)); font-weight: 500; color: var(--hb-muted); }
@@ -15,6 +38,11 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+/* Counting up: the figure keeps its place unseen, and the count is laid over it. Only the figure takes room, so a
+   count that is for a moment wider than its figure never changes the tile's size. */
+.hb-kpi-value-counting { position: relative; }
+.hb-kpi-value-counting > [aria-hidden="true"] { position: absolute; left: 0; top: 0; white-space: nowrap; }
+.hb-kpi-settled { opacity: 0; }
 .hb-kpi-value-text { font-size: calc(15 * var(--hb-px, 1px)); font-weight: 700; }
 /* A value nobody measured: the words in the quiet text colour, so the card doesn't read as a figure. */
 .hb-kpi-value-empty { font-size: calc(15 * var(--hb-px, 1px)); font-weight: 600; color: var(--hb-muted); }
@@ -37,5 +65,5 @@
 /* A tile with details: a tap anywhere on it opens them, the ⓘ is in its top-right corner (the label keeps clear of it),
    and the open details take the one place after the row (core/info/ItemPeek.tsx). */
 .hb-kpi-info { position: relative; cursor: pointer; }
-.hb-kpi-info > .hb-kpi-label { padding-inline-end: 22px; }
-.hb-kpi-info > .hb-info-mark { position: absolute; top: 8px; right: 8px; }
+.hb-kpi-info > .hb-kpi-label { padding-inline-end: calc(22px + var(--hb-info-shift, 0px)); }
+.hb-kpi-info > .hb-info-mark { position: absolute; top: 8px; right: calc(8px + var(--hb-info-shift, 0px)); }

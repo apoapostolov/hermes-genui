@@ -3,8 +3,10 @@
 // move; a swipe is rarely perfectly straight, so a slight sideways drift gave the swipe to the strip, which cannot
 // go down, and the chat stood still for as long as the pointer was over the card. A swipe that is mostly downward
 // is now passed on to the box that scrolls the page; a mostly sideways one still moves the strip, and a box that
-// scrolls down on its own (a long table) still takes its own swipes first.
+// scrolls down on its own (a long table) still takes its own swipes first. A swipe inside a layer over the page (a
+// details sheet, an expanded board) is never passed out of it: what is behind a layer does not move.
 //   over a photo strip, deltaY 40, deltaX 6 → the chat scrolls 40px;  deltaY 3, deltaX 30 → the strip scrolls
+//   over a wide table in a details sheet, deltaY 40 → nothing is passed on
 
 // Pixels per line and per page for the rare wheel that does not count in pixels.
 const LINE = 16;
@@ -49,6 +51,7 @@ export function passVerticalWheel(event: WheelEvent, root: Element): void {
       el.scrollTop += dy;
       return;
     }
+    if (getComputedStyle(el).position === "fixed") return;  // a layer over the page: the search ends at its edge
   }
 }
 

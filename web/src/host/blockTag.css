@@ -279,6 +279,9 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+/* While a details sheet is up (core/info/InfoSheet.tsx) the board's tools rest. A tap on a touch screen leaves the
+   board "hovered", which would light them under the sheet's dim. (After the hover rules above, so it wins.) */
+.hb-tag:has(.hb-info-sheet-layer) :is(.hb-expand, .hb-export, .hb-export-layer) { opacity: 0; pointer-events: none; }
 /* Where a tap went when it did not reach the chat (host/spoken.tsx): one quiet line under the board. It sits in the
    reply beside the board, outside .hb-blocks and .hb-tag, and is a div, not a paragraph, so the host rules for
    reply paragraphs (their font size and gap) never reach it. */

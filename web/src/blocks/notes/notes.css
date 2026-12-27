@@ -1,0 +1,439 @@
+/* Notes (Notes.tsx): a study note set like a book, a page at a time. The type is a serif face the reader's device
+   already has; the page wears the board's own tones (no paper, no colour of its own).
+
+   How the pages are made: the text (.hb-notes-flow) is one column of a fixed height, so what does not fit runs on
+   into a next column to its right, and so on. The book (.hb-notes-book) is a window on those columns, put on one
+   page at a time. The space between two columns is twice the page's side margin, which makes one page
+   exactly one card's width: page n starts at n card-widths. */
+.hb-notes {
+  --hb-notes-serif: ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --hb-notes-side: calc(20 * var(--hb-px, 1px));
+  /* A page keeps a book's upright shape in a narrow card, and stops growing in a wide one. */
+  --hb-notes-page: clamp(460px, 150cqw, 600px);
+  container-type: inline-size;
+  position: relative;
+  padding: 0;
+  min-width: 0;
+  overflow: hidden;
+  /* The turning leaves stand out of the page in depth; they stay inside the card's rounded corners. */
+  isolation: isolate;
+}
+.hb-notes-book {
+  position: relative;
+  height: var(--hb-notes-page);
+  /* The book is moved from page to page by Notes.tsx, never by the reader's own scrolling: a sideways swipe turns a
+     page (the finger is followed there), and an up-and-down one is the chat's. */
+  overflow: hidden;
+  touch-action: pan-y;
+  /* Pages run left to right whatever the host's direction is; the arithmetic counts on it. */
+  direction: ltr;
+  /* How many columns a page has, for Notes.tsx to read: an open book turns its pages another way. */
+  --hb-notes-columns: 1;
+}
+.hb-notes-book:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: -2px; }
+.hb-notes-flow {
+  box-sizing: border-box;
+  height: 100%;
+  padding: calc(22 * var(--hb-px, 1px)) var(--hb-notes-side) calc(8 * var(--hb-px, 1px));
+  column-count: 1;
+  column-gap: calc(2 * var(--hb-notes-side));
+  column-fill: auto;
+  orphans: 2;
+  widows: 2;
+}
+/* Room for every page (the flowing text alone stops short of the last page's far margin). */
+.hb-notes-room { position: absolute; top: 0; left: 0; height: 1px; pointer-events: none; }
+
+/* A page turning (turn.ts): for the length of a turn, copies of pages lie over the book, cut along the crease of
+   the folding sheet. Flat geometry only, so every browser draws the same turn. */
+.hb-notes-leaves {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: var(--hb-notes-page);
+  pointer-events: none;
+  /* As the book: the copies' pages run left to right too. */
+  direction: ltr;
+  /* Paper that hides what lies under it: the card's own tone, on the page's ground. */
+  --hb-notes-paper: linear-gradient(var(--hb-card), var(--hb-card)), var(--hb-surface);
+}
+/* How much paper has lifted, 0 (none) to 1; turn.ts keeps it. The shadows follow it. */
+.hb-notes-turn { --hb-notes-lift: 0; }
+.hb-notes-turn, .hb-notes-turn-part, .hb-notes-leaf, .hb-notes-flap-lift, .hb-notes-flap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+/* A still copy of a page. */
+.hb-notes-leaf { background: var(--hb-notes-paper); transform-origin: 0 0; }
+.hb-notes-leaf-page { position: relative; overflow: hidden; }
+/* A copy is a still picture: whatever moved when its page was first drawn (a chart drawing itself) is at its end. */
+.hb-notes-leaf * {
+  animation-delay: 0s !important;
+  animation-duration: 0.001s !important;
+  animation-iteration-count: 1 !important;
+  transition: none !important;
+}
+/* The part of the sheet folded over, seen from the back: paper a shade deeper than the page, and the soft shadow
+   lifted paper casts on what it lies over. */
+.hb-notes-flap-lift {
+  filter: drop-shadow(0 1px calc(16px * var(--hb-notes-lift)) rgb(0 0 0 / calc(0.34 * var(--hb-notes-lift))));
+}
+.hb-notes-flap {
+  /* Plain paper where a browser does not mix colours. */
+  background: var(--hb-notes-paper);
+  background: linear-gradient(color-mix(in srgb, var(--hb-ink) 5%, transparent), color-mix(in srgb, var(--hb-ink) 5%, transparent)), var(--hb-notes-paper);
+}
+.hb-notes-leaf-back { background: none; }
+/* A phone's page has a blank back: the print of its front shows through, faintly and the wrong way round. */
+.hb-notes-leaf-through { opacity: 0.07; }
+/* Shading laid along the crease (turn.ts places and sizes it). */
+.hb-notes-turn-band { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+/* Across the folded paper, from its far edge (left) to the crease (right): it rounds over, so it catches the light
+   just before the crease and falls into shade at it. */
+.hb-notes-turn-curl {
+  background: linear-gradient(to right,
+    rgb(0 0 0 / 0.1) 0%, rgb(0 0 0 / 0.02) 35%, rgb(255 255 255 / 0.1) 70%, rgb(0 0 0 / 0.04) 86%, rgb(0 0 0 / 0.2) 100%);
+}
+/* On the page uncovered, from the crease (left) outwards: the shadow under the lifted paper. */
+.hb-notes-turn-cast {
+  background: linear-gradient(to right, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.08) 45%, rgb(0 0 0 / 0));
+  opacity: var(--hb-notes-lift);
+}
+
+/* The cover: the first page, to itself. The title in the middle of the page, a short line under it, then who it is
+   by; a picture, when the note has one, above them. Nothing else: a book's cover is quiet. */
+.hb-notes {
+  /* One page's room for text: the page less the flow's own top and bottom margins. */
+  --hb-notes-text-room: calc(var(--hb-notes-page) - 32 * var(--hb-px, 1px));
+}
+.hb-notes-front {
+  box-sizing: border-box;
+  height: var(--hb-notes-text-room);
+  padding: 0 calc(8 * var(--hb-px, 1px)) calc(20 * var(--hb-px, 1px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* In the middle of the page; a cover with more than fits starts at the top and is cut at the foot, so nothing of
+     it runs on to the opening page. */
+  justify-content: safe center;
+  overflow: hidden;
+  gap: calc(14 * var(--hb-px, 1px));
+  text-align: center;
+  break-inside: avoid;
+  break-after: column;
+}
+/* Its lines stand as the cover does: Hermes sets every paragraph of a reply to the left. */
+.hb-notes .hb-notes-front > p { text-align: inherit; }
+/* As wide as the page, for a drawing: it has no width of its own, and shrank to a dot. */
+.hb-notes-front-picture { width: 100%; min-width: 0; max-width: 100%; }
+/* The cover's picture is shown whole, at most two fifths of the page tall: with a title of four lines and the line
+   under it, that still fits a phone's page. */
+.hb-notes-front-picture :is(img, svg) {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: calc(var(--hb-notes-page) * 0.42);
+  margin: 0 auto;
+  object-fit: contain;
+}
+.hb-notes-front-picture figcaption { display: none; }
+.hb-notes-front-title, :is(.hb-blocks, .hb-tag) p.hb-notes-front-title {
+  margin: 0;
+  font-family: var(--hb-notes-serif);
+  font-size: calc(30 * var(--hb-px, 1px));
+  line-height: 1.12;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+  color: var(--hb-ink);
+  /* A very long title is cut after four lines here; the opening page has it whole. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+.hb-notes-front-line { flex: 0 0 auto; width: calc(36 * var(--hb-px, 1px)); height: 1px; background: var(--hb-line-strong); }
+.hb-notes-front-by, :is(.hb-blocks, .hb-tag) p.hb-notes-front-by {
+  margin: 0;
+  font-family: var(--hb-notes-serif);
+  font-size: calc(14.5 * var(--hb-px, 1px));
+  font-style: italic;
+  color: var(--hb-muted);
+  /* One line: a longer one ends in an ellipsis. */
+  flex: 0 0 auto;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The opening page: the title again, the opening paragraph and the contents, to itself. */
+.hb-notes-cover { break-after: column; }
+.hb-notes-title, :is(.hb-blocks, .hb-tag) h2.hb-notes-title {
+  margin: 0 0 calc(14 * var(--hb-px, 1px));
+  padding-bottom: calc(14 * var(--hb-px, 1px));
+  border-bottom: 1px solid var(--hb-line-strong);
+  font-family: var(--hb-notes-serif);
+  font-size: calc(27 * var(--hb-px, 1px));
+  line-height: 1.14;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+  color: var(--hb-ink);
+}
+/* The contents: each section's number and title; a tap turns to its page. The list is never split: when it does
+   not fit under a long opening it moves to the next page whole, as a contents page. */
+.hb-notes-contents, :is(.hb-blocks, .hb-tag) ol.hb-notes-contents {
+  list-style: none;
+  margin: calc(14 * var(--hb-px, 1px)) 0 0;
+  padding: calc(8 * var(--hb-px, 1px)) 0 0;
+  border-top: 1px solid var(--hb-line);
+  break-inside: avoid;
+}
+.hb-notes-contents li { margin: 0; padding: 0; }
+.hb-notes-entry {
+  display: flex;
+  align-items: baseline;
+  gap: calc(10 * var(--hb-px, 1px));
+  width: 100%;
+  margin: 0;
+  padding: calc(3.5 * var(--hb-px, 1px)) 0;
+  border: 0;
+  background: none;
+  font-family: var(--hb-notes-serif);
+  font-size: calc(15 * var(--hb-px, 1px));
+  line-height: 1.25;
+  text-align: left;
+  color: var(--hb-ink);
+  cursor: pointer;
+}
+.hb-notes-entry:hover { color: var(--hb-accent); }
+.hb-notes-entry:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; border-radius: 4px; }
+
+/* Under the pages: where you are, and two arrows for a mouse (a finger swipes). */
+.hb-notes-nav {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-height: 32px;
+  padding: calc(6 * var(--hb-px, 1px)) var(--hb-notes-side) calc(12 * var(--hb-px, 1px));
+}
+.hb-notes-count { margin-right: auto; font-size: calc(12 * var(--hb-px, 1px)); color: var(--hb-muted); font-variant-numeric: tabular-nums; }
+.hb-notes-arrow {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: var(--hb-well);
+  color: var(--hb-ink);
+  cursor: pointer;
+}
+.hb-notes-arrow:hover { background: var(--hb-line-strong); }
+.hb-notes-arrow:disabled { opacity: 0.35; cursor: default; background: var(--hb-well); }
+.hb-notes-arrow:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 2px; }
+@media (hover: hover) {
+  .hb-notes-arrow { display: inline-flex; }
+}
+.hb-notes-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* The prose: a book's measure and leading. */
+.hb-notes-intro, .hb-notes-text, :is(.hb-blocks, .hb-tag) p:is(.hb-notes-intro, .hb-notes-text) {
+  margin: 0 0 calc(10 * var(--hb-px, 1px));
+  font-family: var(--hb-notes-serif);
+  font-size: calc(16 * var(--hb-px, 1px));
+  line-height: 1.58;
+  color: var(--hb-ink);
+  text-wrap: pretty;
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+.hb-notes-intro strong, .hb-notes-text strong { font-weight: 700; }
+/* The opening paragraph begins with a large first letter, three lines deep. */
+.hb-notes-intro::first-letter {
+  float: left;
+  margin: calc(5 * var(--hb-px, 1px)) calc(8 * var(--hb-px, 1px)) 0 0;
+  font-size: calc(54 * var(--hb-px, 1px));
+  line-height: 0.76;
+  font-weight: 600;
+}
+.hb-notes-intro { margin-bottom: calc(6 * var(--hb-px, 1px)); }
+
+/* A section is a chapter: it starts on a page of its own. */
+.hb-notes-section { margin-top: 0; break-before: column; }
+.hb-notes-heading, :is(.hb-blocks, .hb-tag) h3.hb-notes-heading {
+  display: flex;
+  align-items: baseline;
+  gap: calc(9 * var(--hb-px, 1px));
+  margin: 0;
+  font-family: var(--hb-notes-serif);
+  font-size: calc(18.5 * var(--hb-px, 1px));
+  line-height: 1.25;
+  font-weight: 700;
+  color: var(--hb-ink);
+  break-after: avoid;
+  /* A heading is never left at the foot of a page with its text overleaf. Safari does not keep a heading with what
+     follows, so the heading's own box, which is never split, reaches two lines down into its text and gives that
+     room back with a margin: where those two lines do not fit, the heading goes over with them. */
+  break-inside: avoid;
+  padding-bottom: calc(52 * var(--hb-px, 1px));
+  margin-bottom: calc(-45 * var(--hb-px, 1px));
+}
+/* The section's number, in the quiet tone and old-style figures where the face has them. */
+.hb-notes-number {
+  flex: 0 0 auto;
+  font-weight: 400;
+  font-variant-numeric: oldstyle-nums;
+  color: var(--hb-muted);
+}
+
+/* A figure: another block inside the text. It keeps its own card. */
+.hb-notes-figure {
+  /* Under the large first letter, not beside it, when a chapter's text is only a line or two. */
+  clear: both;
+  margin: calc(12 * var(--hb-px, 1px)) 0;
+  min-width: 0;
+  break-inside: avoid;
+  /* A figure taller than a page is kept to one, and scrolls up and down inside it. */
+  max-height: calc(var(--hb-notes-page) - 44 * var(--hb-px, 1px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  /* A sideways swipe that starts on a figure turns the page, as one on the text does. */
+  touch-action: pan-y;
+}
+/* A timeline longer than a page runs on to the next one, a stop at a time, as the text does. (Blocks, because a column
+   does not part a flex box in every browser.) */
+.hb-notes-figure[data-kind="timeline"] { max-height: none; overflow: visible; }
+.hb-notes-figure :is(.hb-timeline, .hb-timeline-group) { display: block; }
+.hb-notes-figure .hb-timeline > * + * { margin-top: 14px; }
+/* A day's name stays with its first stop. */
+.hb-notes-figure .hb-timeline-group > .hb-chip { display: flex; width: fit-content; break-after: avoid; }
+.hb-notes-figure .hb-stop { break-inside: avoid; }
+/* A plate: a figure to look at for a while (a picture, a film of numbers), on a page of its own after its chapter's text, in the middle of the page and
+   shown whole. */
+.hb-notes-plate {
+  box-sizing: border-box;
+  height: var(--hb-notes-text-room);
+  max-height: none;
+  margin: 0;
+  padding-bottom: calc(20 * var(--hb-px, 1px));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  break-before: column;
+}
+.hb-notes-plate[data-kind="image"] :is(img, svg) {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: calc(var(--hb-notes-page) * 0.72);
+  margin: 0 auto;
+  object-fit: contain;
+}
+.hb-notes-plate figcaption { text-align: center; }
+/* A plate whose picture did not load (a dead link) is no page at all, rather than an empty one. A host's "show the
+   picture" button counts as the picture: it is still to come. */
+.hb-notes-plate:not(:has(img, svg, button)) { display: none; }
+/* A table in a note does not scroll under its header, so the header need not stick. (Safari does not paint a
+   sticky cell on a page after the first.) */
+.hb-notes-figure .hb-table :is(th, td) { position: static; }
+
+/* A page is narrow and as tall as it is: what a figure would hide past its edge is set closer instead. A table's words
+   wrap, flash cards stand two to a row, and a flow that runs down keeps each box to a line where it can. */
+.hb-notes-figure .hb-table-card { width: 100%; }
+.hb-notes-figure .hb-table { width: 100%; min-width: 0; }
+.hb-notes-figure .hb-table :is(td, th) { min-width: 0; padding-inline: 8px; font-size: calc(12.5 * var(--hb-px, 1px)); line-height: 1.35; white-space: normal; overflow-wrap: break-word; }
+.hb-notes-figure .hb-table td.hb-num { white-space: nowrap; }
+.hb-notes-figure .hb-table th button { height: auto; min-height: 30px; padding: 5px 0; line-height: 1.25; letter-spacing: 0; text-align: left; white-space: normal; }
+/* Four headline numbers stand two and two, so none is left alone on a line. */
+.hb-notes-figure .hb-kpis:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hb-notes-figure .hb-flip-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.hb-notes-figure .hb-flip-inner { min-height: 104px; }
+.hb-notes-figure .hb-flip-face { padding: 9px 11px; gap: 4px; }
+.hb-notes-figure .hb-flip-question { font-size: calc(13.5 * var(--hb-px, 1px)); line-height: 1.3; }
+.hb-notes-figure .hb-flip-answer { font-size: calc(12.5 * var(--hb-px, 1px)); line-height: 1.35; }
+.hb-notes-figure .hb-flow-down .hb-flow-node { min-height: 32px; padding-block: 5px; }
+.hb-notes-figure .hb-flow-down .hb-flow-holds { flex-basis: auto; margin-left: auto; }
+.hb-notes-figure .hb-flow-down .hb-flow-more { order: 1; }
+.hb-notes-figure .hb-flow-down .hb-flow-node:has(.hb-flow-holds) .hb-flow-more { margin-left: 0; }
+.hb-notes-figure .hb-flow-down .hb-flow-arrow { height: 16px; }
+
+/* The rule to remember: a quiet box, the sentence in italics. */
+.hb-notes-rule, :is(.hb-blocks, .hb-tag) p.hb-notes-rule {
+  clear: both;
+  display: flex;
+  flex-direction: column;
+  gap: calc(3 * var(--hb-px, 1px));
+  margin: calc(12 * var(--hb-px, 1px)) 0 0;
+  padding: calc(10 * var(--hb-px, 1px)) calc(14 * var(--hb-px, 1px)) calc(11 * var(--hb-px, 1px));
+  border-left: 2px solid var(--hb-line-strong);
+  border-radius: 0 6px 6px 0;
+  background: var(--hb-well);
+  break-inside: avoid;
+}
+.hb-notes-rule-name { font-size: calc(11.5 * var(--hb-px, 1px)); font-weight: 600; color: var(--hb-muted); }
+.hb-notes-rule-text {
+  font-family: var(--hb-notes-serif);
+  font-size: calc(15.5 * var(--hb-px, 1px));
+  line-height: 1.45;
+  font-style: italic;
+  color: var(--hb-ink);
+  text-wrap: pretty;
+}
+/* The rule is set in italics, so a word it leans on stands upright, as in print. */
+.hb-notes-rule-text em { font-style: normal; }
+
+/* Where there is room, a page is two columns with a thin line between, as an open book: the cover on the left,
+   the first section facing it. A heading stays with its text, and a figure or a rule is never split. */
+@container (min-width: 700px) {
+  .hb-notes-flow { column-count: 2; }
+  .hb-notes-book { --hb-notes-columns: 2; }
+  /* The line down the middle of the open book: on the card, so it stays put while the pages turn under it. */
+  .hb-notes::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: calc(22 * var(--hb-px, 1px));
+    width: 1px;
+    height: calc(var(--hb-notes-page) - 44 * var(--hb-px, 1px));
+    background: var(--hb-line);
+    pointer-events: none;
+  }
+  /* The same line, drawn again inside a turn: over the lying pages, under the paper that folds across it. */
+  .hb-notes-turn-spine {
+    position: absolute;
+    left: 50%;
+    top: calc(22 * var(--hb-px, 1px));
+    width: 1px;
+    height: calc(100% - 44 * var(--hb-px, 1px));
+    background: var(--hb-line);
+  }
+  .hb-notes-title, :is(.hb-blocks, .hb-tag) h2.hb-notes-title { font-size: calc(34 * var(--hb-px, 1px)); }
+  .hb-notes-front-title, :is(.hb-blocks, .hb-tag) p.hb-notes-front-title { font-size: calc(38 * var(--hb-px, 1px)); }
+}
+
+/* On paper there is nothing to swipe: the whole note, top to bottom. */
+@media print {
+  .hb-notes-book { height: auto; overflow: visible; }
+  .hb-notes-flow { height: auto; column-count: 1; }
+  .hb-notes-cover, .hb-notes-front { break-after: auto; }
+  .hb-notes-front, .hb-notes-plate { height: auto; }
+  .hb-notes-section, .hb-notes-plate { break-before: auto; }
+  /* The opening page's heading already says the title. */
+  .hb-notes-front-title, .hb-notes-front-line { display: none; }
+  .hb-notes-figure { max-height: none; overflow: visible; }
+  .hb-notes-nav, .hb-notes-room, .hb-notes-leaves, .hb-notes::before { display: none; }
+}

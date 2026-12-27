@@ -228,7 +228,7 @@ def test_disabled_action_appearance(
         "default-src 'none'; "
         f"script-src {script_hash(bundle)} {script_hash(PROBE)}; "
         "style-src 'unsafe-inline'; "
-        "connect-src 'none'; img-src 'none'; "
+        "connect-src 'none'; img-src data:; "
         "object-src 'none'; frame-src 'none'; "
         "worker-src 'none'; base-uri 'none'; form-action 'none'"
     )

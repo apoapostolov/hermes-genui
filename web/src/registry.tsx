@@ -40,6 +40,16 @@ import { Checklist } from "./blocks/checklist/Checklist";
 import { readChecklist, type ChecklistBlock } from "./blocks/checklist/read";
 import { Flip } from "./blocks/flip/Flip";
 import { readFlip, type FlipBlock } from "./blocks/flip/read";
+import { Story } from "./blocks/story/Story";
+import { readStory, type StoryBlock } from "./blocks/story/read";
+import { Motion } from "./blocks/motion/Motion";
+import { readMotion, type MotionBlock } from "./blocks/motion/read";
+import { Drawing } from "./blocks/drawing/Drawing";
+import { Notes } from "./blocks/notes/Notes";
+import { readNotes, type NotesBlock } from "./blocks/notes/read";
+import { readDrawing, type DrawingBlock } from "./blocks/drawing/read";
+import { Video } from "./blocks/video/Video";
+import { readVideo, type VideoBlock } from "./blocks/video/read";
 import { Flow } from "./blocks/flow/Flow";
 import { readFlow, type FlowBlock } from "./blocks/flow/read";
 import { Form } from "./blocks/form/Form";
@@ -85,7 +95,7 @@ import type { BlockEntry } from "./core/types";
 /** Every block that can be drawn, as its reader returns it. */
 export type Block =
   | ChartBlock | KpisBlock | SourceBlock | TimelineBlock | ImagesBlock | CalloutBlock | TableBlock
-  | ListBlock | ProgressBlock | StreakBlock | HeatmapBlock | FlipBlock | FlowBlock | StepsBlock | LayersBlock
+  | ListBlock | ProgressBlock | StreakBlock | HeatmapBlock | FlipBlock | StoryBlock | MotionBlock | DrawingBlock | VideoBlock | NotesBlock | FlowBlock | StepsBlock | LayersBlock
   | ActionsBlock | TilesBlock | ChecklistBlock | CalendarBlock | UpNextBlock | WeatherBlock | CalculatorBlock | SimulateBlock | FormBlock
   | HeadingBlock | TextBlock | StatBlock | DividerBlock | BadgeBlock | ButtonBlock | LinkBlock | ImageBlock | BarBlock
   | ContainerBlock | TabsBlock | CardsBlock | TasksBlock | ResultBlock | SuggestionsBlock
@@ -121,6 +131,11 @@ export const REGISTRY: Registry = {
   streak: { read: readStreak, Component: ({ block }) => <Streak {...block} /> },
   heatmap: { read: readHeatmap, Component: ({ block }) => <Heatmap {...block} /> },
   flip: { read: readFlip, Component: ({ block }) => <Flip {...block} /> },
+  story: { read: readStory, Component: ({ block, draw }) => <Story {...block} draw={draw} /> },
+  motion: { read: readMotion, Component: ({ block }) => <Motion {...block} /> },
+  drawing: { read: readDrawing, Component: ({ block }) => <Drawing {...block} /> },
+  video: { read: readVideo, Component: ({ block }) => <Video {...block} /> },
+  notes: { read: readNotes, Component: ({ block, draw }) => <Notes {...block} draw={draw} /> },
   flow: { read: readFlow, Component: ({ block }) => <Flow {...block} /> },
   steps: { read: readSteps, Component: ({ block }) => <Steps {...block} /> },
   layers: { read: readLayers, Component: ({ block }) => <Layers {...block} /> },

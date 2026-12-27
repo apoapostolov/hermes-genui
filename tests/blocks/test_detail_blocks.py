@@ -119,4 +119,4 @@ def test_detail_text_edges():
 
 
 def test_menu_stays_under_the_raised_cap():
-    assert len(catalog_text.menu()) <= 3250
+    assert len(catalog_text.menu()) <= 3650

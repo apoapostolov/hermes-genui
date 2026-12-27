@@ -49,6 +49,8 @@ export type ChartSpec = {
   stepped?: boolean;
   /** height in px, 120-480, for the drawing area. */
   height?: number;
+  /** Set by the drawing on a story's slide, never by the model: a few columns spread out to fill the slide. */
+  roomy?: true;
   /** gauge: the ends of its scale (default 0-100), and the target line to read the value against. */
   min?: number; max?: number; target?: number;
   /** gauge and bullet: the range ends behind the track, worst to best; drawn as quiet bands. */
@@ -127,6 +129,26 @@ const ORDERED = [
 export function isOrderedLabel(label: string | number): boolean {
   const text = String(label).trim();
   return ORDERED.some((re) => re.test(text));
+}
+
+// Labels that are moments too, though bars of them may lie down: weekdays, times of day, half years, estimates.
+const MOMENTS = [
+  "(mon|tues?|wed(nes)?|thu(rs?)?|fri|sat(ur)?|sun)(day)?",// Mon, Tuesday
+  "\\d{1,2}(:\\d{2})?\\s*(am|pm)",                      // 9am, 9:30 pm
+  "\\d{1,2}:\\d{2}",                                    // 18:00
+  `h[12](\\s*[-'’]?\\s*${FY})?`,                        // H1, H2 2025
+  `${FY}\\s*-?\\s*h[12]`,                               // FY25 H1
+  `(fy\\s*)?${YEAR}\\s*[efp]`,                          // 2026E, FY26F
+  "\\d{4}s",                                            // 1990s
+  "w\\d{1,2}",                                          // W12
+  "yesterday|today|tomorrow|now",
+].map((p) => new RegExp(`^(${p})$`, "i"));
+
+/** Whether a label is a moment, so the last of them is the latest.
+ *  "Mar 2025" → true;  "Fri" → true;  "9am" → true;  "H1 2025" → true;  "Asha" → false;  "Sunil" → false */
+export function isMoment(label: string | number): boolean {
+  const text = String(label).trim();
+  return isOrderedLabel(text) || MOMENTS.some((re) => re.test(text));
 }
 
 /**

@@ -393,6 +393,306 @@ def test_flip_needs_a_card_with_front_and_back():
         "0: flip needs at least one card with a front and a back"]
 
 
+def test_story_needs_slides_with_titles():
+    two = [{"title": "Sunlight is the fuel"}, {"title": "A smaller bill", "value": 20000, "unit": "₹"}]
+    assert check_blocks([{"type": "story", "slides": two}]) == []
+    assert check_blocks([{"type": "story", "slides": two[:1]}]) == ["0: story needs 2-12 slides"]
+    many = [{"title": f"Slide {i}"} for i in range(13)]
+    assert check_blocks([{"type": "story", "slides": many[:12]}]) == []
+    assert check_blocks([{"type": "story", "slides": many}]) == ["0: story needs 2-12 slides"]
+    assert check_blocks([{"type": "story", "slides": two + [{"text": "no title"}]}]) == [
+        "0.slides.2: slide needs a title"]
+
+
+def test_story_points_are_a_few_short_lines():
+    def problems(points):
+        return check_blocks([{"type": "story", "slides": [{"title": "Why now", "points": points}, {"title": "End"}]}])
+
+    assert problems(["Panels cost half", {"title": "Pune", "text": "opens in March"}]) == []
+    for wrong in ([], ["a"] * 7, "Cheaper", ["Fine", 7], [{}]):
+        assert problems(wrong) == ["0.slides.0: points is 1-6 short lines"]
+    assert problems(["x" * 111]) == ["0.slides.0: a point is at most 110 characters: one short line"]
+
+
+def test_story_slide_holds_one_or_two_other_blocks():
+    chart = {"type": "chart", "kind": "bar", "x": ["A", "B"], "series": [{"name": "S", "data": [1, 2]}]}
+    text = {"type": "text", "text": "Hello"}
+    slides = [{"title": "First"}, {"title": "Second", "children": [chart, text]}]
+    assert check_blocks([{"type": "story", "slides": slides}]) == []
+    # The blocks inside are checked as any block is, and say where they sit.
+    broken = [{"title": "First"}, {"title": "Second", "children": [{"type": "text"}]}]
+    assert check_blocks([{"type": "story", "slides": broken}]) == ["0.slides.1.children.0: text needs text"]
+    for children in ([], [text, text, text], "chart"):
+        wrong = [{"title": "First"}, {"title": "Second", "children": children}]
+        assert check_blocks([{"type": "story", "slides": wrong}]) == ["0.slides.1: children is 1-2 blocks"]
+    named = [{"title": "First"}, {"title": "Second", "blocks": [text]}]
+    assert check_blocks([{"type": "story", "slides": named}]) == ["0.slides.1: a slide's blocks go in children"]
+    # With blocks, a slide's picture fields are not read, so a wrong kind beside them is no problem.
+    both = [{"title": "First"}, {"title": "Second", "kind": "video", "children": [text]}]
+    assert check_blocks([{"type": "story", "slides": both}]) == []
+
+
+def test_story_slide_takes_no_story_and_no_tabs():
+    inner = {"type": "story", "slides": [{"title": "A"}, {"title": "B"}]}
+    tabs = {"type": "tabs", "tabs": [{"label": "A", "children": [{"type": "text", "text": "x"}]},
+                                     {"label": "B", "children": [{"type": "text", "text": "y"}]}]}
+    slides = [{"title": "First", "children": [inner]}, {"title": "Second", "children": [tabs]}]
+    assert check_blocks([{"type": "story", "slides": slides}]) == [
+        "0.slides.0.children.0: a story can't sit inside a story",
+        "0.slides.1.children.0: tabs go at the top level only"]
+
+
+def test_story_transition_is_a_known_one():
+    two = [{"title": "First"}, {"title": "Second"}]
+    for transition in ("slide", "fade", "zoom"):
+        assert check_blocks([{"type": "story", "transition": transition, "slides": two}]) == []
+    assert check_blocks([{"type": "story", "transition": "spin", "slides": two}]) == [
+        "0: transition is one of slide, fade, zoom"]
+
+
+def test_story_words_stay_short():
+    fits = {"title": "t" * 60, "text": "  " + "w" * 160 + "  "}
+    assert check_blocks([{"type": "story", "slides": [fits, fits]}]) == []
+    long = [fits, {"title": "t" * 61}, {"title": "A", "text": "w" * 161}]
+    assert check_blocks([{"type": "story", "slides": long}]) == [
+        "0.slides.1: title is at most 60 characters",
+        "0.slides.2: text is at most 160 characters: one or two short sentences"]
+
+
+@pytest.mark.parametrize("picture, why", [
+    ({"kind": "figure", "value": "lots"}, "figure needs value: a number"),
+    ({"kind": "bars", "items": [{"label": "A", "value": 1}]}, "bars needs 2-6 items, each {label, value: 0 or more}"),
+    ({"kind": "bars", "items": [{"label": "A", "value": 1}, {"label": "B", "value": -2}]},
+     "bars needs 2-6 items, each {label, value: 0 or more}"),
+    ({"kind": "line", "data": [1, 2]}, "line needs data: 3-24 numbers"),
+    ({"kind": "line", "data": [1, 2, 3], "x": ["a", "b"]}, "x needs one label per number in data"),
+    ({"kind": "flow", "stops": ["Sun"]}, "flow needs stops: 2-5 names in order"),
+    ({"kind": "figure", "value": float("inf")}, "figure needs value: a number"),
+    ({"kind": "figure", "value": 10**400}, "figure needs value: a number"),
+    ({"kind": "line", "data": [1, float("nan"), 3]}, "line needs data: 3-24 numbers"),
+    ({"kind": "line", "data": [-1e308, 1e308, 0]}, "line needs data: 3-24 numbers"),
+    ({"kind": "bars", "items": [{"label": "A", "value": 1}, {"label": "B", "value": float("inf")}]},
+     "bars needs 2-6 items, each {label, value: 0 or more}"),
+    ({"kind": "photo", "image": "http://a/x.jpg"}, "photo needs image: an https URL a tool returned"),
+    ({"kind": "video"}, "kind is one of figure, bars, line, flow, photo, icon (or leave it out for words only)"),
+    ({"button": {"label": "Go"}}, "button needs label and run"),
+    ({"button": {"label": "Go", "run": "/reset"}},
+     "a button's message can't start with / @ or ! or carry @-references"),
+])
+def test_story_pictures_need_what_their_kind_draws(picture, why):
+    slides = [{"title": "First"}, {"title": "Second", **picture}]
+    assert check_blocks([{"type": "story", "slides": slides}]) == [f"0.slides.1: {why}"]
+
+
+def test_story_icon_is_one_of_the_catalogs():
+    slides = [{"title": "First", "kind": "icon", "icon": "sun"}, {"title": "Second", "icon": "rocket"}]
+    problems = check_blocks([{"type": "story", "slides": slides}])
+    assert len(problems) == 1
+    assert problems[0].startswith("0.slides.1: icon is one of: alert, bed, bell")
+    # Written exactly, as the web side matches it: a padded name is not one.
+    padded = [{"title": "First"}, {"title": "Second", "icon": " sun"}]
+    assert len(check_blocks([{"type": "story", "slides": padded}])) == 1
+
+
+def test_story_reads_the_kind_from_the_fields_when_it_is_left_out():
+    slides = [
+        {"title": "A figure", "value": 4, "unit": "kW"},
+        {"title": "Bars", "items": [{"label": "A", "value": 1}, {"label": "B", "value": 2}]},
+        {"title": "A line", "data": [1, 2, 3]},
+        {"title": "A flow", "stops": ["Sun", {"label": "Panel"}, "Home"]},
+        {"title": "Another word for kind", "show": " Figure ", "value": 9},
+    ]
+    assert check_blocks([{"type": "story", "slides": slides}]) == []
+    assert check_blocks([{"type": "story", "slides": slides + [{"title": "Bars", "items": [{"label": "A"}]}]}]) == [
+        "0.slides.5: bars needs 2-6 items, each {label, value: 0 or more}"]
+
+
+RACE = {"type": "motion", "kind": "race", "unit": "cups", "items": ["North", "South"],
+        "frames": [{"label": "Jan", "values": [120, 90]}, {"label": "Feb", "values": [130, 150]}]}
+BUBBLES = {"type": "motion", "kind": "bubbles", "x": {"label": "Price", "unit": "₹"}, "y": {"label": "Rating"},
+           "items": ["North", "South"],
+           "frames": [{"label": 2023, "values": [[120, 3.9, 200], [90, 4.2]]},
+                      {"label": 2024, "values": [[130, 4.1, 260], None]}]}
+
+
+def test_motion_takes_a_race_and_bubbles():
+    assert check_blocks([RACE]) == []
+    assert check_blocks([BUBBLES]) == []
+    # The kind is read from the values when it is left out.
+    assert check_blocks([{k: v for k, v in RACE.items() if k != "kind"}]) == []
+    assert check_blocks([{k: v for k, v in BUBBLES.items() if k != "kind"}]) == []
+
+
+@pytest.mark.parametrize("change, why", [
+    ({"kind": "pie"}, "0: motion needs kind: lines, race, bubbles, donut or stack"),
+    ({"items": ["Only"]}, "0: motion needs items: 2-12 names of at most 30 characters"),
+    ({"items": ["Same", "Same"]}, "0: every item needs its own name"),
+    ({"frames": RACE["frames"][:1]}, "0: motion needs frames: 2-40, in time order"),
+    ({"frames": [{"label": "Jan", "values": [1]}, RACE["frames"][1]]},
+     "0.frames.0: values needs 2: one per item, in the items' order"),
+    ({"frames": [{"values": [1, 2]}, RACE["frames"][1]]},
+     '0.frames.0: a frame needs a label: its point in time, like "2015"'),
+    ({"frames": [RACE["frames"][0], {"label": "Feb", "values": [1, -2]}]},
+     "0.frames.1: each value is a number, 0 or more, or null when it has no reading (values below 0: kind lines)"),
+    ({"frames": [RACE["frames"][0], {"label": "Feb", "values": [1, float("inf")]}]},
+     "0.frames.1: each value is a number, 0 or more, or null when it has no reading (values below 0: kind lines)"),
+])
+def test_motion_race_says_what_is_wrong(change, why):
+    assert check_blocks([{**RACE, **change}]) == [why]
+
+
+@pytest.mark.parametrize("kind", ["donut", "stack"])
+def test_motion_takes_a_donut_and_stacked_bars(kind):
+    assert check_blocks([{**RACE, "kind": kind}]) == []
+    assert check_blocks([{**RACE, "kind": kind, "items": ["Only"]}]) == [
+        "0: motion needs items: 2-8 names of at most 30 characters"]
+    below = [RACE["frames"][0], {"label": "Feb", "values": [1, -2]}]
+    assert check_blocks([{**RACE, "kind": kind, "frames": below}]) == [
+        "0.frames.1: each value is a number, 0 or more, or null when it has no reading (values below 0: kind lines)"]
+
+
+LINES = {"type": "motion", "kind": "lines", "unit": "°C", "items": ["Shimla"],
+         "frames": [{"label": "Jan", "values": [-2.5]}, {"label": "Feb", "values": [None]},
+                    {"label": "Mar", "values": [9]}]}
+
+
+def test_motion_takes_lines_one_alone_and_below_zero():
+    assert check_blocks([LINES]) == []
+    eight = [f"Line {i}" for i in range(8)]
+    frames = [{"label": "a", "values": list(range(8))}, {"label": "b", "values": list(range(8))}]
+    assert check_blocks([{"type": "motion", "kind": "lines", "items": eight, "frames": frames}]) == []
+
+
+@pytest.mark.parametrize("change, why", [
+    ({"items": []}, "0: motion needs items: 1-8 names of at most 30 characters"),
+    ({"items": [f"Line {i}" for i in range(9)]}, "0: motion needs items: 1-8 names of at most 30 characters"),
+    ({"frames": [LINES["frames"][0], {"label": "Feb", "values": ["9"]}]},
+     "0.frames.1: each value is a number, or null when it has no reading"),
+    ({"frames": [LINES["frames"][0], {"label": "Feb", "values": [float("nan")]}]},
+     "0.frames.1: each value is a number, or null when it has no reading"),
+])
+def test_motion_lines_say_what_is_wrong(change, why):
+    assert check_blocks([{**LINES, **change}]) == [why]
+
+
+@pytest.mark.parametrize("change, why", [
+    ({"x": None}, "0: bubbles needs x and y: {label, unit}, what each axis measures"),
+    ({"frames": [BUBBLES["frames"][0], {"label": 2024, "values": [[1], [2, 3]]}]},
+     "0.frames.1: each bubble is [x, y, size] (size optional), or null when it has no reading"),
+    ({"frames": [BUBBLES["frames"][0], {"label": 2024, "values": [[1, 2, -3], [2, 3]]}]},
+     "0.frames.1: a bubble's size is 0 or more"),
+    ({"x": {"label": "Income", "log": True},
+      "frames": [BUBBLES["frames"][0], {"label": 2024, "values": [[0, 2], [2, 3]]}]},
+     "0.frames.1: x must be more than 0 on a log axis"),
+])
+def test_motion_bubbles_say_what_is_wrong(change, why):
+    assert check_blocks([{**BUBBLES, **change}]) == [why]
+
+
+NOTES = {"type": "notes", "title": "First principles", "intro": "Most people copy.",
+         "sections": [{"title": "Copying", "text": "It is fast.", "rule": "Check the reasons."},
+                      {"title": "Reasoning", "text": "Start from facts.\n\nThen build up.",
+                       "children": [{"type": "callout", "text": "Facts first."}]}]}
+
+
+def test_notes_takes_sections_with_a_rule_and_a_figure():
+    assert check_blocks([NOTES]) == []
+    # Long prose is cut on the page, never refused: the model would have to write the whole note again.
+    long = {**NOTES["sections"][0], "text": "word " * 600}
+    assert check_blocks([{**NOTES, "sections": [long, NOTES["sections"][1]]}]) == []
+    # A book's cover: a line under the title and one picture.
+    cover = {"type": "image", "url": "https://x.example/a.jpg"}
+    assert check_blocks([{**NOTES, "by": "A short guide", "cover": cover}]) == []
+    # A blank line under the title is simply left out, as the web side leaves it out.
+    assert check_blocks([{**NOTES, "by": ""}]) == []
+
+
+@pytest.mark.parametrize("change, why", [
+    ({"title": " "}, "0: notes needs a title"),
+    ({"sections": NOTES["sections"][:1]}, "0: notes needs 2-8 sections"),
+    ({"sections": [NOTES["sections"][0], {"title": "Facts"}]}, "0.sections.1: a section needs text: its prose"),
+    ({"sections": [NOTES["sections"][0], {"text": "No title."}]}, "0.sections.1: a section needs a title"),
+    ({"sections": [NOTES["sections"][0], {"title": "A", "text": "B", "rule": 7}]},
+     "0.sections.1: rule is one sentence to remember"),
+    ({"sections": [NOTES["sections"][0], {"title": "A", "text": "B", "children": {"type": "flow"}}]},
+     "0.sections.1: children is a list of 1-3 blocks: the figures"),
+    # A number is no prose, and a figure under another name would go unchecked (review 4).
+    ({"sections": [NOTES["sections"][0], {"title": "A", "text": 7}]}, "0.sections.1: a section needs text: its prose"),
+    ({"sections": [NOTES["sections"][0], {"title": "A", "text": "B", "figure": {"type": "story"}}]},
+     "0.sections.1: a section's figures go in children: a list of 1-3 blocks"),
+    # A figure is checked as any block is, and is never a story or another note.
+    ({"sections": [NOTES["sections"][0], {"title": "A", "text": "B", "children": [{"type": "callout"}]}]},
+     "0.sections.1.children.0: callout needs text"),
+    ({"sections": [NOTES["sections"][0], {"title": "A", "text": "B", "children": [NOTES]}]},
+     "0.sections.1.children.0: a figure can't be a story or notes"),
+    ({"sections": [NOTES["sections"][0],
+                   {"title": "A", "text": "B", "children": [{"type": "row", "children": [NOTES]}]}]},
+     "0.sections.1.children.0: a figure can't be a story or notes"),
+    # The cover: one picture, checked as any block is, and a short line under the title.
+    ({"cover": {"type": "table", "columns": ["A"], "rows": [["1"]]}}, "0: cover is one block: an image or a drawing"),
+    ({"cover": [{"type": "image", "url": "https://x.example/a.jpg"}]}, "0: cover is one block: an image or a drawing"),
+    ({"cover": {"type": "image"}}, "0.cover: image needs an https url"),
+    ({"by": 7}, "0: by is a short line under the title"),
+])
+def test_notes_say_what_is_wrong(change, why):
+    assert check_blocks([{**NOTES, **change}]) == [why]
+
+
+SVG = ('<svg viewBox="0 0 10 10" xmlns="http://www.w3.org/2000/svg">'
+       '<circle cx="5" cy="5" r="4" fill="currentColor"/></svg>')
+
+
+def test_drawing_takes_a_plain_svg_that_may_move():
+    assert check_blocks([{"type": "drawing", "svg": SVG, "caption": "A dot"}]) == []
+    moving = SVG.replace("/></svg>", '><animate attributeName="r" values="3;4;3" dur="2s" repeatCount="indefinite"/>'
+                         "</circle><style>@keyframes a { to { opacity: 0 } }</style>"
+                         '<rect width="4" height="4" fill="url(#g)"/><use href="#g"/></svg>')
+    assert check_blocks([{"type": "drawing", "svg": moving}]) == []
+
+
+@pytest.mark.parametrize("svg, why", [
+    (None, "drawing needs svg: one <svg viewBox=...>...</svg>"),
+    ("<div>hi</div>", "drawing needs svg: one <svg viewBox=...>...</svg>"),
+    ('<svg><circle r="4"/></svg>', 'svg needs a viewBox of four numbers, like viewBox="0 0 400 240"'),
+    ('<svg viewBox="0 0 9 9"><script>alert(1)</script></svg>', "no <script>: a drawing runs no code"),
+    ('<svg viewBox="0 0 9 9"><SCRIPT>alert(1)</SCRIPT></svg>', "no <script>: a drawing runs no code"),
+    ('<svg viewBox="0 0 9 9" onload="alert(1)"></svg>', "no event handlers (onclick, onload ...)"),
+    ('<svg viewBox="0 0 9 9"><foreignObject><b>x</b></foreignObject></svg>',
+     "no <foreignObject>: draw with shapes and <text>"),
+    ('<svg viewBox="0 0 9 9"><image href="https://x.example/a.png"/></svg>',
+     "no <image> or other outside content: draw with shapes"),
+    ('<svg viewBox="0 0 9 9"><a href="javascript:alert(1)"><circle r="4"/></a></svg>', "no javascript: links"),
+    ('<svg viewBox="0 0 9 9"><use href="https://x.example/a.svg#b"/></svg>',
+     "href may only point inside the drawing: #id"),
+    ('<svg viewBox="0 0 9 9"><use xlink:href="//x.example/a.svg#b"/></svg>',
+     "href may only point inside the drawing: #id"),
+    ('<svg viewBox="0 0 9 9"><rect fill="url(https://x.example/a)"/></svg>',
+     "url(...) may only point inside the drawing: url(#id)"),
+    ('<svg viewBox="0 0 9 9"><style>@import "https://x.example/a.css";</style></svg>',
+     "no @import: nothing is loaded from outside"),
+    ('<!DOCTYPE svg [<!ENTITY a "aaaa">]><svg viewBox="0 0 9 9"></svg>',
+     "drawing needs svg: one <svg viewBox=...>...</svg>"),
+    ('<svg viewBox="0 0 9 9"><!ENTITY a "aaaa"></svg>', "no DOCTYPE or ENTITY: start with <svg"),
+    ('<svg viewBox="0 0 9 9">' + "<circle/>" * 3000 + "</svg>", "svg is at most 20000 characters: draw it simpler"),
+])
+def test_drawing_refuses_code_and_anything_from_outside(svg, why):
+    assert check_blocks([{"type": "drawing", "svg": svg}]) == [f"0.svg: {why}"]
+
+
+def test_drawing_must_be_well_formed():
+    [problem] = check_blocks([{"type": "drawing", "svg": '<svg viewBox="0 0 9 9"><circle></svg>'}])
+    assert problem.startswith("0.svg: svg is not well-formed: ")
+    # A caption that runs long is shown cut, not refused: a refusal would cost the whole drawing again.
+    assert check_blocks([{"type": "drawing", "svg": SVG, "caption": "x" * 400}]) == []
+    assert check_blocks([{"type": "drawing", "svg": SVG, "caption": 7}]) == ["0.caption: caption is text"]
+
+
+def test_story_slide_holds_motion_and_a_drawing():
+    slides = [{"title": "How it moved", "children": [RACE]},
+              {"title": "How it works", "children": [{"type": "drawing", "svg": SVG}]}]
+    assert check_blocks([{"type": "story", "slides": slides}]) == []
+
+
 def test_flip_sides_stay_short():
     fits = {"front": "q" * 120, "back": "a" * 240}
     assert check_blocks([{"type": "flip", "cards": [fits, {"question": "  " + "q" * 120 + "  ", "answer": "a"}]}]) == []
@@ -446,6 +746,34 @@ def test_tiles_allow_informational_cards_without_actions():
         {"title": "Plan dinner", "ask": "Suggest dinner options"},
     ]}]
     assert check_blocks(board) == []
+
+
+def test_tiles_take_option_fields():
+    """An option card: a short figure, the words under it, up to three facts, a badge, and one pick."""
+    plain = {"title": "Matheran", "run": "Plan Matheran"}
+    option = {"title": "Lonavala", "value": "₹4,200", "value_label": "per night", "badge": "My pick", "pick": True,
+              "facts": [{"label": "Drive", "value": "2 h"}, {"label": "Cost", "value": 9000}], "run": "Plan Lonavala"}
+    assert check_blocks([{"type": "tiles", "items": [option, plain]}]) == []
+    assert check_blocks([{"type": "tiles", "items": [{"title": "A", "value": 4.6, "facts": []}, plain]}]) == []
+
+
+def test_tiles_are_not_refused_for_option_fields_the_app_repairs():
+    """The app reads an option card's fields leniently (a blank is no field, a fact may be a pair, the first three
+    facts and the first pick are kept), so none of these sends the whole board back to the model."""
+    plain = {"title": "Matheran"}
+
+    def problems(item: dict) -> list[str]:
+        return check_blocks([{"type": "tiles", "items": [{"title": "Lonavala", **item}, plain]}])
+
+    assert problems({"badge": "", "value": "", "value_label": ""}) == []
+    pairs = [["Drive", "2 h"], {"name": "Stay", "value": "Cottage"}, {"label": "Cost", "text": "₹9,000"}]
+    assert problems({"facts": pairs}) == []
+    assert problems({"facts": [{"label": str(n), "value": n} for n in range(4)]}) == []
+    assert problems({"facts": {"Stay": "Cottage"}}) == []
+    assert problems({"facts": [{"label": "Stay"}, "nonsense"]}) == []
+    assert problems({"value": {"amount": 4200}, "badge": ["New"], "value_label": True}) == []
+    two_picks = [{"title": "A", "pick": True}, {"title": "B", "pick": True}, {"title": "C"}]
+    assert check_blocks([{"type": "tiles", "items": two_picks}]) == []
 
 
 def test_checklist_needs_1_to_40_items_with_text():
@@ -966,3 +1294,25 @@ def test_checklist_phase_tracker_controls_are_checked():
         {"text": "D", "sourceIds": ["x" * 60]}]}]) == []
     assert check_blocks([{**ok[0], "density": "tiny"}]) == ["0: density is compact or expanded"]
 
+
+def test_drawing_viewbox_must_give_it_a_shape():
+    why = 'svg needs a viewBox of four numbers, like viewBox="0 0 400 240"'
+    for view_box in ["0 0 400", "auto", "0 0 0 0", "0 0 -4 10", "0 0 nan 10", "0 0 1_000 10", "0 0 inf 10"]:
+        svg = f'<svg viewBox="{view_box}"><circle r="4"/></svg>'
+        assert check_blocks([{"type": "drawing", "svg": svg}]) == [f"0.svg: {why}"], view_box
+    assert check_blocks([{"type": "drawing", "svg": '<svg viewBox="0,0,400,240"><circle r="4"/></svg>'}]) == []
+    assert check_blocks([{"type": "drawing", "svg": '<svg viewBox=" 0 0 1e3 4.5 "><circle r="4"/></svg>'}]) == []
+
+
+def test_story_slides_are_checked_even_beside_a_stray_children_list():
+    story = {"type": "story", "children": [],
+             "slides": [{"title": "A", "children": [{"type": "bogus"}]}, {"title": "B"}]}
+    [problem] = check_blocks([story])
+    assert problem.startswith("0.slides.0.children.0: ")
+
+
+def test_a_story_cannot_sit_inside_a_story_through_a_row():
+    inner = {"type": "story", "slides": [{"title": "A"}, {"title": "B"}]}
+    row = {"type": "row", "children": [{"type": "text", "text": "hi"}, inner]}
+    outer = {"type": "story", "slides": [{"title": "One", "children": [row]}, {"title": "Two"}]}
+    assert check_blocks([outer]) == ["0.slides.0.children.0: a story can't sit inside a story"]

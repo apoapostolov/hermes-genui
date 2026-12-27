@@ -1,0 +1,78 @@
+/* --hb-video-wide: how wide the video is here. --hb-video-lines: how many lines are kept for what is under it, where its
+   height must fit too (a story's slide). */
+/* A video (Video.tsx): its cover, or its player over it, in the video's own shape, as wide as the board and never taller
+   than a screen can show. Under it what to watch for, and where it is from. */
+.hb-video { --hb-video-wide: min(100%, calc(440px * var(--hb-video-ratio))); --hb-video-lines: 1; display: flex; flex-direction: column; gap: 8px; margin: 0; min-width: 0; color: var(--hb-ink); }
+.hb-video:has(.hb-video-caption) { --hb-video-lines: 3; }
+.hb-video-stage {
+  position: relative;
+  width: var(--hb-video-wide);
+  aspect-ratio: var(--hb-video-ratio);
+  overflow: hidden;
+  border-radius: 12px;
+  background: #14161b;
+}
+.hb-video-cover, :is(.hb-blocks, .hb-tag) a.hb-video-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: #fff;
+  font: inherit;
+  text-decoration: none;
+}
+:is(button, a).hb-video-cover { cursor: pointer; }
+.hb-video-cover:focus-visible { outline: 3px solid var(--hb-accent); outline-offset: -3px; }
+.hb-video-cover > * { grid-area: 1 / 1; }
+.hb-video-picture { width: 100%; height: 100%; object-fit: cover; }
+.hb-video-name {
+  align-self: start;
+  justify-self: start;
+  padding: calc(16 * var(--hb-px, 1px));
+  font-size: calc(15 * var(--hb-px, 1px));
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: start;
+}
+.hb-video-play {
+  display: grid;
+  place-items: center;
+  width: calc(60 * var(--hb-px, 1px));
+  height: calc(60 * var(--hb-px, 1px));
+  border-radius: 50%;
+  background: rgb(12 14 18 / 0.78);
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.75), 0 6px 24px rgb(0 0 0 / 0.35);
+  transition: transform 0.18s var(--hb-ease-out), background 0.18s;
+}
+.hb-video-play > svg { width: 42%; height: 42%; margin-left: 4%; }
+.hb-video-cover:is(:hover, :focus-visible) .hb-video-play { background: rgb(12 14 18 / 0.95); transform: scale(1.06); }
+.hb-video-note {
+  align-self: end;
+  margin-bottom: calc(12 * var(--hb-px, 1px));
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgb(12 14 18 / 0.8);
+  font-size: calc(12 * var(--hb-px, 1px));
+  line-height: 1.4;
+}
+.hb-video-player { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+.hb-video-foot { width: max(var(--hb-video-wide), min(100%, 280px)); font-size: calc(12.5 * var(--hb-px, 1px)); line-height: calc(18 * var(--hb-px, 1px)); color: var(--hb-muted); text-align: start; }
+.hb-video-caption { display: block; }
+.hb-video-from { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+:is(.hb-blocks, .hb-tag) .hb-video-from a { color: inherit; text-decoration: none; }
+:is(.hb-blocks, .hb-tag) .hb-video-from a:hover { color: var(--hb-ink); text-decoration: underline; }
+.hb-video-stop { padding: 0; border: 0; background: none; color: var(--hb-ink); font: inherit; font-weight: 600; cursor: pointer; }
+.hb-video-stop:focus-visible, .hb-video-from a:focus-visible { outline: 2px solid var(--hb-accent); outline-offset: 3px; border-radius: 3px; }
+@media print {
+  .hb-video-player, .hb-video-play, .hb-video-stop { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hb-video-play { transition: none; }
+}

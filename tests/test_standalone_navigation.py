@@ -198,7 +198,7 @@ def restricted_policy(*scripts: str) -> str:
         "default-src 'none'; "
         f"script-src {hashes}; "
         "style-src 'unsafe-inline'; "
-        "connect-src 'none'; img-src 'none'; "
+        "connect-src 'none'; img-src data:; "
         "object-src 'none'; frame-src 'none'; "
         "worker-src 'none'; base-uri 'none'; form-action 'none'"
     )
@@ -393,19 +393,20 @@ def test_compiled_standalone_navigation(
 
             x, y = coordinates["x"], coordinates["y"]
 
-            cdp.call("Input.dispatchMouseEvent", type="mouseMoved", x=x, y=y)
-            cdp.call(
-                "Input.dispatchMouseEvent",
-                type="mousePressed",
-                x=x, y=y, button="left", clickCount=1,
-            )
-            cdp.call(
-                "Input.dispatchMouseEvent",
-                type="mouseReleased",
-                x=x, y=y, button="left", clickCount=1,
-            )
+            def click():
+                cdp.call("Input.dispatchMouseEvent", type="mouseMoved", x=x, y=y)
+                for kind in ("mousePressed", "mouseReleased"):
+                    cdp.call(
+                        "Input.dispatchMouseEvent",
+                        type=kind,
+                        x=x, y=y, button="left", clickCount=1,
+                    )
 
+            # On a busy machine Chrome can lose a click sent to a frame it has just loaded, so it is sent again until
+            # the frame answers. The button takes only the first one that arrives.
+            click()
             deadline = time.monotonic() + 10
+            next_click = time.monotonic() + 2
 
             while time.monotonic() < deadline:
                 result = json.loads(cdp.js(
@@ -422,6 +423,9 @@ def test_compiled_standalone_navigation(
                     return
 
                 assert "error" not in result, result
+                if time.monotonic() >= next_click:
+                    click()
+                    next_click = time.monotonic() + 2
                 time.sleep(0.1)
 
             pytest.fail("Navigation probe did not finish")

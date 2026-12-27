@@ -2,6 +2,105 @@
 
 All notable changes to this plugin. Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.6.0 — slides, books, films and videos, and boards in phone apps
+
+Ask for a presentation and get slides you can present. Ask for study notes and get a book you can page through. And
+boards now show inside the Hermes app on a phone.
+
+### Slides to present
+
+- **New block: `story`.** Ask for slides, a deck or a presentation and get up to twelve slides, right in the reply.
+  Swipe them, or press **Present** to fill the whole screen. The arrow keys and a clicker work, and "Play" moves the
+  slides on by itself.
+- **Each slide is laid out for what it says:** a title, one big number, points shown one at a time, a comparison, or a
+  chart, table, drawing, film or video. Charts draw themselves in as the slide arrives.
+- **Four themes:** `plain`, `ink` (dark), `paper` (a serif on cream) and `signal` (bold blue). The model picks one and
+  the "Theme" button changes it; the board remembers.
+- The last slide can carry a button that sends a message. Asked for a .pptx, PowerPoint or Keynote file, the model still
+  makes a file.
+
+### Notes as a book
+
+- **New block: `notes`.** Study notes, a guide or a story, set as a book: a cover, a contents list, chapters, a rule to
+  remember, and figures between the paragraphs. Pages turn like paper, with a quiet rustle.
+- **Looks:** newspaper, magazine, a cloth book in four colours, or plain. The reader changes it with a tap, and the next
+  note starts in the look they picked last.
+- On a wide board two pages lie side by side; on a phone there is one.
+
+### Films, drawings and videos
+
+- **New block: `motion`.** Numbers that change over time, played like a film: bars that race, bubbles that move, lines
+  that draw themselves, a donut that changes and a bar that builds up. It has a play button and a slider for the time.
+- **New block: `drawing`.** A picture the model draws itself, which may move, for things no other block can show. No
+  script in it can run, and it loads nothing from elsewhere.
+- **New block: `video`.** A YouTube or Vimeo video, or an .mp4 or .webm file, plays in the reply, on a slide or in a
+  note. The player loads only when you press play. Links are checked first, and a made-up one goes back to the model.
+- With reduced motion switched on, nothing starts by itself.
+- **Seven more ready-made prompts under the ✦ button**, fifteen in all: "Presentation", "Notes like a book", "Draw it
+  for me", "Watch it change", "Learn from a video", "Help me decide" and "Numbers check-up". Slides, books, films,
+  drawings, videos, option cards and the new charts have their own shapes in the sketch, for your saved prompts too.
+
+### Boards in phone apps
+
+- **The Hermes app and Conduit's phone app show boards in the chat** (#4). Each board is a page inside the message:
+  charts, sliders, tabs, slides and buttons work. It builds on the board pages by @phild4747 (#132). Tested on iPhone;
+  Android is not tested yet. Conduit needs Hermes 1.1.1 or newer.
+- **What it writes:** the page is saved in the chat's own folder, under `genui-boards/` (about 390 KB each, the newest
+  500 kept, left out of git). It holds the board's data. Deleting it only empties the card in the old reply.
+- Not there yet: ticks and form answers are not saved in a phone app, and videos don't play. A board made for Desktop
+  is still a raw line when that chat is opened in a phone app later.
+
+### Options to weigh
+
+- **Option cards.** A `tiles` item can carry the figure to compare by (`value`, `value_label`), up to three `facts`, a
+  `badge` ("Cheapest") and `pick: true` on the one the agent recommends. A tap opens its details. On a phone the cards
+  sit in one row to swipe.
+- **Details open as a sheet on a phone.** Every ⓘ rises from the bottom over the chat: drag it down, tap outside, or
+  press ✕ to close it. Wider windows keep the panel beside the ⓘ.
+- **Changed:** a tile's `value` of 14 characters or fewer is now its large figure, so a board that used a short `value`
+  as a subtitle redraws as option cards. A longer one still reads as the subtitle.
+
+### Better boards
+
+- **Blocks keep their look in Hermes Desktop's new reply styles.** The app's rules for headings, lists, tables and links
+  had started to outweigh the plugin's own.
+- **Tabs keep your place by the tab's name** when a board refreshes, or its tabs are reordered or one is removed (#161).
+- Three or four headline numbers stand in complete rows, so none is left alone on a line (#156).
+- A figure under 10 keeps a second decimal (1.03, not 1), so figures that differ look different.
+- A timeline's time may be 14 characters ("First quarter"), and a long word stays on one line.
+- The ⓘ of the last item in a board's first row stands beside the Expand and Export buttons, not under them.
+
+### Fixes
+
+- **A table's `bar` column drew every bar the same length.** Each is now its share of the column's scale.
+- **The big number over a bar chart of named things** (people, costs, cities) was the last bar's, with no name. It is now
+  the tallest bar's, with its name beside it. Dates still show the latest.
+- **The ✦ list in dark mode:** with the classic Hermes look, a prompt's blanks were white with unreadable labels.
+- With Advanced rendering off, asking for a widget beside other blocks no longer makes the model think all drawing is off.
+- A headline tile shows a year before 1800 as a year when its label says so ("First drafted 1796").
+- `layers`: the guide says the bottom layer comes first; the Earth came out upside down.
+
+### For developers
+
+- `evals/run.py --repeat 5` runs each prompt several times and shows how many passed (#149).
+- The menu the model reads on every message is about 430 characters longer, for the five new blocks.
+- Hosts can set the `detailSheet: false` render capability to keep details in place.
+
+### Known issues
+
+- On Hermes 1.1.1, boards stay empty in the Webapp in any profile other than the default one. It is a Hermes bug
+  ([hermes-agent#174894](https://github.com/NousResearch/hermes-agent/issues/174894)), already fixed there for its next
+  release.
+- A model can still write a made-up board tag instead of drawing (see 0.4.0). The written answer arrives; the board
+  doesn't.
+
+### Thanks
+
+- **@leosgarza** for tabs that keep your place.
+- **@nikolaybobrovskiy** for headline numbers in complete rows.
+- **@davidcelekli** for repeated runs in the evals.
+- **@phild4747** for the board pages that phone apps now show.
+
 ## 0.5.0 — details behind every item, and many more charts
 
 A board stays a clean summary, and everything else waits one tap away. Most of the chart work and many of the fixes

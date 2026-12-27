@@ -40,6 +40,15 @@ describe("recipes", () => {
     expect(savedRecipe(DIWALI, 0)).toMatchObject({ glyph: "✦", fields: {}, title: "My Diwali shopping" });
   });
 
+  it("finds the newer blocks, but not in words that only look like them", () => {
+    expect(detectBlocks("A talk of [6] slides with a bar race, a drawing and a video")).toEqual([
+      "story", "motion", "drawing", "video"]);
+    expect(detectBlocks("Notes set like a book. An option card per choice, a gauge, a funnel, a Pareto chart")).toEqual([
+      "notes", "options", "gauge", "funnel", "pareto"]);
+    expect(detectBlocks("Sliders for the rate")).toEqual(["calculator"]);
+    expect(detectBlocks("Draw a genui board to book a hotel for race day")).toEqual([]);
+  });
+
   it("reads an older backend's {text, kind} like a saved prompt and drops entries without text", () => {
     expect(toRecipe({ text: "Plan a [3]-day trip as a timeline", kind: "timeline" }, 2)).toMatchObject({
       id: "recipe-2", title: "Plan a 3-day trip as a timeline", blocks: ["tabs"], fields: {},
@@ -49,7 +58,7 @@ describe("recipes", () => {
   });
 
   it("names every block the shipped recipes use", () => {
-    expect(shipped).toHaveLength(8);
+    expect(shipped).toHaveLength(15);
     for (const r of shipped) {
       expect(r.blocks.every((b) => b in BLOCK_NAMES)).toBe(true);
       expect(toRecipe(r, 0)).toEqual(r);

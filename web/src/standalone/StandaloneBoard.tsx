@@ -260,6 +260,9 @@ function StandaloneBoardInstance({
       trackerManagement: false,
       chatActions: available,
       completeDraftedForms: false,
+      // The page may sit in a frame as tall as the board (height.ts): a sheet pinned to the window's foot would be
+      // pinned to the board's foot there, so details open in place instead.
+      detailSheet: false,
     }}>
       <BlockActions.Provider value={actions}>
         <div className="hb-standalone-action-status" data-status={status}>

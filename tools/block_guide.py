@@ -7,6 +7,7 @@ block_guide({"topics": ["widget.state"]}) → that reference, then the same clos
 
 from pathlib import Path
 
+from ..blocks.notes import look_line
 from ..core import advanced
 from ..core.catalog_text import icons_line, spec
 
@@ -76,11 +77,18 @@ def block_guide(params: dict, **kwargs) -> str:
     wanted = [_topic_name(name) for name in _as_names(params.get("topics"))]
     if not names and not wanted:
         return ASK
-    # Off: there is no widget to describe, and the next step (show_blocks) would refuse one; say what the setting is
-    # instead of handing the model a reference it cannot use. The "info" reference is not a widget's, so Off keeps it.
-    if advanced.mode() == "off" and ("widget" in names or any(name.startswith("widget.") for name in wanted)):
-        return advanced.SWITCH_OFF_PLAIN
     parts: list[str] = []
+    # Off: there is no widget to describe, and the next step (show_blocks) would refuse one; say what the setting is
+    # instead of handing the model a reference it cannot use. Only the widget is off: the other names asked for with it
+    # keep their specs, or the model takes all drawing to be off. The "info" reference is not a widget's either.
+    if advanced.mode() == "off":
+        others = [name for name in names if name != "widget"]
+        topics = [name for name in wanted if not name.startswith("widget.")]
+        if (others, topics) != (names, wanted):
+            if not others and not topics:
+                return advanced.SWITCH_OFF_PLAIN
+            names, wanted = others, topics
+            parts.append(f"widget: off. {advanced.SWITCH_OFF_PLAIN} Every other block draws as usual.")
     given: set[str] = set()
     for name in names:
         if name == "info":  # the menu lists details among the blocks; its fields are the reference
@@ -88,6 +96,12 @@ def block_guide(params: dict, **kwargs) -> str:
             parts.append(topic(name) or "")
             continue
         found = spec(name)
+        if found is None and look_line(name):  # "newspaper": how a note is printed, so notes' own fields come with it
+            parts.append(look_line(name))
+            if "notes" not in names and "notes" not in given:
+                given.add("notes")
+                parts.append(spec("notes"))
+            continue
         parts.append(found or f'No block named "{name}". Pick names from the show_blocks menu.')
     for name in wanted:
         if name in TOPIC_FILES and name not in given:

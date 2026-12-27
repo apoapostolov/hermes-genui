@@ -149,7 +149,7 @@ def test_compiled_standalone_draws_and_interacts(
         "default-src 'none'; "
         f"script-src {script_hash(bundle)} {script_hash(PROBE)}; "
         "style-src 'unsafe-inline'; "
-        "connect-src 'none'; img-src 'none'; "
+        "connect-src 'none'; img-src data:; "
         "object-src 'none'; frame-src 'none'; "
         "worker-src 'none'; base-uri 'none'; form-action 'none'"
     )
@@ -402,7 +402,7 @@ def test_compiled_standalone_theme(
         "default-src 'none'; "
         f"script-src {script_hash(bundle)} {script_hash(THEME_PROBE)}; "
         "style-src 'unsafe-inline'; "
-        "connect-src 'none'; img-src 'none'; "
+        "connect-src 'none'; img-src data:; "
         "object-src 'none'; frame-src 'none'; "
         "worker-src 'none'; base-uri 'none'; form-action 'none'"
     )
@@ -849,7 +849,7 @@ def test_compiled_standalone_responsive(
         "default-src 'none'; "
         f"script-src {script_hash(bundle)}; "
         "style-src 'unsafe-inline'; "
-        "connect-src 'none'; img-src 'none'; "
+        "connect-src 'none'; img-src data:; "
         "object-src 'none'; frame-src 'none'; "
         "worker-src 'none'; base-uri 'none'; form-action 'none'"
     )
@@ -1361,7 +1361,7 @@ def test_compiled_standalone_chart_overlay(
         "default-src 'none'; "
         f"script-src {script_hash(bundle)}; "
         "style-src 'unsafe-inline'; "
-        "connect-src 'none'; img-src 'none'; "
+        "connect-src 'none'; img-src data:; "
         "object-src 'none'; frame-src 'none'; "
         "worker-src 'none'; base-uri 'none'; form-action 'none'"
     )

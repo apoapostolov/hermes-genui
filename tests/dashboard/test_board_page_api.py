@@ -122,7 +122,7 @@ def test_page_returns_exact_packaged_renderer(endpoint, envelope, saved):
     assert parsed.policy == response.headers["content-security-policy"]
     assert f"script-src 'sha256-{digest}'" in parsed.policy
     assert "connect-src 'none'" in parsed.policy
-    assert "img-src 'none'" in parsed.policy
+    assert "img-src data:;" in parsed.policy
     assert http.get(URL).content == response.content
     assert {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in root.iterdir()} == before
 
@@ -274,7 +274,7 @@ def test_photo_opt_in_policy(endpoint):
     assert off.status_code == 200
     assert on.status_code == 200
     assert on.headers["content-security-policy"] == off.headers["content-security-policy"].replace(
-        "img-src 'none'", "img-src https:"
+        "img-src data:", "img-src https: data:"
     )
     assert b'id="hb-standalone-root" data-remote-images="1"' in on.content
     assert b'id="hb-standalone-root" data-remote-images=' not in off.content

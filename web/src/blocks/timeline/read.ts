@@ -7,7 +7,7 @@ import type { ReadChild } from "../../core/types";
 export type Stop = { time?: string; title: string; place?: string; note?: string; icon?: IconName } & ItemInfo;
 export type TimelineBlock = { type: "timeline"; title?: string; groups: { label: string; items: Stop[] }[] };
 
-const TIME_MAX = 12;  // characters the time column has room for ("09:00", "Sat 10:30")
+const TIME_MAX = 14;  // characters the time column has room for ("09:00", "Sat 10:30", "First quarter")
 
 /**
  * timeline: a plan in groups (days), up to 14 groups of 12 stops. A stop needs a title; a group with no stops left

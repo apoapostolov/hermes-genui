@@ -16,14 +16,15 @@ import { useContext, useEffect, useLayoutEffect, useRef } from "react";
 import type { Block } from "../../registry";
 import { isTopLayer, popLayer, pushLayer } from "../overlays";
 import { InfoBoardContext } from "./InfoBoard";
+import type { InfoAct } from "./InfoBoard";
 import { detailsLabel } from "./InfoMark";
 import { InfoContent } from "./InfoContent";
 
 /** The notch keeps this far from the peek's corners, clear of the rounding. */
 const NOTCH_MARGIN = 14;
 
-export function InfoPeek({ title, meta, info, onClose }: {
-  title: string; meta?: string; info: Block[]; onClose: () => void;
+export function InfoPeek({ title, meta, info, act, onClose }: {
+  title: string; meta?: string; info: Block[]; act?: InfoAct; onClose: () => void;
 }) {
   const root = useRef<HTMLElement | null>(null);
   const anchor = useContext(InfoBoardContext)?.open?.anchor;
@@ -79,7 +80,7 @@ export function InfoPeek({ title, meta, info, onClose }: {
   return (
     <section ref={root} className="hb-info-peek" role="region" aria-label={detailsLabel(title)}>
       <span className="hb-info-peek-notch" aria-hidden="true" />
-      <InfoContent title={title} meta={meta} info={info} compact onClose={onClose} />
+      <InfoContent title={title} meta={meta} info={info} compact onClose={onClose} act={act} />
     </section>
   );
 }
