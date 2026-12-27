@@ -5750,9 +5750,9 @@ textarea.hb-input { height: auto; padding: 8px 12px; line-height: calc(20 * var(
   --hb-pr-danger: var(--ui-danger, var(--dt-destructive, #b42318));
   --hb-pr-surface: var(--ui-bg-elevated, var(--popover, var(--background, Canvas)));
   --hb-pr-radius: var(--radius-md, 0.375rem);
-  /* The theme's field colour. Hermes's older --ui-bg-input is #fcfcfc in the dark theme too, which left the blanks
-     and the prompt box white, their light text hard to read. */
-  --hb-pr-field: var(--portal-surface-field, var(--ui-bg-input, var(--background, Canvas)));
+  /* The theme's field colour, else its page colour. Not Hermes's --ui-bg-input: that is #fcfcfc in the dark theme
+     too, and the classic interface sets no --portal-surface-field, so the blanks were white with white labels. */
+  --hb-pr-field: var(--portal-surface-field, var(--background, Canvas));
   display: inline-flex;
   color: var(--hb-pr-ink);
   font-family: var(--dt-font-sans, inherit);

@@ -659,6 +659,7 @@ describe("the ✦ button", () => {
     // Hermes's --ui-bg-input is #fcfcfc in the dark theme too; --portal-surface-field follows the theme.
     expect(css).not.toMatch(/background: var\(--ui-bg-input/);
     expect(css).toMatch(/--hb-pr-field: var\(--portal-surface-field, /);
+    expect(css).not.toMatch(/--hb-pr-field:[^;]*--ui-bg-input/);
     expect(css).toMatch(/\.hb-pr-field \{[^}]*background: var\(--hb-pr-field\)/);
     expect(css).toMatch(/\.hb-pr-box \{[^}]*background: var\(--hb-pr-field\)/);
   });

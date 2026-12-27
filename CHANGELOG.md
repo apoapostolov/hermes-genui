@@ -75,6 +75,7 @@ boards now show inside the Hermes app on a phone.
 - **A table's `bar` column drew every bar the same length.** Each is now its share of the column's scale.
 - **The big number over a bar chart of named things** (people, costs, cities) was the last bar's, with no name. It is now
   the tallest bar's, with its name beside it. Dates still show the latest.
+- **The ✦ list in dark mode:** with the classic Hermes look, a prompt's blanks were white with unreadable labels.
 - With Advanced rendering off, asking for a widget beside other blocks no longer makes the model think all drawing is off.
 - A headline tile shows a year before 1800 as a year when its label says so ("First drafted 1796").
 - `layers`: the guide says the bottom layer comes first; the Earth came out upside down.
