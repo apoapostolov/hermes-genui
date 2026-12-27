@@ -11852,8 +11852,9 @@ function Picture2({ picture, on }) {
 function Counting({ to, unit, on, lasts = 900 }) {
   const [counted, setCounted] = useState28(0);
   const still = lessMotion();
-  useEffect9(() => {
+  useLayoutEffect12(() => {
     if (!on || still) return;
+    setCounted(0);
     const began = performance.now();
     let frame = 0;
     const step = (now) => {
@@ -11864,7 +11865,7 @@ function Counting({ to, unit, on, lasts = 900 }) {
     frame = requestAnimationFrame(step);
     return () => {
       cancelAnimationFrame(frame);
-      setCounted(0);
+      setCounted(to);
     };
   }, [on, to, lasts, still]);
   let shown = counted;

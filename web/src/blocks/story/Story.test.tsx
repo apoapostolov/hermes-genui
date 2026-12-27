@@ -46,6 +46,32 @@ describe("Story", () => {
     expect(container.querySelector(".hb-story-text strong")?.textContent).toBe("daylight");
   });
 
+  it("keeps a slide's figure while the slide leaves, and counts from nothing when it comes back", () => {
+    let clock = 0; let frames: FrameRequestCallback[] = [];
+    vi.spyOn(performance, "now").mockImplementation(() => clock);
+    vi.stubGlobal("requestAnimationFrame", (f: FrameRequestCallback) => frames.push(f));
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    const pass = (ms: number) => act(() => { clock += ms; const due = frames; frames = []; due.forEach((f) => f(clock)); });
+    try {
+      const { container } = draw();
+      const shown = () => slides(container)[1].querySelector(".hb-story-count-up")?.textContent;
+      const go = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+      go("Next slide");
+      pass(2000); pass(2000);
+      expect(shown()).toBe("₹20,000");
+      go("Next slide");
+      expect(onOnes(container)[1]).toBe("false");
+      expect(shown()).toBe("₹20,000");
+      pass(2000);
+      go("Previous slide");
+      expect(onOnes(container)[1]).toBe("true");
+      expect(shown()).toBe("₹0");
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
+  });
+
   it("draws each kind of picture", () => {
     const { container } = draw();
     const [icon, figure, line, flow, photo, bars, words] = slides(container);
