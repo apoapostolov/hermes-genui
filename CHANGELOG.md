@@ -36,7 +36,9 @@ boards now show inside the Hermes app on a phone.
 - **New block: `video`.** A YouTube or Vimeo video, or an .mp4 or .webm file, plays in the reply, on a slide or in a
   note. The player loads only when you press play. Links are checked first, and a made-up one goes back to the model.
 - With reduced motion switched on, nothing starts by itself.
-- Three more starters under the ✦ button: "Presentation", "Notes like a book" and "Draw it for me".
+- **Seven more ready-made prompts under the ✦ button**, fifteen in all: "Presentation", "Notes like a book", "Draw it
+  for me", "Watch it change", "Learn from a video", "Help me decide" and "Numbers check-up". Slides, books, films,
+  drawings, videos, option cards and the new charts have their own shapes in the sketch, for your saved prompts too.
 
 ### Boards in phone apps
 

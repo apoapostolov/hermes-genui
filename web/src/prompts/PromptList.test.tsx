@@ -62,11 +62,12 @@ const fullPrompt = () => document.querySelector(".hb-pr-full")!.textContent;
 const myTab = () => screen.getByRole("tab", { name: /My prompts/ });
 
 describe("the prompt list: two panes", () => {
-  it("lists the eleven recipes with their titles and the blocks each one draws", async () => {
+  it("lists the fifteen recipes with their titles and the blocks each one draws", async () => {
     await drawList();
     expect(screen.getByRole("tab", { name: "Recipes" }).getAttribute("aria-selected")).toBe("true");
     expect(titles()).toEqual(["Trip planner", "Stock deep-dive", "Compare & pick", "My week", "Learn a topic",
-      "Loan what-if", "Habit tracker", "Research report", "Presentation", "Draw it for me", "Notes like a book"]);
+      "Loan what-if", "Habit tracker", "Research report", "Presentation", "Draw it for me", "Notes like a book",
+      "Watch it change", "Learn from a video", "Help me decide", "Numbers check-up"]);
     expect(rows()[8].querySelector(".hb-pr-sub")!.textContent).toBe(
       "Slides to swipe · KPI tiles · Line chart · Numbers that play · Its own drawing · Suggestions");
     expect(rows()[0].querySelector(".hb-pr-sub")!.textContent).toBe(

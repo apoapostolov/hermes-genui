@@ -360,3 +360,38 @@ body:has(.hb-pr-sheet) .portal-composer-edge { visibility: hidden; }
 .hb-pr-sk-chk i { height: 7px; margin-left: 11px; border-radius: 2px; background: var(--sk); position: relative; }
 .hb-pr-sk-chk i::before { content: ""; position: absolute; left: -11px; top: 0; width: 7px; height: 7px;
   box-sizing: border-box; border: 1.5px solid var(--sk2); border-radius: 2px; }
+.hb-pr-sk-slide { display: flex; flex-direction: column; justify-content: center; gap: 4px; height: 58px; padding: 0 12px;
+  border: 1px solid var(--sk2); border-radius: 6px; background: linear-gradient(150deg, var(--ska), var(--sk)); }
+.hb-pr-sk-slide u { display: block; width: 74%; height: 9px; border-radius: 2px; background: var(--skb); }
+.hb-pr-sk-slide i { height: 5px; border-radius: 2px; background: var(--sk2); }
+.hb-pr-sk-dots { display: flex; justify-content: center; gap: 4px; margin-top: 5px; }
+.hb-pr-sk-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--sk2); }
+.hb-pr-sk-dots i.on { width: 13px; border-radius: 3px; background: var(--skb); }
+.hb-pr-sk-race { display: flex; flex-direction: column; gap: 3px; }
+.hb-pr-sk-race i { height: 9px; border-radius: 0 3px 3px 0; background: var(--sk2); }
+.hb-pr-sk-race i:first-child { background: var(--skb); }
+.hb-pr-sk-race i:nth-child(2) { background: var(--ska); }
+.hb-pr-sk-time { display: flex; align-items: center; gap: 5px; margin-top: 5px; }
+.hb-pr-sk-time i { flex: 1; height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--skb) 40%, var(--sk2) 40%); }
+.hb-pr-sk-play { display: block; flex: none; width: 13px; height: 13px; fill: var(--skb); }
+.hb-pr-sk-art { display: block; width: 100%; height: 56px; }
+.hb-pr-sk-arc { fill: none; stroke: var(--sk2); stroke-width: 9; stroke-linecap: round; }
+.hb-pr-sk-arc.on { stroke: var(--skb); }
+.hb-pr-sk-book { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--sk2); border-radius: 4px; }
+.hb-pr-sk-book > div { display: flex; flex-direction: column; gap: 4px; padding: 8px 9px; }
+.hb-pr-sk-book > div + div { border-left: 1px solid var(--sk2); }
+.hb-pr-sk-book u { display: block; width: 54%; height: 7px; border-radius: 2px; background: var(--skb); }
+.hb-pr-sk-book i { height: 4px; border-radius: 2px; background: var(--sk2); }
+.hb-pr-sk-video { display: grid; place-items: center; height: 62px; border-radius: 6px;
+  background: linear-gradient(160deg, var(--sk2), var(--sk)); }
+.hb-pr-sk-video .hb-pr-sk-play { width: 26px; height: 26px; }
+.hb-pr-sk-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.hb-pr-sk-opts > div { display: flex; flex-direction: column; gap: 4px; padding: 7px 6px; border: 1px solid var(--sk2);
+  border-radius: 5px; }
+.hb-pr-sk-opts > div.on { border-color: var(--hb-pr-accent); background: var(--sk); }
+.hb-pr-sk-opts u { display: block; width: 50%; height: 9px; border-radius: 2px; background: var(--sk2); }
+.hb-pr-sk-opts > div.on u { background: var(--skb); }
+.hb-pr-sk-opts i { height: 4px; border-radius: 2px; background: var(--sk2); }
+.hb-pr-sk-funnel { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.hb-pr-sk-funnel i { height: 10px; border-radius: 3px; background: var(--ska); }
+.hb-pr-sk-funnel i:first-child { background: var(--skb); }
